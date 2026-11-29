@@ -46,7 +46,7 @@ function categoryPhoto(slug: string, name: string) {
     [/grocery|মুদি/, 'photo-1542838132-92c53300491e'],
     [/pharmacy|ফার্মেস/, 'photo-1585435557343-3b092031a831'],
     [/barber|নাপিত/, 'photo-1503951914875-452162b0f3f1'],
-    [/cng|auto.rickshaw|অটোরিকশা|সিএনজি/, 'photo-1544620347-c4fd4a3d5957'],
+    [/cng|auto.rickshaw|অটোরিকশা|সিএনজি/, 'photo-1549317661-bd32c8ce0db2'],
     [/day.labour|দিনমজুর/, 'photo-1504307651254-35680f356dfd'],
     [/computer|laptop|কম্পিউটার|ল্যাপটপ/, 'photo-1498050108023-c5249f4df085'],
     [/print|photocopy|ফটোকপি|প্রিন্ট/, 'photo-1497633762265-9d179a990aa6'],

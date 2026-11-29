@@ -62,7 +62,19 @@
 .notice-marquee-track {
   display: flex;
   width: max-content;
-  animation: notice-marquee 34s linear infinite;
+  min-width: max-content;
+  animation: notice-marquee 32s linear infinite;
+  will-change: transform;
+}
+
+.notice-marquee-container {
+  scrollbar-width: thin;
+  scrollbar-color: #26785f transparent;
+  overscroll-behavior-x: contain;
+}
+
+.notice-marquee-container:active .notice-marquee-track {
+  animation-play-state: paused;
 }
 
 .notice-marquee-container:hover .notice-marquee-track,
@@ -70,8 +82,12 @@
   animation-play-state: paused;
 }
 
+@media (max-width: 640px) {
+  html { font-size: 17px; }
+  .notice-marquee-track { animation-duration: 26s; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .notice-marquee-track {
-    animation: none;
-  }
+  html { scroll-behavior: auto; }
+  .notice-marquee-track { animation: none; }
 }

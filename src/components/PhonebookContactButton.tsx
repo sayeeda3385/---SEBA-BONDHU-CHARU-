@@ -26,13 +26,32 @@ export function PhonebookContactButton({ onSelectContact, lang = 'bn' }: Phonebo
   const [vcardCandidates, setVcardCandidates] = useState<ExtractedPhonebookContact[]>([]);
   const [busy, setBusy] = useState(false);
 
-  async function handlePickNativePhonebook() {
+  function handlePickNativePhonebook() {
     const contactNavigator = navigator as ContactPickerNavigator;
-    if (!contactNavigator.contacts?.select) {
+    const canUseNativePicker =
+      window.isSecureContext && typeof contactNavigator.contacts?.select === 'function';
+
+    if (!canUseNativePicker) {
       setStatusMsg(
         lang === 'bn'
-          ? 'এই ব্রাউজারে সরাসরি ফোনবুক খোলার সুবিধা নেই। Contacts অ্যাপ থেকে একটি কন্টাক্ট .vcf হিসেবে Share/Export করে নির্বাচন করুন।'
-          : 'This browser does not support direct contact picking. Share/export one contact as a .vcf file from Contacts.'
+          ? 'এই Chrome পরিবেশে সরাসরি ফোনবুক খোলা যাচ্ছে না। Contacts অ্যাপ থেকে একটি কন্টাক্ট .vcf হিসেবে Share/Export করে নির্বাচন করুন।'
+          : 'Direct phonebook access is unavailable in this Chrome context. Share/export a contact as a .vcf file from Contacts.'
+      );
+      fileInputRef.current?.click();
+      return;
+    }
+
+    // Invoke the native picker synchronously during the original click.
+    // Do not update React state or await anything before this call: Android
+    // Chrome requires transient user activation to open the Contact Picker.
+    let pickerRequest: Promise<Array<{ name?: string[]; tel?: string[] }>>;
+    try {
+      pickerRequest = contactNavigator.contacts!.select(['name', 'tel'], { multiple: false });
+    } catch {
+      setStatusMsg(
+        lang === 'bn'
+          ? 'Chrome ফোনবুক খুলতে পারেনি। .vcf ফাইল দিয়ে কন্টাক্ট যোগ করুন।'
+          : 'Chrome could not open contacts. Use a .vcf file instead.'
       );
       fileInputRef.current?.click();
       return;
@@ -40,36 +59,39 @@ export function PhonebookContactButton({ onSelectContact, lang = 'bn' }: Phonebo
 
     setBusy(true);
     setStatusMsg(lang === 'bn' ? 'ফোনবুক খুলছে—একটি কন্টাক্ট নির্বাচন করুন।' : 'Opening phone contacts…');
-    try {
-      const contacts = await contactNavigator.contacts.select(['name', 'tel'], { multiple: false });
-      const picked = contacts[0];
-      if (!picked) {
-        setStatusMsg(lang === 'bn' ? 'কোনো কন্টাক্ট নির্বাচন করা হয়নি।' : 'No contact selected.');
-        return;
+
+    void (async () => {
+      try {
+        const contacts = await pickerRequest;
+        const picked = contacts[0];
+        if (!picked) {
+          setStatusMsg(lang === 'bn' ? 'কোনো কন্টাক্ট নির্বাচন করা হয়নি।' : 'No contact selected.');
+          return;
+        }
+        const extracted = extractPhonebookContact(picked.name, picked.tel);
+        if (!extracted.name && !extracted.localPhone) {
+          setStatusMsg(lang === 'bn' ? 'নির্বাচিত কন্টাক্টে নাম বা নম্বর পাওয়া যায়নি।' : 'The selected contact has no usable name or number.');
+          return;
+        }
+        onSelectContact({ name: extracted.name, phone: extracted.localPhone || extracted.phone });
+        setStatusMsg(
+          extracted.warning || (lang === 'bn'
+            ? `ফোনবুক থেকে যুক্ত হয়েছে: ${extracted.name || extracted.localPhone}`
+            : `Added from phonebook: ${extracted.name || extracted.localPhone}`)
+        );
+      } catch (error) {
+        const cancelled = error instanceof DOMException && error.name === 'AbortError';
+        setStatusMsg(
+          cancelled
+            ? (lang === 'bn' ? 'কন্টাক্ট নির্বাচন বাতিল হয়েছে।' : 'Contact selection cancelled.')
+            : (lang === 'bn'
+              ? 'Chrome ফোনবুক থেকে কন্টাক্ট নিতে পারেনি। আবার চেষ্টা করুন অথবা .vcf ফাইল ব্যবহার করুন।'
+              : 'Chrome could not read the selected contact. Try again or use a .vcf file.')
+        );
+      } finally {
+        setBusy(false);
       }
-      const extracted = extractPhonebookContact(picked.name, picked.tel);
-      if (!extracted.name && !extracted.localPhone) {
-        setStatusMsg(lang === 'bn' ? 'নির্বাচিত কন্টাক্টে নাম বা নম্বর পাওয়া যায়নি।' : 'The selected contact has no usable name or number.');
-        return;
-      }
-      onSelectContact({ name: extracted.name, phone: extracted.localPhone || extracted.phone });
-      setStatusMsg(
-        extracted.warning || (lang === 'bn'
-          ? `ফোনবুক থেকে যুক্ত হয়েছে: ${extracted.name || extracted.localPhone}`
-          : `Added from phonebook: ${extracted.name || extracted.localPhone}`)
-      );
-    } catch (error) {
-      const cancelled = error instanceof DOMException && error.name === 'AbortError';
-      setStatusMsg(
-        cancelled
-          ? (lang === 'bn' ? 'কন্টাক্ট নির্বাচন বাতিল হয়েছে।' : 'Contact selection cancelled.')
-          : (lang === 'bn'
-            ? 'ফোনবুক থেকে কন্টাক্ট নেওয়া যায়নি। আবার চেষ্টা করুন অথবা .vcf ফাইল ব্যবহার করুন।'
-            : 'Could not read the selected contact. Try again or use a .vcf file.')
-      );
-    } finally {
-      setBusy(false);
-    }
+    })();
   }
 
   async function handleVcfUpload(e: React.ChangeEvent<HTMLInputElement>) {

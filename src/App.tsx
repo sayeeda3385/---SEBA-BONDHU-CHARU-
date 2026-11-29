@@ -28,14 +28,35 @@ import type {
 
 function categoryPhoto(slug: string, name: string) {
   const key = `${slug} ${name}`.toLowerCase();
-  if (/electric|বিদ্যুৎ|ইলেকট্রিক/.test(key)) return 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=480&q=80';
-  if (/plumb|প্লাম্ব|পানি/.test(key)) return 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=480&q=80';
-  if (/ac|air.condition|এসি|শীতাতপ/.test(key)) return 'https://images.unsplash.com/photo-1631545806609-6b6e2c2b5b6a?auto=format&fit=crop&w=480&q=80';
-  if (/clean|পরিষ্কার|ক্লিন/.test(key)) return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
-  if (/computer|print|ফটোকপি|প্রিন্ট|কম্পিউটার/.test(key)) return 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=480&q=80';
-  if (/paint|রং|পেইন্ট/.test(key)) return 'https://images.unsplash.com/photo-1562259949-e8e7689d7828?auto=format&fit=crop&w=480&q=80';
-  if (/carpenter|কাঠ|ফার্নিচার/.test(key)) return 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=480&q=80';
-  return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
+  const photos: [RegExp,string][] = [
+    [/ac|refriger|এসি|রেফ্রিজ/, 'photo-1631545806609-6b6e2c2b5b6a'],
+    [/construct|building|নির্মাণ/, 'photo-1503387762-592dea58ef4e'],
+    [/carpent|wood|কাঠমিস্ত্রি|কাঠ/, 'photo-1504148455328-c376907d081c'],
+    [/photo.studio|photograph|ফটো স্টুডিও/, 'photo-151603卜?'],
+    [/digital|ডিজিটাল সেবা/, 'photo-1516321318423-f06f85e504b3'],
+    [/mobile|electron|মোবাইল|ইলেকট্রনিক/, 'photo-1511707171634-5f897ff02aa9'],
+    [/clean|পরিষ্কার/, 'photo-1581578731548-c64695cc6952'],
+    [/transport|shift|পরিবহন|শিফট/, 'photo- camion'],
+    [/household|গৃহস্থালী/, 'photo-1484154218962-a197022b5858'],
+    [/garden|বাগান|ছাদ বাগান/, 'photo-1416879595882-3373a0480b5b'],
+    [/beauty|groom|বিউটি|গ্রুমিং/, 'photo-1560066984-138dadb4c035'],
+    [/tutorial|coach|শিক্ষা|কোচিং/, 'photo-1509062522246-3755977927d7'],
+    [/agri|farm|কৃষি|যন্ত্রপাতি/, 'photo-1500382017468-9049fed747ef'],
+    [/vehicle|bike|car repair|গাড়ি|বাইক/, 'photo-14862692-3b7a6b6b'],
+    [/grocery|মুদি/, 'photo-1542838132-92c53300491e'],
+    [/pharmacy|ফার্মেস/, 'photo-1585435557343-3b092031a831'],
+    [/barber|নাপিত/, 'photo-1503951914875-452162b0f3f1'],
+    [/cng|auto.rickshaw|অটোরিকশা|সিএনজি/, 'photo-1544620347-c4fd4a3d5957'],
+    [/day.labour|দিনমজুর/, 'photo-1504307651254-35680f356dfd'],
+    [/computer|laptop|কম্পিউটার|ল্যাপটপ/, 'photo-1498050108023-c5249f4df085'],
+    [/print|photocopy|ফটোকপি|প্রিন্ট/, 'photo-158607print'],
+    [/plumb|প্লাম্ব/, 'photo-1607472586893-edb57bdc0e39'],
+    [/electric|বিদ্যুৎ/, 'photo-1621905251189-08b45d6a269e'],
+    [/paint|রং/, 'photo-1562259949-e8e7689d7828'],
+    [/other|অন্যান্য/, 'photo-1521737711867-e3b97375f902']
+  ];
+  const selected = photos.find(([pattern]) => pattern.test(key))?.[1] || 'photo-1521737711867-e3b97375f902';
+  return `https://images.unsplash.com/${selected.startsWith('photo-') ? selected : 'photo-1521737711867-e3b97375f902'}?auto=format&fit=crop&w=640&q=85`;
 }
 
 function MarketplaceApp() {

@@ -170,9 +170,13 @@ export const api = {
     ),
 
   // Locations
-  searchLocations: (q: string, type?: string) => {
+  searchLocations: (q: string, type?: string, filters?: { types?: string[]; districtId?: string; upazilaId?: string; parentId?: string }) => {
     const params = new URLSearchParams({ q });
     if (type) params.set('type', type);
+    if (filters?.types?.length) params.set('types', filters.types.join(','));
+    if (filters?.districtId) params.set('district_id', filters.districtId);
+    if (filters?.upazilaId) params.set('upazila_id', filters.upazilaId);
+    if (filters?.parentId) params.set('parent_id', filters.parentId);
     return requestJson<{ results: LocationSearchResult[] }>(`/api/locations/search?${params.toString()}`);
   },
 

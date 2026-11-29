@@ -78,7 +78,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
+  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; avatarDataUrl?: string | null }) =>
     requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),

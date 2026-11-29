@@ -205,7 +205,7 @@ function getNeonSql() {
 
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
-  const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
+  const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
   if (rows.length > 0) {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
@@ -233,7 +233,7 @@ export async function initializePersistentStore(): Promise<void> {
     console.log('Existing JSON database backed up in Neon before import.');
   } else initialState = createInitialDbForEnv();
   await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${JSON.stringify(initialState)}::jsonb, 1, NOW()) ON CONFLICT (id) DO NOTHING`;
-  const confirmed = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
+  const confirmed = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
   if (!confirmed.length) throw new Error('Neon initial state write could not be verified.');
   cachedState = confirmed[0].state as DatabaseState;
   persistenceRevision = Number(confirmed[0].revision || 1);

@@ -273,6 +273,21 @@ export const SEED_LOCATIONS: BangladeshLocation[] = [
     lng: 90.3547,
     status: 'active',
   },
+  {
+    id: 'upz-patiya',
+    type: 'upazila',
+    nameBn: 'পটিয়া',
+    nameEn: 'Patiya',
+    parentId: 'dist-ctg',
+    divisionId: 'div-ctg',
+    districtId: 'dist-ctg',
+    upazilaId: 'upz-patiya',
+    aliases: ['patiya', 'পটিয়া', 'patia'],
+    code: '201558',
+    lat: 22.2952,
+    lng: 91.9797,
+    status: 'active',
+  },
 
   // Police Stations / Thanas (Separate Entity from Upazila)
   {
@@ -455,6 +470,21 @@ export const SEED_LOCATIONS: BangladeshLocation[] = [
     code: 'UN-DHK-02',
     lat: 23.7972,
     lng: 90.2735,
+    status: 'active',
+  },
+  {
+    id: 'uni-habilasdwip',
+    type: 'union',
+    nameBn: 'হাবিলাসদ্বীপ',
+    nameEn: 'Habilas Dwip',
+    parentId: 'upz-patiya',
+    divisionId: 'div-ctg',
+    districtId: 'dist-ctg',
+    upazilaId: 'upz-patiya',
+    aliases: ['habilas dwip', 'habilasdvip', 'হাবিলাস দ্বীপ', 'হাবিলাসদ্বীপ ইউনিয়ন'],
+    code: 'UN-CTG-PAT-01',
+    lat: 22.2415,
+    lng: 91.9845,
     status: 'active',
   },
 

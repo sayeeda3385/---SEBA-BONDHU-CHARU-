@@ -66,6 +66,7 @@ export function UserPanel({
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
+  const [villageText, setVillageText] = useState('');
   const [addressBn, setAddressBn] = useState('');
   const [stationName, setStationName] = useState('');
   const [baseRate, setBaseRate] = useState('400');
@@ -123,6 +124,7 @@ export function UserPanel({
     setSelectedLocation(null);
     setSelectedPostOffice(null);
     setSelectedVillage(null);
+    setVillageText('');
     setAddressBn('');
     setStationName('');
     setBaseRate('400');
@@ -160,6 +162,7 @@ export function UserPanel({
         stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '',
         selectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${selectedPostOffice.location.nameBn}` : '',
         selectedVillage?.location.nameBn ? `গ্রাম: ${selectedVillage.location.nameBn}` : '',
+        villageText.trim() ? `গ্রাম/মহল্লা: ${villageText.trim()}` : '',
         addressBn.trim(),
       ]
         .filter(Boolean)
@@ -601,6 +604,20 @@ export function UserPanel({
                 onSelectLocation={setSelectedVillage}
                 locationType="village"
                 placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..."
+              />
+            </div>
+
+            <div>
+              <label htmlFor="comm-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                তালিকায় না থাকলে গ্রাম / মহল্লার নাম লিখুন
+              </label>
+              <input
+                id="comm-village-text"
+                type="text"
+                value={villageText}
+                onChange={(e) => setVillageText(e.target.value)}
+                placeholder="যেমন: দক্ষিণ হুলাইন"
+                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
 

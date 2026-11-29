@@ -1,3 +1,4 @@
+import { buildBangladeshAdministrativeLocations } from './bangladeshAdministrativeLocations';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -12,7 +13,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 
-export const SEED_LOCATIONS: BangladeshLocation[] = [
+const BASE_SEED_LOCATIONS: BangladeshLocation[] = [
   // Divisions
   {
     id: 'div-ctg',
@@ -492,13 +493,13 @@ export const SEED_LOCATIONS: BangladeshLocation[] = [
   {
     id: 'po-ayakubdandi',
     type: 'post_office',
-    nameBn: 'এয়াকুবদণ্ডী',
+    nameBn: 'এয়াকুবদন্ডী',
     nameEn: 'Ayakubdandi',
     parentId: 'uni-habilasdwip',
     divisionId: 'div-ctg',
     districtId: 'dist-ctg',
     upazilaId: 'upz-patiya',
-    aliases: ['ayakubdandi', 'yakubdandi', 'এয়াকুবদণ্ডী', 'আয়াকুবদণ্ডী'],
+    aliases: ['ayakubdandi', 'yakubdandi', 'এয়াকুবদন্ডী', 'এয়াকুবদণ্ডী', 'এয়াকুবদণ্ডী', 'আয়াকুবদণ্ডী'],
     code: 'PO-CTG-PAT-AYAKUBDANDI',
     lat: 22.2415,
     lng: 91.9845,
@@ -532,6 +533,22 @@ export const SEED_LOCATIONS: BangladeshLocation[] = [
     code: 'VIL-CTG-PAT-HAB-SOUTH',
     lat: 22.2415,
     lng: 91.9845,
+    status: 'active',
+  },
+
+  {
+    id: 'thn-patiya',
+    type: 'police_station',
+    nameBn: 'পটিয়া',
+    nameEn: 'Patiya',
+    parentId: 'dist-ctg',
+    divisionId: 'div-ctg',
+    districtId: 'dist-ctg',
+    upazilaId: null,
+    aliases: ['patiya thana', 'পটিয়া থানা', 'পটিয়া থানা'],
+    code: 'PS-CTG-PAT',
+    lat: 22.2952,
+    lng: 91.9797,
     status: 'active',
   },
 
@@ -627,6 +644,8 @@ export const SEED_LOCATIONS: BangladeshLocation[] = [
     status: 'active',
   },
 ];
+
+export const SEED_LOCATIONS: BangladeshLocation[] = buildBangladeshAdministrativeLocations(BASE_SEED_LOCATIONS);
 
 export const SEED_CATEGORIES: ServiceCategory[] = [
   {

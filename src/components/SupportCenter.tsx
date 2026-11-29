@@ -9,6 +9,7 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [lookupNo, setLookupNo] = useState('');
+  const [lookupPhone, setLookupPhone] = useState(currentUser?.phoneNormalized || '');
   const [tickets, setTickets] = useState<ComplaintTicket[]>([]);
   const [createdTicketNo, setCreatedTicketNo] = useState('');
   const [error, setError] = useState('');
@@ -17,6 +18,7 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
     if (currentUser) {
       setCustomerName(currentUser.fullName);
       setPhone(currentUser.phoneNormalized);
+      setLookupPhone(currentUser.phoneNormalized);
       api.getComplaints().then((r) => setTickets(r.items)).catch(() => {});
     }
   }, [currentUser]);
@@ -38,9 +40,15 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
-    if (!lookupNo.trim()) return;
-    const res = await api.getComplaints(lookupNo.trim());
-    setTickets(res.items);
+    if (!lookupNo.trim() || !lookupPhone.trim()) return;
+    setError('');
+    try {
+      const res = await api.getComplaints(lookupNo.trim(), lookupPhone.trim());
+      setTickets(res.items);
+      if (res.items.length === 0) setError('এই টিকেট নম্বর ও মোবাইল নম্বরের মিল পাওয়া যায়নি।');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'টিকেট খোঁজা যায়নি।');
+    }
   }
 
   return (
@@ -138,20 +146,33 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
       {/* Track Tickets */}
       <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-6 space-y-4">
         <h3 className="text-base font-bold text-[#F1F7F4]">টিকেট অবস্থা অনুসন্ধান</h3>
-        <form onSubmit={handleLookup} className="flex gap-2">
+        <form onSubmit={handleLookup} className="space-y-2">
           <input
             type="text"
+            required
             value={lookupNo}
             onChange={(e) => setLookupNo(e.target.value)}
-            placeholder="টিকেট নম্বর লিখুন (যেমন: SBC-2026-101)"
-            className="flex-1 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
+            placeholder="টিকেট নম্বর লিখুন (যেমন: SBC-2026-XXXXXXXX)"
+            aria-label="টিকেট নম্বর"
+            className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
           />
-          <button
-            type="submit"
-            className="px-4 py-2 text-xs font-bold bg-[#7DE0C1] hover:bg-[#95ECD0] text-[#05241B] rounded-lg flex items-center gap-1.5"
-          >
-            <Search className="w-3.5 h-3.5" /> খুঁজুন
-          </button>
+          <div className="flex gap-2">
+            <input
+              type="tel"
+              required
+              value={lookupPhone}
+              onChange={(e) => setLookupPhone(e.target.value)}
+              placeholder="অভিযোগে দেওয়া মোবাইল নম্বর"
+              aria-label="অভিযোগে দেওয়া মোবাইল নম্বর"
+              className="min-w-0 flex-1 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 text-xs font-bold bg-[#7DE0C1] hover:bg-[#95ECD0] text-[#05241B] rounded-lg flex items-center gap-1.5"
+            >
+              <Search className="w-3.5 h-3.5" /> খুঁজুন
+            </button>
+          </div>
         </form>
 
         <div className="space-y-3">

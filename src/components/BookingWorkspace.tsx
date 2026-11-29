@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, MessageSquare, Send, Star } from 'lucide-react';
+import { Check, CheckCircle2, Download, MessageSquare, Send, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { calculateQuotationTotal } from '../lib/domain';
@@ -23,6 +23,17 @@ const STATUS_LABELS: Record<BookingStatus, { bn: string; colorClass: string }> =
   cancelled: { bn: 'বাতিল', colorClass: 'text-rose-300' },
   disputed: { bn: 'বিরোধ / পর্যালোচনা', colorClass: 'text-rose-300' },
 };
+
+
+function printQuotation(booking: Booking) {
+  if (!booking.quotation) return;
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
+  const quote = booking.quotation;
+  const popup = window.open('', '_blank', 'width=900,height=700');
+  if (!popup) return;
+  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quotation ${escapeHtml(quote.id)}</title><style>body{font-family:Arial,sans-serif;color:#17231d;margin:36px;line-height:1.6}h1{margin:0 0 6px;color:#14543c}.muted{color:#52645a;font-size:13px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0;padding:14px;background:#f2f7f4;border-radius:8px}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:10px;border-bottom:1px solid #d9e3dd;text-align:left}td:last-child,th:last-child{text-align:right}.total{font-size:20px;font-weight:bold;text-align:right;margin-top:16px}.terms{padding:14px;background:#f7f8f7;border-radius:8px}@media print{body{margin:16mm}.no-print{display:none}}</style></head><body><h1>সেবা বন্ধু চারু</h1><div class="muted">সেবা কোটেশন / Quotation</div><div class="meta"><div><b>কোটেশন:</b> ${escapeHtml(quote.id)}</div><div><b>তারিখ:</b> ${escapeHtml(new Date(quote.createdAt).toLocaleString('bn-BD'))}</div><div><b>বুকিং:</b> ${escapeHtml(booking.id)}</div><div><b>গ্রাহক:</b> ${escapeHtml(booking.customerName)}</div><div><b>সেবাদাতা:</b> ${escapeHtml(booking.providerName)}</div><div><b>সেবা:</b> ${booking.serviceMode === 'home' ? 'হোম সার্ভিস' : 'দোকানে সার্ভিস'}</div></div><p><b>কাজের বিবরণ:</b> ${escapeHtml(booking.description)}</p><table><thead><tr><th>বিবরণ</th><th>টাকা (৳)</th></tr></thead><tbody><tr><td>মজুরি</td><td>${quote.labour.toFixed(2)}</td></tr><tr><td>মালামাল</td><td>${quote.materials.toFixed(2)}</td></tr><tr><td>যাতায়াত</td><td>${quote.travelFee.toFixed(2)}</td></tr><tr><td>ছাড়</td><td>-${quote.discount.toFixed(2)}</td></tr></tbody></table><div class="total">সর্বমোট: ৳${quote.total.toFixed(2)}</div><div class="terms"><b>শর্তাবলী:</b><br>${escapeHtml(quote.terms)}<br><b>মেয়াদ:</b> ${quote.validityHours} ঘণ্টা</div><p class="muted">এই কোটেশনটি অ্যাপের বুকিং রেকর্ড থেকে তৈরি। গ্রহণযোগ্যতা ও বর্তমান অবস্থা অ্যাপে যাচাই করুন।</p><button class="no-print" onclick="window.print()">PDF সংরক্ষণ / প্রিন্ট</button><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script></body></html>`);
+  popup.document.close();
+}
 
 export function BookingWorkspace({
   currentUser,
@@ -282,6 +293,12 @@ export function BookingWorkspace({
                     <span className="text-base font-extrabold text-[#F1F7F4] font-mono-tabular">
                       সর্বমোট: ৳{selected.quotation.total}
                     </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <button type="button" onClick={() => printQuotation(selected)} className="px-4 py-2 text-xs font-semibold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-lg inline-flex items-center gap-1.5">
+                      <Download className="w-4 h-4" /> PDF সংরক্ষণ / প্রিন্ট
+                    </button>
                   </div>
 
                   {selected.status === 'quotation_sent' &&

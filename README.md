@@ -881,3 +881,229 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 **Project Name:** SEBA BONDHU CHARU  
 **বাংলা নাম:** সেবা বন্ধু চারু  
 **Requirements Version:** 1.0
+
+
+---
+
+## ২৫. Marketplace Profile, Direct Call, Quotation & Contact Management (নতুন বাধ্যতামূলক Requirements)
+
+### ২৫.১ Service Discovery ও Profile Access
+- Customer নিজের প্রয়োজন অনুযায়ী Service, Category, Subcategory, Location, Price Range, Availability ও Rating দিয়ে Search/Filter করতে পারবেন।
+- Search Result থেকে সংশ্লিষ্ট Worker/Provider অথবা Shop Profile খুলতে পারবেন।
+- Profile-এ কেবল Database-এ সংরক্ষিত বাস্তব তথ্য দেখাতে হবে; অনুপস্থিত তথ্য বানিয়ে দেখানো যাবে না।
+- Provider/Worker এবং Shop Profile-এর Public/Private field policy Admin Settings থেকে নিয়ন্ত্রিত হবে।
+
+### ২৫.২ Profile থেকে Direct Call
+- Worker/Provider এবং Shop Profile-এ দৃশ্যমান **Call** বাটন থাকবে।
+- বাটনটি সংশ্লিষ্ট Profile-এর অনুমোদিত Primary Contact Number ব্যবহার করে `tel:` link খুলবে; Android-এ ডিভাইসের Dialer-এ নম্বর প্রস্তুত থাকবে।
+- বিকল্প নম্বর থাকলে Profile Owner/Admin নির্ধারণ করতে পারবেন কোন নম্বর Primary হবে।
+- নম্বর না থাকলে বা Profile Suspended/Hidden হলে Call বাটন দেখানো যাবে না।
+- Call বাটন চাপার Event/Click analytics রাখা যেতে পারে; ফোন কল সম্পন্ন হয়েছে এমন দাবি করা যাবে না।
+
+### ২৫.৩ Profile থেকে Quotation Request ও Quotation তৈরি
+- Shop/Provider/Worker Profile-এ **Quotation চাইুন** বাটন থাকবে।
+- Customer Profile থেকেই কাজের বিবরণ, প্রয়োজনীয় Service, Quantity/পরিমাণ, ছবি/সংযুক্তি, ঠিকানা/Service Mode এবং যোগাযোগের তথ্য দিয়ে Quotation Request পাঠাতে পারবেন।
+- সংশ্লিষ্ট Shop/Provider Dashboard-এ Request পৌঁছাবে; দায়িত্বপ্রাপ্ত ব্যক্তি Request দেখে Quotation Draft তৈরি, সম্পাদনা ও পাঠাতে পারবেন।
+- Quotation-এ Unique Quote Number, Provider/Shop পরিচিতি, Customer পরিচিতি, Service/Item, Description, Quantity, Unit Price, Labour Cost, Material Cost, Travel/Visit Charge, Discount, Tax/Other Charge (প্রযোজ্য হলে), Grand Total, Valid Until, Terms & Conditions, Notes, Created By এবং Created At থাকবে।
+- Quotation তৈরি ও পাঠানো আলাদা Action হবে; Draft Customer-এর কাছে পাঠানো হয়েছে বলে গণ্য হবে না।
+- Customer-কে In-app Notification এবং উপলব্ধ অনুমোদিত Contact Channel-এ Quotation পাঠাতে হবে। পাঠানোর ফলাফল/Delivery Status সংরক্ষণ করতে হবে; বাহ্যিক SMS/Email/WhatsApp Integration না থাকলে সফল বাহ্যিক Delivery দাবি করা যাবে না।
+- Customer Quotation View, Download PDF, Print, Accept অথবা Reject করতে পারবেন।
+- Quotation Accepted/Rejected/Expired/Withdrawn হলে Status ও Timestamp সংরক্ষণ করতে হবে।
+- Customer-এর Acceptance-এর আগে Quotation-কে Final Accepted হিসেবে দেখানো যাবে না।
+- প্রতিটি Quotation-এর Revision/History রাখতে হবে; পাঠানো Quotation নীরবে overwrite করা যাবে না।
+- Quotation PDF Server-side তৈরি হবে এবং অনুমোদিত Customer/Provider ছাড়া অন্য কেউ Access করতে পারবে না।
+
+### ২৫.৪ Profile Photo ও Image Management
+- Customer নিজের Profile Photo যোগ, পরিবর্তন ও অপসারণ করতে পারবেন।
+- Worker/Provider নিজের Profile Photo যোগ/পরিবর্তন করতে পারবেন; Shop Owner দোকানের Logo/Cover/Shop Photos যোগ, পরিবর্তন ও অপসারণ করতে পারবেন।
+- Shop-এর অনুমোদিত Owner/Staff দোকানের ছবি পরিচালনা করতে পারবেন; Worker/Provider-এর ছবি সংশ্লিষ্ট ব্যক্তি অথবা অনুমোদিত Admin পরিচালনা করবেন।
+- Customer নিজের Profile-এ নিজের ছবি যুক্ত করতে পারবেন এবং Booking/Quotation Request-এর সঙ্গে প্রয়োজনীয় কাজের ছবি আলাদাভাবে Upload করতে পারবেন।
+- Upload-এর আগে File Type, MIME Type, Size ও Image Content Validation করতে হবে; নিরাপদ Image Processing/Thumbnail তৈরি করতে হবে।
+- ছবি Private/Object Storage-এ রাখতে হবে; Public Profile-এ দেখানোর জন্য controlled public URL বা signed URL ব্যবহার করতে হবে।
+- Image ownership, uploader, entity type, entity ID, file path, size, MIME type, created_at এবং deleted/archive status Database-এ রাখতে হবে।
+- অনুমতি ছাড়া অন্যের Profile Photo পরিবর্তন/মুছে ফেলা যাবে না। Soft Delete/Archive ও Audit Log বাধ্যতামূলক।
+
+### ২৫.৫ Central Contact Page (Creator/Admin Managed)
+- Customer App ও Web App-এ একটি **যোগাযোগ** পেজ থাকবে।
+- পেজে Creator/Admin কর্তৃক প্রকাশিত Contact Person/Department, Display Name, Role/Designation, Mobile, Alternative Phone, Email, Office Address, Business Hours, Website এবং প্রযোজ্য Social/Support Link দেখানো যাবে।
+- Creator/Admin Dashboard থেকে Contact Entry Add, Edit, Reorder, Activate/Deactivate এবং Delete/Archive করতে পারবেন।
+- একাধিক Contact Person/Department এবং একাধিক যোগাযোগ মাধ্যম সমর্থন করতে হবে।
+- কে কখন Contact Information তৈরি/পরিবর্তন/নিষ্ক্রিয় করেছেন তা Audit Log-এ রাখতে হবে।
+- কেবল Creator/Admin-এর অনুমোদিত Role এই তথ্য পরিবর্তন করতে পারবে; Customer/Provider/Shop Owner এই Global Contact Page পরিবর্তন করতে পারবেন না।
+- ব্যক্তিগত নম্বর/ইমেইল প্রকাশের আগে সংশ্লিষ্ট কর্তৃপক্ষের অনুমোদন ও Visibility Setting থাকতে হবে।
+
+### ২৫.৬ Backend, Database & API Requirements
+নতুন/সম্প্রসারিত Database Entity:
+- `profile_media` / `file_assets`
+- `contact_directory_entries`
+- `quotation_requests`
+- `quotations`
+- `quotation_items`
+- `quotation_revisions`
+- `quotation_status_history`
+- `notification_deliveries`
+- প্রয়োজন অনুযায়ী `profile_contact_events`
+
+প্রস্তাবিত API:
+- `GET /api/marketplace/search`
+- `GET /api/providers/:id`
+- `GET /api/shops/:id`
+- `POST /api/profiles/:type/:id/quotation-requests`
+- `GET /api/quotation-requests`
+- `POST /api/quotation-requests/:id/quotations`
+- `PUT /api/quotations/:id` (শুধু Draft/অনুমোদিত Revision)
+- `POST /api/quotations/:id/send`
+- `GET /api/quotations/:id`
+- `POST /api/quotations/:id/accept`
+- `POST /api/quotations/:id/reject`
+- `GET /api/quotations/:id/pdf`
+- `POST /api/profiles/:type/:id/photos`
+- `DELETE /api/profile-media/:id`
+- `GET /api/contact-directory`
+- `POST /api/admin/contact-directory`
+- `PUT /api/admin/contact-directory/:id`
+- `DELETE /api/admin/contact-directory/:id`
+
+সব API-তে Server-side Authentication, Role Authorization, Ownership Check, Input Validation, Rate Limit এবং Audit Logging বাধ্যতামূলক। Profile Type/ID দিয়ে অন্যের তথ্য বা ছবি পরিবর্তন করার সুযোগ থাকা যাবে না।
+
+### ২৫.৭ Acceptance Tests
+- [ ] Customer Search করে Shop/Provider/Worker Profile খুলতে পারেন।
+- [ ] Profile-এর Call বাটন সঠিক নম্বর দিয়ে Dialer খোলে।
+- [ ] Profile থেকেই Quotation Request পাঠানো যায়।
+- [ ] Shop/Provider Draft Quotation তৈরি ও সম্পাদনা করতে পারেন।
+- [ ] Quotation Customer-কে পাঠানো এবং Delivery Status রেকর্ড করা হয়।
+- [ ] Customer Quotation দেখতে, PDF Download, Print, Accept ও Reject করতে পারেন।
+- [ ] Quotation-এর Unique Number, Items, হিসাব ও Revision History সঠিক থাকে।
+- [ ] Customer, Worker/Provider ও Shop-এর অনুমোদিত Profile Photo Upload/Update কাজ করে।
+- [ ] অননুমোদিত ব্যক্তি অন্যের ছবি/প্রোফাইল পরিবর্তন করতে পারেন না।
+- [ ] Creator/Admin Contact Page-এর তথ্য Add/Edit/Deactivate/Delete করতে পারেন।
+- [ ] Customer/Provider Global Contact Page পরিবর্তন করতে পারেন না।
+- [ ] সব গুরুত্বপূর্ণ পরিবর্তন Audit Log-এ থাকে।
+- [ ] File Storage ও Quotation PDF access permission দিয়ে সুরক্ষিত থাকে।
+
+
+---
+
+## ২৬. Persistent Database, Backup, Preview Deployment & Data Integrity (আগের চলমান নির্দেশনা)
+
+### ২৬.১ Persistent Database
+- Preview Environment-এর স্থায়ী Database হবে Neon PostgreSQL (PostgreSQL 17); Render Preview API Service-এর সঙ্গে নিরাপদভাবে সংযুক্ত থাকবে।
+- Database connection কেবল Server-side Environment Secret `DATABASE_URL` থেকে নিতে হবে; কোনো credential Source Code, README, Client Bundle বা Log-এ প্রকাশ করা যাবে না।
+- JSON/local filesystem-কে Production-like persistent data store হিসেবে ব্যবহার করা যাবে না। Render instance restart/redeploy হলেও User, Profile, Shop, Worker, Service, Booking, Quotation, Contact, Notification, Session policy অনুযায়ী প্রয়োজনীয় Data এবং Audit Log Database-এ অক্ষত থাকতে হবে।
+- সব Create/Update/Delete/Status Change এবং Audit Log Database transaction-এর মাধ্যমে স্থায়ীভাবে Commit হওয়ার পরেই API সফল Response দেবে; asynchronous fire-and-forget write গ্রহণযোগ্য নয়।
+- Concurrent request-এ lost update প্রতিরোধে transaction, row locking/optimistic revision বা সমমানের নিরাপদ কৌশল ব্যবহার করতে হবে।
+- Migration Version, Checksum, Applied Time ও Migration Status সংরক্ষণ করতে হবে। Migration idempotent এবং rollback পরিকল্পনাসহ হতে হবে।
+- Database অনুপস্থিত, connection failure, migration failure বা write failure হলে Preview API স্পষ্ট Error দেবে; নীরবে খালি Seed Data দিয়ে পুরোনো Data overwrite করা যাবে না।
+- প্রথমবার Database initialize করার সময় বিদ্যমান Data থাকলে তা যাচাই ছাড়া overwrite/replace করা যাবে না।
+
+### ২৬.২ Existing Data Import & Restart Verification
+- আগের JSON/ফাইলভিত্তিক Data বা কোনো Backup পাওয়া গেলে আগে read-only inspection, record count, integrity check ও mapping report তৈরি করতে হবে।
+- ব্যবহারকারীর অনুমোদিত Backup ছাড়া পুরোনো Creator/Admin/Customer Data আছে বলে দাবি করা যাবে না; অনুপস্থিত Data কল্পনা করে তৈরি করা যাবে না।
+- Migration/Import-এর আগে Preview Database snapshot/backup নিতে হবে; import-এর পরে record count, unique mobile, references, sessions এবং audit history যাচাই করতে হবে।
+- Render Preview Service restart/redeploy-এর আগে ও পরে Registration, Login, Profile, Shop/Worker, Booking, Quotation, Contact Page ও Audit Log-এর persistence পরীক্ষা করতে হবে।
+- Test-এ নতুন Data তৈরি, restart, পুনরায় Login/Fetch এবং একই Data ফিরে পাওয়ার প্রমাণ রাখতে হবে।
+
+### ২৬.৩ Backup & Independent Copy
+- Neon Database-এর নিয়মিত Backup/Snapshot এবং প্রয়োজনমতো manual pre-migration backup রাখতে হবে।
+- Database-এর বাইরে আলাদা Provider/Storage Location-এ independent encrypted backup copy রাখতে হবে; একই Database/একই branch-এ দ্বিতীয় table-কে independent backup বলা যাবে না।
+- Backup metadata-তে timestamp, source database/branch, schema/migration version, record count এবং checksum রাখতে হবে।
+- Restore Drill করে পৃথক Preview/temporary target-এ Backup restore করে যাচাই করতে হবে।
+- Backup encryption, access restriction, retention schedule এবং restore procedure নথিভুক্ত করতে হবে।
+- Backup তৈরি হয়েছে কিন্তু independent copy/restore পরীক্ষা হয়নি—এ অবস্থায় Backup System Complete বলা যাবে না।
+
+### ২৬.৪ Preview-only Deployment Safety
+- GitHub Feature Branch: `feature/neon-persistent-storage-preview`
+- Render Preview Service: `seba-bondhu-charu-preview`
+- Preview URL: `https://seba-bondhu-charu-preview.onrender.com`
+- Neon Preview Project: `SEBA BONDHU CHARU Preview`
+- Neon Preview Database: `seba_bondhu_preview`
+- Preview Database/Service-ই কেবল এই কাজের Target। Production বা অন্য প্রকল্পের Service/Database পরিবর্তন করা যাবে না।
+- Render Preview-এ Deploy করার আগে Build, Type Check, Unit Test, API/Integration Test এবং Migration Review করতে হবে।
+- Render Preview Service-এর Environment Variable পরিবর্তন কেবল এই নির্দিষ্ট Preview Service-এ করা যাবে।
+- Deploy-এর পরে Health Check, Logs, Authentication, CRUD, Database round-trip, Restart Persistence এবং Rollback readiness যাচাই করতে হবে।
+- Production Deployment, Production Database Migration, DNS/Live cutover বা Production Secret পরিবর্তন ব্যবহারকারীর পৃথক স্পষ্ট অনুমতি ছাড়া নিষিদ্ধ।
+
+### ২৬.৫ Persistence Acceptance Checklist
+- [ ] Neon Preview PostgreSQL-এ API সফলভাবে Connect করে।
+- [ ] Schema Migration status সঠিকভাবে সংরক্ষিত ও যাচাই করা হয়।
+- [ ] Registration/Login restart-এর পরও কাজ করে।
+- [ ] Profile, Shop, Worker ও Service data restart-এর পরও থাকে।
+- [ ] Booking, Quotation, Quotation History ও Contact Directory restart-এর পরও থাকে।
+- [ ] সব state mutation এবং Audit Log Database Commit-এর পরে API success দেয়।
+- [ ] Concurrent write-এ Data হারায় বা overwrite হয় না।
+- [ ] Database error হলে API fail-closed করে; empty seed দিয়ে existing data overwrite করে না।
+- [ ] Backup তৈরি, independent copy এবং restore drill প্রমাণসহ সম্পন্ন।
+- [ ] Render Preview redeploy/restart-এর পরে read-back test সফল।
+- [ ] কোনো Production Service/Database পরিবর্তন হয়নি।
+
+### ২৭.১ In-App Quotation Delivery, PDF Download ও Print — বাধ্যতামূলক বিস্তারিত Workflow
+
+এই Workflow Shop Owner/অনুমোদিত Shop Staff, Service Provider এবং Worker/Mistri—সবার জন্য প্রযোজ্য; প্রত্যেকে কেবল নিজের/নিজ প্রতিষ্ঠানের অনুমোদিত Customer Request-এর Quotation তৈরি ও পাঠাতে পারবেন।
+
+**A. Quotation তৈরি (Shop/Provider/Worker Panel)**
+- Customer-এর Quotation Request বা সংশ্লিষ্ট Booking খুলে Quotation তৈরি করা যাবে; প্রয়োজন হলে অনুমোদিত Provider সরাসরি Customer Profile/Service Request থেকেও Quotation শুরু করতে পারবেন।
+- Quotation-এ থাকবে: স্বয়ংক্রিয় Unique Quotation Number, Customer ও Provider পরিচিতি, সংশ্লিষ্ট Service/Booking, কাজের বিবরণ, Item/Description, Quantity, Unit Price, Labour Charge, Materials/Parts Charge, Home Visit/Travel Charge, অন্যান্য অনুমোদিত Charge, Discount, Tax (প্রযোজ্য হলে), Subtotal, Grand Total, Currency (BDT), Advance/Payment Terms, কাজ শুরুর/সম্পন্নের সম্ভাব্য সময়, শর্তাবলি, Quotation Valid Until, তৈরি/পাঠানোর সময় এবং Revision Number।
+- Line Item ও সব Charge-এর হিসাব Server-side-এ পুনরায় গণনা/যাচাই করতে হবে; Client পাঠানো Total বিশ্বাস করা যাবে না।
+- Draft Save, Edit, Preview এবং Send থাকবে। পাঠানোর আগে Draft সম্পাদনা করা যাবে; পাঠানো Quotation পরিবর্তন করলে পুরোনো Version মুছে না দিয়ে নতুন Revision তৈরি হবে।
+- Quotation তৈরি/পাঠানোর ক্ষমতা কেবল সংশ্লিষ্ট Shop Owner/অনুমোদিত Staff বা সংশ্লিষ্ট Provider/Worker-এর থাকবে; অন্য প্রতিষ্ঠানের Customer/Quotation দেখা বা সম্পাদনা করা যাবে না।
+
+**B. গ্রাহকের In-App Inbox ও Delivery**
+- Provider/Shop/Worker Send করলে Quotation PDF এবং Structured Quotation Data—দুটিই Database-এ সংরক্ষিত হবে এবং Customer-এর In-App Notification/Quotation Inbox-এ পৌঁছাবে।
+- Customer App-এ “আমার কোটেশন” তালিকায় নতুন/অপঠিত Quotation, Quotation Number, Shop/Provider নাম, তারিখ, Total, Validity এবং Status দেখা যাবে।
+- Customer Notification খুলে একই App-এর Quotation Details Screen-এ সম্পূর্ণ Quotation দেখতে পারবেন; আলাদা WhatsApp/Email/External Link আবশ্যক হবে না।
+- Customer Quotation খুলেছেন/দেখেছেন কি না, কখন দেখেছেন, Notification Read হয়েছে কি না এবং Delivery/Read Status—সব রেকর্ড হবে। Push Notification অতিরিক্ত সুবিধা; In-App Inbox-ই মূল Delivery Channel।
+- Customer কেবল নিজের জন্য পাঠানো Quotation দেখতে পারবেন। অন্য Customer-এর Quotation ID অনুমান করে বা URL পরিবর্তন করে দেখা যাবে না।
+
+**C. PDF Generate, Download ও Print (Customer App-এর ভেতর থেকে)**
+- প্রতিটি Sent Quotation-এর জন্য Server-side-এ Print-ready A4 PDF তৈরি/সংরক্ষণ করতে হবে; PDF-এ বাংলা ও ইংরেজি উভয় লেখা, সঠিক Font Embedding, টেবিল, Amount, Total, Terms, Validity, Quotation Number, Provider/Shop পরিচয় ও প্রয়োজনীয় যোগাযোগের তথ্য থাকবে।
+- Customer Quotation Details Screen থেকেই “PDF দেখুন”, “Download PDF” এবং “Print” ব্যবহার করতে পারবেন; Android-এ Download device-এর Downloads-এ সংরক্ষণ এবং Print Android Print Service/উপলভ্য Print Dialog খুলবে। Browser/Web App-এ Browser Print Dialog ব্যবহার করা যাবে।
+- PDF URL অনুমানযোগ্য বা Public নয়; Authenticated, ownership-checked, expiring/signed বা সমমানের নিরাপদ Download Access ব্যবহার করতে হবে। প্রতিবার Download/Print Action-এর Audit Event রাখতে হবে।
+- PDF তৈরি/ডাউনলোড ব্যর্থ হলে ব্যবহারকারীকে স্পষ্ট Error ও Retry দিতে হবে; নীরবে খালি/ভাঙা PDF দেওয়া যাবে না।
+- Sent Quotation-এর PDF এবং Structured Data একই Revision-এর হতে হবে; Revision পরিবর্তনে আগের PDF/Version History অক্ষত রাখতে হবে।
+
+**D. Customer Decision ও Status**
+- Customer App থেকেই Accept বা Reject করতে পারবেন; Reject করলে ঐচ্ছিক কারণ/মন্তব্য দিতে পারবেন। Accept করার আগে Total, Terms ও Validity দেখাতে হবে।
+- Customer Accept করলে Quotation status accepted হবে এবং সংশ্লিষ্ট Booking/Work Order-এ অনুমোদিত পরবর্তী ধাপ শুরু হবে; প্রয়োজনীয় Advance/Payment Terms পূরণ না হলে কাজ শুরু হয়েছে বলে দেখানো যাবে না।
+- Provider Draft হলে draft; পাঠানোর পর sent; Customer দেখলে viewed; Customer Accept করলে accepted; Reject করলে rejected; মেয়াদ শেষ হলে expired—প্রয়োজনীয় Status History-সহ সংরক্ষণ করতে হবে। Status transition server-side validation দিয়ে নিয়ন্ত্রিত হবে।
+- Provider Customer-এর Accept/Reject Result দেখতে পারবেন; Customer সংশ্লিষ্ট Quotation-এর সব Revision ও Status History দেখতে পারবেন।
+- Sent/Accepted Quotation নীরবে Delete/Overwrite করা যাবে না; Cancel/Void/Revise করলে কারণ, Actor, Timestamp ও Audit Log রাখতে হবে।
+
+**E. প্রয়োজনীয় Database, API ও Security**
+- PostgreSQL-এ quotations, quotation_items, quotation_revisions, quotation_events/quotation_status_history, notifications এবং PDF file metadata/storage reference রাখতে হবে; বিদ্যমান Booking/Customer/Shop/Provider সম্পর্ক Foreign Key দিয়ে সুরক্ষিত করতে হবে।
+- প্রস্তাবিত API: POST /api/bookings/:id/quotation (Draft তৈরি), PATCH /api/quotations/:id (Draft Edit), POST /api/quotations/:id/send, GET /api/customer/quotations, GET /api/quotations/:id, GET /api/quotations/:id/pdf, POST /api/quotations/:id/accept, POST /api/quotations/:id/reject। বিদ্যমান API convention অনুসারে Route নাম বদলানো যেতে পারে, তবে একই Authorization/Workflow বজায় রাখতে হবে।
+- সব Route-এ Authentication, Server-side RBAC, Customer/Shop/Provider Ownership Check, Input Validation, Rate Limit এবং Audit Log বাধ্যতামূলক।
+- Quotation Data, Revision, Notification ও Audit Event-এর গুরুত্বপূর্ণ পরিবর্তন Transaction-এ Commit হওয়ার পরেই Success Response দিতে হবে। PDF Object Storage-এ সফলভাবে সংরক্ষিত না হলে Quotation Sent হিসেবে চিহ্নিত করা যাবে না।
+- PDF private object storage-এ থাকবে; Database-এ file key, MIME type, byte size, checksum, revision ID, created_at ও storage status থাকবে। Storage failure হলে Transaction/Status rollback বা নির্ভরযোগ্য retry/reconciliation করতে হবে।
+
+**F. End-to-End Acceptance Test**
+- [ ] Shop Owner Draft Quotation তৈরি, Edit, Preview ও Send করতে পারেন।
+- [ ] অনুমোদিত Shop Staff নিজস্ব permission অনুযায়ী Quotation তৈরি/পাঠাতে পারেন।
+- [ ] Provider/Worker নিজের Customer Request-এর Quotation তৈরি ও Send করতে পারেন।
+- [ ] Send করার পর Customer-এর In-App Quotation Inbox-এ সঠিক Quotation ও Notification আসে।
+- [ ] Customer একই App-এ Quotation Details ও সব Line Item/Total দেখতে পান।
+- [ ] Customer App থেকে সঠিক Revision-এর PDF View ও Download করতে পারেন।
+- [ ] Android ও Web-এ Print Action যথাক্রমে Print Service/Browser Print Dialog খোলে।
+- [ ] Customer Accept/Reject করলে Provider Panel-এ সঙ্গে সঙ্গে সঠিক Status দেখা যায়।
+- [ ] Revision, Validity, Read/Download/Print/Accept/Reject Event ও Audit History অক্ষত থাকে।
+- [ ] Customer A অন্য Customer B-এর Quotation/PDF দেখতে পারেন না; অন্য Shop/Provider-ও অননুমোদিত Quotation দেখতে পারেন না।
+- [ ] Render Preview Restart/Redeploy-এর পর Quotation, PDF Reference, Notification ও History অক্ষত থাকে।
+- [ ] Automated API/Integration/E2E Tests এবং বাস্তব Preview Device Test সফল।
+
+---
+
+## ২৭. Consolidated Latest User Requirements — Implementation Priority
+
+নিচের বিষয়গুলো Master Requirements-এর বাধ্যতামূলক অংশ; এগুলো শুধু UI Mock বা Static Directory হিসেবে তৈরি করা যাবে না:
+
+1. **Customer Marketplace:** Customer প্রয়োজন অনুযায়ী সেবা Search/Filter করবেন, Shop/Worker/Provider Profile দেখবেন, যোগাযোগ, Quotation Request ও Booking করতে পারবেন।
+2. **Direct Call:** সংশ্লিষ্ট Shop/Worker/Provider Profile থেকে Call বাটনে সরাসরি ডিভাইসের Dialer খুলবে।
+3. **Quotation Workflow:** Profile থেকেই Request → Provider Draft → Send → Customer View → PDF Download/Print → Accept/Reject; সব History/Status Database-এ থাকবে।
+4. **Profile Images:** Customer, Worker/Provider এবং Shop-এর নিজ নিজ/অনুমোদিত Profile Photo, Shop Logo/Cover/Gallery Upload ও Update করতে পারবেন।
+5. **Creator/Admin Contact Page:** Creator/Admin নিজে Contact Person ও যোগাযোগের তথ্য Add/Edit/Reorder/Activate/Deactivate/Archive করতে পারবেন।
+6. **Full Marketplace Platform:** বাস্তব Backend, PostgreSQL Database, REST API, Customer App, Provider/Shop Features ও Admin Dashboard।
+7. **Authentication:** Mobile Number + Password; OTP, Mock OTP বা OTP Provider নয়। Duplicate Mobile Prevention, Secure Password Hashing, Rate Limiting এবং Unverified Phone Label বজায় থাকবে।
+8. **Service Modes:** Home Service, Shop/Workplace Service অথবা Both; Service Area, Travel Charge, Shop Address/Hours এবং Booking Mode কার্যকর থাকবে।
+9. **Administration & Governance:** Role-based permission server-side enforce হবে; Creator/Admin Contact Page ও System Configuration নিয়ন্ত্রণ করবেন; গুরুত্বপূর্ণ পরিবর্তনে Audit Log থাকবে।
+10. **Preview-first Delivery:** Feature Branch ও Preview Environment-এ Build/Test/Deploy/Restart Verification; Production পরিবর্তন কেবল পৃথক স্পষ্ট অনুমতিতে।
+
+**Completion Rule:** README-তে Requirement লেখা মানেই Feature Implemented নয়। প্রতিটি Feature-এর Code, Database Migration, API, UI, Authorization, Automated Test এবং Preview Verification সম্পন্ন না হওয়া পর্যন্ত সেটিকে Pending/In Progress হিসেবে রিপোর্ট করতে হবে।

@@ -218,6 +218,18 @@ export function AdminDashboard({
     }
   }
 
+  async function handleEditProvider(p:ProviderProfile){
+    const name=window.prompt('কর্মী/দোকানের নাম',p.displayName);if(name===null)return;
+    const phone=window.prompt('মোবাইল',p.phoneNormalized);if(phone===null)return;
+    const address=window.prompt('ঠিকানা',p.addressBn);if(address===null)return;
+    const rate=window.prompt('সেবা মূল্য',String(p.baseRate));if(rate===null)return;
+    const travel=window.prompt('যাতায়াত ফি',String(p.travelFeeBase));if(travel===null)return;
+    const mode=window.prompt('Service mode: home/shop/both',p.serviceMode);if(mode===null)return;
+    const category=window.prompt('Category ID',p.categoryIds.join(','));if(category===null)return;
+    const loc=window.prompt('Location ID (বর্তমান: '+(p.serviceAreaIds[0]||'')+')',p.serviceAreaIds[0]||'');if(loc===null)return;
+    try{await api.adminUpdateProvider(p.id,{displayName:name,phoneNormalized:phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,serviceAreaIds:loc?[loc]:[]});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
+  }
+
   async function handleCreateWorker(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -707,6 +719,8 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right space-x-1.5">
+                      <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
+
                       <button
                         type="button"
                         onClick={async () => {

@@ -57,6 +57,7 @@ function MarketplaceApp() {
   const [radiusKm, setRadiusKm] = useState<number | undefined>(undefined);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState('');
+  const [nearbyAreas, setNearbyAreas] = useState<{ item: LocationSearchResult; distanceKm: number }[]>([]);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
@@ -149,6 +150,32 @@ function MarketplaceApp() {
     }
   }
 
+  async function loadNearbyAreas(lat: number, lng: number) {
+    try {
+      const res = await api.getLocationsHierarchy();
+      const eligibleTypes = new Set(['upazila', 'police_station', 'union', 'ward', 'village', 'post_office']);
+      const distance = (aLat: number, aLng: number) => {
+        const rad = (value: number) => (value * Math.PI) / 180;
+        const dLat = rad(aLat - lat);
+        const dLng = rad(aLng - lng);
+        const value =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(rad(lat)) * Math.cos(rad(aLat)) * Math.sin(dLng / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+      };
+      const ranked = res.items
+        .filter((item) => eligibleTypes.has(item.location.type) &&
+          Number.isFinite(item.location.lat) && Number.isFinite(item.location.lng) &&
+          (item.location.lat !== 0 || item.location.lng !== 0))
+        .map((item) => ({ item, distanceKm: distance(item.location.lat, item.location.lng) }))
+        .sort((a, b) => a.distanceKm - b.distanceKm)
+        .slice(0, 5);
+      setNearbyAreas(ranked);
+    } catch {
+      setNearbyAreas([]);
+    }
+  }
+
   function handleRequestGps() {
     if (!navigator.geolocation) {
       setGpsStatus('ব্রাউজারে GPS সমর্থন নেই — ম্যানুয়াল এলাকা নির্বাচন সক্রিয় আছে।');
@@ -158,6 +185,7 @@ function MarketplaceApp() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        loadNearbyAreas(pos.coords.latitude, pos.coords.longitude);
         setGpsStatus('GPS লোকেশন যুক্ত হয়েছে');
       },
       () => {
@@ -241,22 +269,30 @@ function MarketplaceApp() {
             <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CC0B1]">
-                  <span>{lang === 'bn' ? 'জনপ্রিয় এলাকা:' : 'Popular areas:'}</span>
-                  {[
-                    { label: lang === 'bn' ? 'কোতোয়ালি থানা' : 'Kotwali Thana', q: 'কোতোয়ালি' },
-                    { label: lang === 'bn' ? 'ফতেপুর ইউনিয়ন' : 'Fatehpur Union', q: 'ফতেপুর' },
-                    { label: lang === 'bn' ? 'মিরপুর মডেল থানা' : 'Mirpur Model', q: 'মিরপুর' },
-                    { label: lang === 'bn' ? 'সাভার উপজেলা' : 'Savar Upazila', q: 'সাভার' },
-                  ].map((shortcut) => (
+                  <span>{lang === 'bn' ? 'আপনার নিকটতম এলাকা:' : 'Nearest areas to you:'}</span>
+                  {nearbyAreas.length > 0 ? nearbyAreas.map(({ item, distanceKm }) => (
                     <button
-                      key={shortcut.label}
+                      key={item.location.id}
                       type="button"
-                      onClick={() => handleQuickLocationChip(shortcut.q)}
+                      onClick={() => setSelectedLocation(item)}
                       className="text-[#6EE7B7] hover:text-white underline underline-offset-4 font-medium"
+                      title={`প্রায় ${distanceKm.toFixed(1)} কিমি দূরে`}
                     >
-                      {shortcut.label}
+                      {item.location.nameBn} ({distanceKm < 1 ? '১ কিমির কম' : `${distanceKm.toFixed(1)} কিমি`})
                     </button>
-                  ))}
+                  )) : (
+                    <span className="text-[#789D8D]">
+                      {lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas'}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRequestGps}
+                    className="px-2.5 py-1 rounded-lg border border-[#26785F] text-[#B7F2DD] hover:bg-[#133A2C] inline-flex items-center gap-1"
+                  >
+                    <MapIcon className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'আমার কাছাকাছি এলাকা' : 'Use my location'}
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2">

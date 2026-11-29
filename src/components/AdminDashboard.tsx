@@ -190,7 +190,7 @@ export function AdminDashboard({
     const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
     const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
     const slug=window.prompt('Slug',cat.slug);if(slug===null)return;
-    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;
+    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;\n    const parentId=window.prompt('Parent Category ID (none/খালি)',cat.parentId||'');if(parentId===null)return;
     const fieldsText=window.prompt('Custom fields JSON (ফাঁকা = অপরিবর্তিত)',JSON.stringify(cat.customFields||[]));if(fieldsText===null)return;
     let fields=cat.customFields||[];try{if(fieldsText.trim())fields=JSON.parse(fieldsText);}catch{setError('Custom fields JSON সঠিক নয়।');return;}
     const status = window.prompt('Status: active/inactive/archived',cat.status); if(status===null)return;
@@ -199,7 +199,7 @@ export function AdminDashboard({
     if(!nameBn.trim()||!nameEn.trim()||!modes.length){setError('নাম এবং কমপক্ষে একটি সার্ভিস মোড দিতে হবে।');return;}
     setError('');
     try {
-      await api.adminUpdateCategory(cat.id,{nameBn:nameBn.trim(),nameEn:nameEn.trim(),descriptionBn,markerColor,imageUrl:imageUrl.trim()||undefined,allowedServiceModes:modes,mandatoryServiceMode:(mandatory||null) as ServiceLocationType|null,sortOrder:Number(sortOrder)||0,slug,icon,customFields:fields,status:status as ServiceCategory['status']});
+      await api.adminUpdateCategory(cat.id,{nameBn:nameBn.trim(),nameEn:nameEn.trim(),descriptionBn,markerColor,imageUrl:imageUrl.trim()||undefined,allowedServiceModes:modes,mandatoryServiceMode:(mandatory||null) as ServiceLocationType|null,sortOrder:Number(sortOrder)||0,slug,icon,parentId:parentId||null,customFields:fields,status:status as ServiceCategory['status']});
       setNotice('ক্যাটাগরির সব তথ্য সংশোধন হয়েছে।');onRefreshCatalog();loadAdminData();
     } catch(err:unknown){setError(err instanceof Error?err.message:'ক্যাটাগরি সংশোধন ব্যর্থ।');}
   }

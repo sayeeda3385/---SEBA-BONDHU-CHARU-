@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { BookingWorkspace } from './components/BookingWorkspace';
-import { CategoryIcon } from './components/CategoryIcon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GeminiAssistant } from './components/GeminiAssistant';
 import { type AppTab, Header } from './components/Header';
@@ -26,6 +25,18 @@ import type {
   ServiceLocationType,
   UserAccount,
 } from './lib/types';
+
+function categoryPhoto(slug: string, name: string) {
+  const key = `${slug} ${name}`.toLowerCase();
+  if (/electric|বিদ্যুৎ|ইলেকট্রিক/.test(key)) return 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=480&q=80';
+  if (/plumb|প্লাম্ব|পানি/.test(key)) return 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=480&q=80';
+  if (/ac|air.condition|এসি|শীতাতপ/.test(key)) return 'https://images.unsplash.com/photo-1631545806609-6b6e2c2b5b6a?auto=format&fit=crop&w=480&q=80';
+  if (/clean|পরিষ্কার|ক্লিন/.test(key)) return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
+  if (/computer|print|ফটোকপি|প্রিন্ট|কম্পিউটার/.test(key)) return 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=480&q=80';
+  if (/paint|রং|পেইন্ট/.test(key)) return 'https://images.unsplash.com/photo-1562259949-e8e7689d7828?auto=format&fit=crop&w=480&q=80';
+  if (/carpenter|কাঠ|ফার্নিচার/.test(key)) return 'https://images.unsplash.com/photo- woodworking?auto=format&fit=crop&w=480&q=80';
+  return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
+}
 
 function MarketplaceApp() {
   const [activeTab, setActiveTab] = useState<AppTab>('discover');
@@ -604,13 +615,19 @@ function MarketplaceApp() {
                           : 'bg-[#0D261D] border-[#1B4636] text-[#D6EAE1] hover:border-[#2B6E55]'
                       }`}
                     >
-                      <div
-                        className={`w-11 h-11 rounded-xl flex items-center justify-center ${
-                          active ? 'bg-[#9A3D12] text-white' : 'bg-[#134232] text-[#6EE7B7]'
-                        }`}
-                      >
-                        <CategoryIcon icon={cat.icon} className="w-5 h-5" />
-                      </div>
+                      <div className={`w-20 h-16 sm:w-24 sm:h-18 rounded-xl overflow-hidden border border-[#2B6E55] bg-[#134232] ${active ? 'ring-2 ring-emerald-300' : ''}`}>
+                    <img
+                      src={cat.imageUrl || categoryPhoto(cat.slug, cat.nameEn)}
+                      alt={lang === 'en' ? cat.nameEn : cat.nameBn}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                      onError={(event) => {
+                        const target = event.currentTarget;
+                        target.onerror = null;
+                        target.src = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=320&q=75';
+                      }}
+                    />
+                  </div>
                       <span className="text-xs font-semibold leading-tight line-clamp-2">
                         {lang === 'en' ? cat.nameEn : cat.nameBn}
                       </span>

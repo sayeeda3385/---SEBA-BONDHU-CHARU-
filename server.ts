@@ -118,6 +118,30 @@ function createSessionForUser(userId: string, role: UserRole) {
   return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
 }
 
+function setRefreshCookie(res: Response, tokens: { sessionId: string; refreshToken: string }) {
+  const value = encodeURIComponent(`${tokens.sessionId}.${tokens.refreshToken}`);
+  res.cookie('sb_refresh', value, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/auth',
+    maxAge: 14 * 24 * 60 * 60 * 1000,
+  });
+}
+
+function readRefreshCookie(req: Request): { sessionId: string; refreshToken: string } | null {
+  const raw = req.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('sb_refresh='));
+  if (!raw) return null;
+  try {
+    const value = decodeURIComponent(raw.slice('sb_refresh='.length));
+    const separator = value.indexOf('.');
+    if (separator <= 0) return null;
+    return { sessionId: value.slice(0, separator), refreshToken: value.slice(separator + 1) };
+  } catch {
+    return null;
+  }
+}
+
 export function createApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
@@ -239,6 +263,7 @@ export function createApp() {
 
     persistDb();
     const tokens = createSessionForUser(userRecord.id, userRecord.role);
+    setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
       ...tokens,
@@ -275,6 +300,7 @@ export function createApp() {
 
     clearLoginFailures(phoneRes.normalized);
     const tokens = createSessionForUser(user.id, user.role);
+    setRefreshCookie(res, tokens);
     res.json({
       user: sanitizeUser(user),
       ...tokens,
@@ -282,9 +308,11 @@ export function createApp() {
   });
 
   app.post('/api/auth/refresh', (req, res) => {
-    const { sessionId, refreshToken } = req.body || {};
+    const cookieTokens = readRefreshCookie(req);
+    const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
+    const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
     if (!sessionId || !refreshToken) {
-      return res.status(400).json({ error: 'Invalid refresh payload.' });
+      return res.status(401).json({ error: 'Refresh session missing. Please sign in again.' });
     }
     const db = getDb();
     const existingSession = db.sessions[String(sessionId)];
@@ -303,6 +331,7 @@ export function createApp() {
     // Rotate token
     existingSession.revokedAt = Date.now();
     const nextTokens = createSessionForUser(user.id, user.role);
+    setRefreshCookie(res, nextTokens);
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
 
@@ -313,6 +342,12 @@ export function createApp() {
       session.revokedAt = Date.now();
       persistDb();
     }
+    res.clearCookie('sb_refresh', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/auth',
+    });
     res.json({ ok: true });
   });
 
@@ -404,6 +439,7 @@ export function createApp() {
     });
 
     const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
+    setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(creatorRecord),
       ...tokens,

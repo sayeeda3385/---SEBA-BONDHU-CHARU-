@@ -1,5 +1,5 @@
 import { MapPin, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import type { LocationSearchResult, LocationType } from '../lib/types';
 
@@ -8,6 +8,8 @@ interface LocationSearchInputProps {
   onSelectLocation: (loc: LocationSearchResult | null) => void;
   placeholder?: string;
   locationType?: LocationType;
+  allowedTypes?: LocationType[];
+  parentLocation?: LocationSearchResult | null;
 }
 
 export function LocationSearchInput({
@@ -15,7 +17,10 @@ export function LocationSearchInput({
   onSelectLocation,
   placeholder = 'বিভাগ, জেলা, উপজেলা, থানা বা ইউনিয়ন খুঁজুন...',
   locationType,
+  allowedTypes,
+  parentLocation,
 }: LocationSearchInputProps) {
+  const inputId = useId();
   const [query, setQuery] = useState(selectedLocation ? selectedLocation.location.nameBn : '');
   const [results, setResults] = useState<LocationSearchResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -41,7 +46,11 @@ export function LocationSearchInput({
   async function runSearch(text: string) {
     setLoading(true);
     try {
-      const res = await api.searchLocations(text, locationType);
+      const res = await api.searchLocations(text, locationType, {
+        types: allowedTypes,
+        districtId: parentLocation?.location.districtId || undefined,
+        upazilaId: parentLocation?.location.upazilaId || (parentLocation?.location.type === 'upazila' ? parentLocation.location.id : undefined),
+      });
       setResults(res.results);
     } catch {
       setResults([]);
@@ -52,13 +61,13 @@ export function LocationSearchInput({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <label htmlFor="bd-location-search" className="sr-only">
+      <label htmlFor={inputId} className="sr-only">
         বাংলাদেশ লোকেশন খুঁজুন
       </label>
       <div className="relative flex items-center">
         <MapPin className="w-4 h-4 text-[#6EE7B7] absolute left-3 pointer-events-none" />
         <input
-          id="bd-location-search"
+          id={inputId}
           type="text"
           value={query}
           onFocus={() => {

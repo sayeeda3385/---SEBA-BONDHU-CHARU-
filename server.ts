@@ -1,0 +1,2038 @@
+import crypto from 'node:crypto';
+import dotenv from 'dotenv';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import path from 'node:path';
+import {
+  calculateDistanceKm,
+  calculateProviderRatingStats,
+  calculateQuotationTotal,
+  canTransitionBookingStatus,
+  computeAdminAnalytics,
+  formatLocationResult,
+  isAdminRole,
+  isProviderInLocationScope,
+  matchesServiceLocationFilter,
+  normalizeBdPhone,
+  normalizeSearchText,
+  searchLocations,
+  validateReviewSubmission,
+} from './src/lib/domain';
+import type {
+  Booking,
+  BookingStatus,
+  LocationType,
+  NoticeItem,
+  NoticePriority,
+  PasswordResetRequest,
+  ProviderProfile,
+  ServiceCategory,
+  ServiceLocationType,
+  UserRole,
+} from './src/lib/types';
+import { runGroundedAiAssistant } from './src/server/gemini';
+import {
+  appendAuditLog,
+  checkLoginRateLimit,
+  clearLoginFailures,
+  getDb,
+  hashPassword,
+  hashToken,
+  isProductionCleanMode,
+  persistDb,
+  recordLoginFailure,
+  sanitizeUser,
+  signAccessToken,
+  verifyAccessToken,
+  verifyPassword,
+} from './src/server/store';
+
+dotenv.config();
+
+interface AuthedRequest extends Request {
+  authUser?: {
+    userId: string;
+    role: UserRole;
+    sessionId: string;
+    fullName: string;
+  };
+}
+
+function getAuthContext(req: AuthedRequest) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  const payload = verifyAccessToken(token);
+  if (!payload) return null;
+  const db = getDb();
+  const session = db.sessions[payload.sessionId];
+  if (!session || session.revokedAt || Date.now() > session.expiresAt) return null;
+  const user = db.users.find((u) => u.id === payload.userId);
+  if (!user || user.accountStatus === 'suspended') return null;
+  return {
+    userId: user.id,
+    role: user.role,
+    sessionId: payload.sessionId,
+    fullName: user.fullName,
+  };
+}
+
+function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  const ctx = getAuthContext(req);
+  if (!ctx) {
+    return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+  }
+  req.authUser = ctx;
+  next();
+}
+
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  const ctx = getAuthContext(req);
+  if (!ctx) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  if (!isAdminRole(ctx.role)) {
+    return res.status(403).json({ error: 'Admin privileges required.' });
+  }
+  req.authUser = ctx;
+  next();
+}
+
+function createSessionForUser(userId: string, role: UserRole) {
+  const db = getDb();
+  const sessionId = crypto.randomUUID();
+  const refreshToken = crypto.randomBytes(32).toString('hex');
+  const accessExp = Date.now() + 1000 * 60 * 60 * 12; // 12h
+  const refreshExp = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14d
+
+  db.sessions[sessionId] = {
+    userId,
+    role,
+    refreshTokenHash: hashToken(refreshToken),
+    expiresAt: refreshExp,
+  };
+  persistDb();
+
+  const accessToken = signAccessToken({ sessionId, userId, role, exp: accessExp });
+  return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
+}
+
+export function createApp() {
+  const app = express();
+  app.use(express.json({ limit: '2mb' }));
+
+  // Health
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, service: 'seba-bondhu-charu' });
+  });
+
+  // ---------------------------------------------------------------------------
+  // AUTH ROUTES (STRICTLY NO OTP)
+  // ---------------------------------------------------------------------------
+  app.post('/api/auth/register', (req, res) => {
+    const { fullName, phone, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
+
+    if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
+      return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
+    }
+    if (!acceptedTerms) {
+      return res.status(400).json({ error: 'অনুগ্রহ করে শর্তাবলী ও নীতিমালা গ্রহণ করুন।' });
+    }
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'পাসওয়ার্ড এবং নিশ্চিত পাসওয়ার্ড মেলেনি।' });
+    }
+
+    // Never allow self-registering as admin or super_admin
+    const allowedSelfRoles: UserRole[] = ['customer', 'provider', 'shop_owner'];
+    const requestedRole: UserRole = allowedSelfRoles.includes(role) ? role : 'customer';
+
+    const db = getDb();
+    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    if (existing) {
+      return res.status(409).json({
+        error:
+          'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে লগইন করুন অথবা পাসওয়ার্ড রিকভারির জন্য অ্যাডমিন সহায়তা অনুরোধ করুন।',
+      });
+    }
+
+    const now = new Date().toISOString();
+    const newUserId = `usr-${crypto.randomUUID().slice(0, 8)}`;
+    const userRecord = {
+      id: newUserId,
+      fullName: fullName.trim(),
+      phoneNormalized: phoneRes.normalized,
+      passwordHash: hashPassword(password),
+      role: requestedRole,
+      phoneVerificationStatus: 'unverified' as const,
+      accountStatus: 'active' as const,
+      locationId: typeof locationId === 'string' && locationId ? locationId : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.users.push(userRecord);
+
+    // If registering as provider/shop_owner, create initial pending_review profile
+    if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
+      const loc = db.locations.find((l) => l.id === userRecord.locationId) || db.locations[0];
+      const newProv: ProviderProfile = {
+        id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+        userId: newUserId,
+        entityKind: requestedRole === 'shop_owner' ? 'shop' : 'worker',
+        displayName: userRecord.fullName,
+        shopName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
+        phoneNormalized: userRecord.phoneNormalized,
+        bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
+        bioEn: 'Newly registered provider profile.',
+        categoryIds: ['cat-other'],
+        skills: [],
+        experienceYears: 1,
+        serviceMode: requestedRole === 'shop_owner' ? 'shop' : 'home',
+        divisionId: loc?.divisionId || 'div-ctg',
+        districtId: loc?.districtId || 'dist-ctg',
+        upazilaId: loc?.upazilaId || null,
+        policeStationId: loc?.type === 'police_station' ? loc.id : null,
+        unionOrAreaId: loc?.type === 'union' ? loc.id : null,
+        addressBn: loc ? loc.nameBn : 'বাংলাদেশ',
+        addressEn: loc ? loc.nameEn : 'Bangladesh',
+        lat: loc?.lat || 22.3569,
+        lng: loc?.lng || 91.7832,
+        serviceAreaIds: loc ? [loc.id] : [],
+        maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
+        travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,
+        travelFeePolicy: 'আলোচনা সাপেক্ষে',
+        baseRate: 400,
+        quotationPolicy: 'কাজের ধরন অনুযায়ী কোটেশন',
+        openingHours: 'সকাল ৯:০০ – রাত ৮:০০',
+        appointmentRequired: false,
+        availableNow: true,
+        workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
+        verificationStatus: 'pending_review',
+        source: 'self_registered',
+        ratingAvg: 0,
+        reviewCount: 0,
+        completedJobs: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.providers.push(newProv);
+    }
+
+    persistDb();
+    const tokens = createSessionForUser(userRecord.id, userRecord.role);
+    res.status(201).json({
+      user: sanitizeUser(userRecord),
+      ...tokens,
+    });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { phone, password } = req.body || {};
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'পাসওয়ার্ড প্রদান করুন।' });
+    }
+
+    const rate = checkLoginRateLimit(phoneRes.normalized);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: `অতিরিক্ত ভুল প্রচেষ্টার কারণে ${rate.retryAfterSec} সেকেন্ড পর আবার চেষ্টা করুন।`,
+      });
+    }
+
+    const db = getDb();
+    const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      recordLoginFailure(phoneRes.normalized);
+      return res.status(401).json({ error: 'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।' });
+    }
+
+    if (user.accountStatus === 'suspended') {
+      return res.status(403).json({ error: 'এই অ্যাকাউন্টটি সাময়িকভাবে স্থগিত রয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।' });
+    }
+
+    clearLoginFailures(phoneRes.normalized);
+    const tokens = createSessionForUser(user.id, user.role);
+    res.json({
+      user: sanitizeUser(user),
+      ...tokens,
+    });
+  });
+
+  app.post('/api/auth/refresh', (req, res) => {
+    const { sessionId, refreshToken } = req.body || {};
+    if (!sessionId || !refreshToken) {
+      return res.status(400).json({ error: 'Invalid refresh payload.' });
+    }
+    const db = getDb();
+    const existingSession = db.sessions[String(sessionId)];
+    if (
+      !existingSession ||
+      existingSession.revokedAt ||
+      Date.now() > existingSession.expiresAt ||
+      existingSession.refreshTokenHash !== hashToken(String(refreshToken))
+    ) {
+      return res.status(401).json({ error: 'Refresh session expired or invalid.' });
+    }
+    const user = db.users.find((u) => u.id === existingSession.userId);
+    if (!user || user.accountStatus === 'suspended') {
+      return res.status(403).json({ error: 'Account inactive.' });
+    }
+    // Rotate token
+    existingSession.revokedAt = Date.now();
+    const nextTokens = createSessionForUser(user.id, user.role);
+    res.json({ user: sanitizeUser(user), ...nextTokens });
+  });
+
+  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const session = req.authUser ? db.sessions[req.authUser.sessionId] : null;
+    if (session) {
+      session.revokedAt = Date.now();
+      persistDb();
+    }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/auth/creator-setup-status', (_req, res) => {
+    const db = getDb();
+    const hasConfiguredSetupCode = Boolean(process.env.ADMIN_SETUP_CODE?.trim());
+    const canClaimInitialCreator = !hasConfiguredSetupCode && !db.creatorSetupClaimed;
+    res.json({
+      canClaimInitialCreator,
+      requiresSetupCode: hasConfiguredSetupCode,
+      creatorSetupClaimed: Boolean(db.creatorSetupClaimed),
+      demoMode: !isProductionCleanMode(),
+    });
+  });
+
+  app.post('/api/auth/setup-creator', (req, res) => {
+    const { fullName, phone, email, password, confirmPassword, setupCode } = req.body || {};
+
+    if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
+      return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
+    }
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'পাসওয়ার্ড এবং নিশ্চিত পাসওয়ার্ড মেলেনি।' });
+    }
+
+    const db = getDb();
+    const configuredCode = process.env.ADMIN_SETUP_CODE?.trim() || '';
+
+    if (configuredCode) {
+      const provided = String(setupCode || '').trim();
+      const expectedBuf = crypto.createHash('sha256').update(configuredCode).digest();
+      const providedBuf = crypto.createHash('sha256').update(provided).digest();
+      if (!provided || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        return res.status(403).json({
+          error: 'সঠিক ADMIN_SETUP_CODE প্রদান করুন। (Settings -> Secrets থেকে কোড যাচাই করুন)',
+        });
+      }
+    } else if (db.creatorSetupClaimed) {
+      return res.status(403).json({
+        error:
+          'প্রাথমিক ক্রিয়েটর অ্যাকাউন্ট ইতোমধ্যে তৈরি হয়েছে। নতুন অ্যাডমিন তৈরি করতে বর্তমান Super Admin প্যানেল ব্যবহার করুন অথবা Secrets-এ ADMIN_SETUP_CODE সেট করুন।',
+      });
+    }
+
+    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    if (existing) {
+      return res.status(409).json({
+        error: 'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট আছে। অন্য নম্বর দিন অথবা অ্যাডমিন লগইন ব্যবহার করুন।',
+      });
+    }
+
+    const now = new Date().toISOString();
+    const newUserId = `usr-creator-${crypto.randomUUID().slice(0, 6)}`;
+    const creatorRecord = {
+      id: newUserId,
+      fullName: fullName.trim(),
+      phoneNormalized: phoneRes.normalized,
+      email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
+      passwordHash: hashPassword(password),
+      role: 'super_admin' as const,
+      phoneVerificationStatus: 'admin_verified' as const,
+      accountStatus: 'active' as const,
+      locationId: null,
+      savedProviderIds: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.users.push(creatorRecord);
+    if (!configuredCode) {
+      db.creatorSetupClaimed = true;
+    }
+
+    appendAuditLog({
+      actorId: creatorRecord.id,
+      actorName: creatorRecord.fullName,
+      actorRole: creatorRecord.role,
+      action: 'ADMIN_CREATOR_CREATED',
+      entity: 'user',
+      entityId: creatorRecord.id,
+      summary: `Creator/Super Admin account created (${creatorRecord.phoneNormalized})`,
+    });
+
+    const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
+    res.status(201).json({
+      user: sanitizeUser(creatorRecord),
+      ...tokens,
+    });
+  });
+
+  app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = db.users.find((u) => u.id === req.authUser?.userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    const providerProfile = db.providers.find((p) => p.userId === user.id) || null;
+    res.json({ user: sanitizeUser(user), providerProfile });
+  });
+
+  app.put('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = db.users.find((u) => u.id === req.authUser?.userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const { fullName, email, locationId } = req.body || {};
+    if (typeof fullName === 'string' && fullName.trim().length >= 2) {
+      user.fullName = fullName.trim().slice(0, 100);
+    }
+    if (typeof email === 'string') {
+      user.email = email.trim() ? email.trim().slice(0, 120) : undefined;
+    }
+    if (locationId === null || typeof locationId === 'string') {
+      user.locationId = locationId || null;
+    }
+    user.updatedAt = new Date().toISOString();
+    persistDb();
+    res.json({ user: sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/favorites/:providerId', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = db.users.find((u) => u.id === req.authUser?.userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    const providerId = String(req.params.providerId || '');
+    const exists = db.providers.some((p) => p.id === providerId);
+    if (!exists) return res.status(404).json({ error: 'Provider not found.' });
+
+    const current = Array.isArray(user.savedProviderIds) ? user.savedProviderIds : [];
+    const next = current.includes(providerId)
+      ? current.filter((id) => id !== providerId)
+      : [...current, providerId];
+    user.savedProviderIds = next;
+    user.updatedAt = new Date().toISOString();
+    persistDb();
+    res.json({ savedProviderIds: next, user: sanitizeUser(user) });
+  });
+
+  // Admin-assisted password reset (NO OTP)
+  app.post('/api/auth/password-reset/request', (req, res) => {
+    const { phone, reason } = req.body || {};
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    const db = getDb();
+    const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    if (!user) {
+      // Do not leak account existence bluntly, still create safe guidance response
+      return res.json({
+        ok: true,
+        message: 'আপনার রিকভারি অনুরোধ নথিভুক্ত হয়েছে। যাচাইয়ের পর অ্যাডমিন আপনার সাথে যোগাযোগ করবেন।',
+      });
+    }
+    const resetReq: PasswordResetRequest = {
+      id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      phoneNormalized: user.phoneNormalized,
+      fullName: user.fullName,
+      reason: String(reason || 'পাসওয়ার্ড ভুলে গেছেন — অ্যাডমিন যাচাইয়ের অনুরোধ').slice(0, 300),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    db.passwordResetRequests.unshift(resetReq);
+    persistDb();
+    res.json({
+      ok: true,
+      requestId: resetReq.id,
+      message: 'অ্যাডমিন-সহায়তা পাসওয়ার্ড রিকভারি অনুরোধ জমা হয়েছে (OTP ছাড়া)।',
+    });
+  });
+
+  app.post('/api/auth/password-reset/complete', requireAuth, (req: AuthedRequest, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+    }
+    const db = getDb();
+    const user = db.users.find((u) => u.id === req.authUser?.userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!currentPassword || !verifyPassword(String(currentPassword), user.passwordHash)) {
+      return res.status(403).json({ error: 'বর্তমান পাসওয়ার্ড সঠিক নয়।' });
+    }
+    user.passwordHash = hashPassword(newPassword);
+    user.mustChangePassword = false;
+    user.updatedAt = new Date().toISOString();
+    persistDb();
+    res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // BANGLADESH LOCATIONS (Thana vs Upazila separation, Bangla/English search)
+  // ---------------------------------------------------------------------------
+  app.get('/api/locations/search', (req, res) => {
+    const q = String(req.query.q || '');
+    const type = req.query.type ? (String(req.query.type) as LocationType) : undefined;
+    const districtId = req.query.district_id ? String(req.query.district_id) : undefined;
+    const upazilaId = req.query.upazila_id ? String(req.query.upazila_id) : undefined;
+    const parentId = req.query.parent_id ? String(req.query.parent_id) : undefined;
+
+    const db = getDb();
+    const results = searchLocations(db.locations, q, {
+      type,
+      districtId,
+      upazilaId,
+      parentId,
+    });
+    res.json({ results });
+  });
+
+  app.get('/api/locations/divisions', (_req, res) => {
+    const db = getDb();
+    res.json({ items: db.locations.filter((l) => l.type === 'division' && l.status === 'active') });
+  });
+
+  app.get('/api/locations/districts', (req, res) => {
+    const db = getDb();
+    const divisionId = req.query.division_id ? String(req.query.division_id) : undefined;
+    res.json({
+      items: db.locations.filter(
+        (l) => l.type === 'district' && l.status === 'active' && (!divisionId || l.divisionId === divisionId)
+      ),
+    });
+  });
+
+  app.get('/api/locations/upazilas', (req, res) => {
+    const db = getDb();
+    const districtId = req.query.district_id ? String(req.query.district_id) : undefined;
+    res.json({
+      items: db.locations.filter(
+        (l) => l.type === 'upazila' && l.status === 'active' && (!districtId || l.districtId === districtId)
+      ),
+    });
+  });
+
+  app.get('/api/locations/police-stations', (req, res) => {
+    const db = getDb();
+    const districtId = req.query.district_id ? String(req.query.district_id) : undefined;
+    res.json({
+      items: db.locations.filter(
+        (l) => l.type === 'police_station' && l.status === 'active' && (!districtId || l.districtId === districtId)
+      ),
+    });
+  });
+
+  app.get('/api/locations/unions', (req, res) => {
+    const db = getDb();
+    const upazilaId = req.query.upazila_id ? String(req.query.upazila_id) : undefined;
+    res.json({
+      items: db.locations.filter(
+        (l) => l.type === 'union' && l.status === 'active' && (!upazilaId || l.upazilaId === upazilaId)
+      ),
+    });
+  });
+
+  app.get('/api/locations/hierarchy', (_req, res) => {
+    const db = getDb();
+    const map = new Map(db.locations.map((l) => [l.id, l]));
+    res.json({
+      items: db.locations.filter((l) => l.status === 'active').map((l) => formatLocationResult(l, map)),
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // DYNAMIC CATEGORIES & SERVICES
+  // ---------------------------------------------------------------------------
+  app.get('/api/categories', (req, res) => {
+    const db = getDb();
+    const includeAll = req.query.include_all === '1' && isAdminRole(getAuthContext(req)?.role || 'customer');
+    const items = db.categories
+      .filter((c) => (includeAll ? true : c.status === 'active'))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    res.json({ items });
+  });
+
+  app.get('/api/services', (req, res) => {
+    const db = getDb();
+    const categoryId = req.query.category_id ? String(req.query.category_id) : undefined;
+    const items = db.services.filter(
+      (s) => s.status === 'active' && (!categoryId || s.categoryId === categoryId)
+    );
+    res.json({ items });
+  });
+
+  // ---------------------------------------------------------------------------
+  // DISCOVERY & PROFILES (Providers & Shops)
+  // ---------------------------------------------------------------------------
+  app.get('/api/providers/nearby', (req, res) => {
+    const db = getDb();
+    const q = normalizeSearchText(String(req.query.q || ''));
+    const categoryId = req.query.category_id ? String(req.query.category_id) : '';
+    const locationId = req.query.location_id ? String(req.query.location_id) : '';
+    const serviceMode = (req.query.service_mode ? String(req.query.service_mode) : 'all') as
+      | ServiceLocationType
+      | 'all';
+    const verifiedOnly = req.query.verified_only === '1';
+    const availableNow = req.query.available_now === '1';
+    const entityKind = req.query.entity_kind ? String(req.query.entity_kind) : '';
+    const minRating = Number(req.query.min_rating || 0);
+    const maxPrice = Number(req.query.max_price || 0);
+    const lat = req.query.lat ? Number(req.query.lat) : null;
+    const lng = req.query.lng ? Number(req.query.lng) : null;
+    const radiusKm = req.query.radius_km ? Number(req.query.radius_km) : null;
+
+    const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
+    const refLat = lat ?? selectedLocation?.lat ?? null;
+    const refLng = lng ?? selectedLocation?.lng ?? null;
+
+    const matchingLocIds = q
+      ? new Set(searchLocations(db.locations, q).map((r) => r.location.id))
+      : new Set<string>();
+
+    const results = db.providers
+      .filter((p) => {
+        if (p.verificationStatus === 'suspended' || p.verificationStatus === 'rejected') return false;
+        if (entityKind && p.entityKind !== entityKind) return false;
+        if (verifiedOnly && p.verificationStatus !== 'verified') return false;
+        if (availableNow && !p.availableNow) return false;
+        if (categoryId && !p.categoryIds.includes(categoryId)) return false;
+        if (!matchesServiceLocationFilter(p.serviceMode, serviceMode)) return false;
+        if (minRating > 0 && (p.reviewCount === 0 || p.ratingAvg < minRating)) return false;
+        if (maxPrice > 0 && p.baseRate > maxPrice) return false;
+        if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
+          if (refLat !== null && refLng !== null && radiusKm) {
+            const dist = calculateDistanceKm(refLat, refLng, p.lat, p.lng);
+            if (dist > radiusKm) return false;
+          } else {
+            return false;
+          }
+        }
+        if (q) {
+          const catNames = db.categories
+            .filter((c) => p.categoryIds.includes(c.id))
+            .map((c) => `${c.nameBn} ${c.nameEn}`)
+            .join(' ');
+          const haystack = normalizeSearchText(
+            `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.skills.join(' ')} ${catNames}`
+          );
+          const locMatch =
+            matchingLocIds.has(p.policeStationId || '') ||
+            matchingLocIds.has(p.upazilaId || '') ||
+            matchingLocIds.has(p.unionOrAreaId || '') ||
+            p.serviceAreaIds.some((id) => matchingLocIds.has(id));
+          if (!haystack.includes(q) && !locMatch) return false;
+        }
+        return true;
+      })
+      .map((p) => {
+        const distanceKm =
+          refLat !== null && refLng !== null ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
+        return { ...p, distanceKm };
+      })
+      .filter((p) => {
+        if (radiusKm && p.distanceKm !== null) {
+          return p.distanceKm <= radiusKm;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.verificationStatus === 'verified' && b.verificationStatus !== 'verified') return -1;
+        if (b.verificationStatus === 'verified' && a.verificationStatus !== 'verified') return 1;
+        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
+        return b.ratingAvg - a.ratingAvg;
+      });
+
+    res.json({ items: results });
+  });
+
+  app.get('/api/shops/nearby', (req, res) => {
+    const db = getDb();
+    const shops = db.providers.filter((p) => p.entityKind === 'shop' && p.verificationStatus !== 'suspended');
+    res.json({ items: shops });
+  });
+
+  app.get('/api/providers/mine', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const uid = req.authUser!.userId;
+    const items = db.providers.filter((p) => p.userId === uid || p.submittedByUserId === uid);
+    res.json({ items });
+  });
+
+  app.post('/api/providers/community', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const {
+      entityKind,
+      displayName,
+      phone,
+      categoryIds,
+      serviceMode,
+      locationId,
+      addressBn,
+      baseRate,
+      travelFeeBase,
+      openingHours,
+      bioBn,
+      skills,
+    } = req.body || {};
+
+    if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
+      return res.status(400).json({ error: 'কর্মী বা প্রতিষ্ঠানের নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
+    }
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+
+    const db = getDb();
+    const kind = entityKind === 'shop' ? 'shop' : 'worker';
+    const duplicate = db.providers.find(
+      (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
+    );
+    if (duplicate) {
+      return res.status(409).json({
+        error: `এই মোবাইল নম্বরে (${phoneRes.normalized}) ইতোমধ্যে '${duplicate.displayName}' যুক্ত রয়েছে।`,
+      });
+    }
+
+    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const normalizedMode: ServiceLocationType =
+      serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both';
+    const now = new Date().toISOString();
+    const parsedSkills = Array.isArray(skills)
+      ? skills.map((s) => String(s).trim()).filter(Boolean)
+      : typeof skills === 'string'
+        ? skills
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+    const newProvider: ProviderProfile = {
+      id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+      userId: auth.role === 'provider' || auth.role === 'shop_owner' ? auth.userId : 'community-unclaimed',
+      submittedByUserId: auth.userId,
+      entityKind: kind,
+      displayName: displayName.trim().slice(0, 120),
+      shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
+      phoneNormalized: phoneRes.normalized,
+      bioBn:
+        typeof bioBn === 'string' && bioBn.trim()
+          ? bioBn.trim().slice(0, 500)
+          : `${auth.fullName} কর্তৃক যুক্ত স্থানীয় ${kind === 'shop' ? 'সেবা প্রতিষ্ঠান' : 'দক্ষ কর্মী'}।`,
+      bioEn: 'Community submitted local service provider.',
+      categoryIds:
+        Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
+      skills: parsedSkills,
+      experienceYears: 2,
+      serviceMode: normalizedMode,
+      divisionId: loc?.divisionId || 'div-ctg',
+      districtId: loc?.districtId || 'dist-ctg',
+      upazilaId: loc?.upazilaId || (loc?.type === 'upazila' ? loc.id : null),
+      policeStationId: loc?.type === 'police_station' ? loc.id : null,
+      unionOrAreaId:
+        loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null,
+      addressBn:
+        typeof addressBn === 'string' && addressBn.trim()
+          ? addressBn.trim().slice(0, 220)
+          : loc?.nameBn || 'বাংলাদেশ',
+      addressEn: loc?.nameEn || 'Bangladesh',
+      lat: loc?.lat || 23.8103,
+      lng: loc?.lng || 90.4125,
+      serviceAreaIds: loc ? [loc.id] : [],
+      maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
+      travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
+      travelFeePolicy: normalizedMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
+      baseRate: Math.max(0, Number(baseRate) || 350),
+      quotationPolicy: 'কাজের পূর্বে আলোচনা সাপেক্ষে কোটেশন',
+      openingHours:
+        typeof openingHours === 'string' && openingHours.trim()
+          ? openingHours.trim().slice(0, 100)
+          : 'সকাল ৯:০০ – রাত ৯:০০',
+      appointmentRequired: false,
+      availableNow: true,
+      workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
+      verificationStatus: isAdminRole(auth.role) ? 'verified' : 'pending_review',
+      source: 'community_submitted',
+      ratingAvg: 0,
+      reviewCount: 0,
+      completedJobs: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.providers.unshift(newProvider);
+    appendAuditLog({
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      actorRole: auth.role,
+      action: 'COMMUNITY_PROVIDER_CREATED',
+      entity: 'provider_profile',
+      entityId: newProvider.id,
+      summary: `User (${auth.role}) added ${newProvider.entityKind}: ${newProvider.displayName}`,
+    });
+
+    res.status(201).json({ provider: newProvider });
+  });
+
+  app.get('/api/providers/:id', (req, res) => {
+    const db = getDb();
+    const provider = db.providers.find((p) => p.id === req.params.id);
+    if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const allProviderReviews = db.reviews.filter((r) => r.providerId === provider.id);
+    const stats = calculateProviderRatingStats(allProviderReviews);
+    const reviews = allProviderReviews
+      .filter((r) => r.moderationStatus === 'approved')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    res.json({ provider, reviews, ratingDistribution: stats.distribution });
+  });
+
+  app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const provider = db.providers.find((p) => p.id === req.params.id);
+    if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const auth = req.authUser!;
+    const canModify =
+      provider.userId === auth.userId ||
+      provider.submittedByUserId === auth.userId ||
+      isAdminRole(auth.role);
+    if (!canModify) {
+      return res.status(403).json({ error: 'শুধুমাত্র সংযোজনকারী, মালিক বা অ্যাডমিন এই তথ্য এডিট করতে পারবেন।' });
+    }
+    const {
+      entityKind,
+      displayName,
+      phone,
+      bioBn,
+      bioEn,
+      serviceMode,
+      categoryIds,
+      skills,
+      experienceYears,
+      locationId,
+      addressBn,
+      openingHours,
+      baseRate,
+      travelFeeBase,
+      travelFeePolicy,
+      maxTravelRadiusKm,
+      availableNow,
+      serviceAreaIds,
+    } = req.body || {};
+
+    if (entityKind === 'worker' || entityKind === 'shop') {
+      provider.entityKind = entityKind;
+      provider.shopName = entityKind === 'shop' ? (displayName || provider.displayName) : undefined;
+    }
+    if (typeof displayName === 'string' && displayName.trim()) {
+      provider.displayName = displayName.trim().slice(0, 120);
+      if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
+    }
+    if (typeof phone === 'string' && phone.trim()) {
+      const phoneRes = normalizeBdPhone(phone);
+      if (!phoneRes.valid || !phoneRes.normalized) {
+        return res.status(400).json({ error: phoneRes.error });
+      }
+      provider.phoneNormalized = phoneRes.normalized;
+    }
+    if (typeof locationId === 'string' && locationId) {
+      const loc = db.locations.find((l) => l.id === locationId);
+      if (loc) {
+        provider.divisionId = loc.divisionId || provider.divisionId;
+        provider.districtId = loc.districtId || provider.districtId;
+        provider.upazilaId = loc.upazilaId || (loc.type === 'upazila' ? loc.id : null);
+        provider.policeStationId = loc.type === 'police_station' ? loc.id : null;
+        provider.unionOrAreaId =
+          loc.type === 'union' || loc.type === 'ward' || loc.type === 'village' ? loc.id : null;
+        provider.lat = loc.lat;
+        provider.lng = loc.lng;
+        if (!provider.serviceAreaIds.includes(loc.id)) {
+          provider.serviceAreaIds = [loc.id, ...provider.serviceAreaIds];
+        }
+      }
+    }
+    if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
+    if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
+    if (serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both') {
+      provider.serviceMode = serviceMode;
+    }
+    if (Array.isArray(categoryIds) && categoryIds.length > 0) provider.categoryIds = categoryIds;
+    if (Array.isArray(skills)) provider.skills = skills;
+    if (typeof experienceYears === 'number') provider.experienceYears = Math.max(0, experienceYears);
+    if (typeof addressBn === 'string' && addressBn.trim()) provider.addressBn = addressBn.trim().slice(0, 220);
+    if (typeof openingHours === 'string') provider.openingHours = openingHours.slice(0, 100);
+    if (typeof baseRate === 'number') provider.baseRate = Math.max(0, baseRate);
+    if (typeof travelFeeBase === 'number') provider.travelFeeBase = Math.max(0, travelFeeBase);
+    if (typeof travelFeePolicy === 'string') provider.travelFeePolicy = travelFeePolicy;
+    if (typeof maxTravelRadiusKm === 'number') provider.maxTravelRadiusKm = Math.max(0, maxTravelRadiusKm);
+    if (typeof availableNow === 'boolean') provider.availableNow = availableNow;
+    if (Array.isArray(serviceAreaIds)) provider.serviceAreaIds = serviceAreaIds;
+
+    provider.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      actorRole: auth.role,
+      action: 'PROVIDER_UPDATED',
+      entity: 'provider_profile',
+      entityId: provider.id,
+      summary: `Updated ${provider.entityKind} ${provider.displayName}`,
+    });
+    res.json({ provider });
+  });
+
+  app.delete('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const idx = db.providers.findIndex((p) => p.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Provider not found.' });
+    const provider = db.providers[idx];
+    const auth = req.authUser!;
+    const canDelete =
+      provider.userId === auth.userId ||
+      provider.submittedByUserId === auth.userId ||
+      isAdminRole(auth.role);
+    if (!canDelete) {
+      return res.status(403).json({ error: 'শুধুমাত্র সংযোজনকারী, মালিক বা অ্যাডমিন এই তথ্য মুছতে পারবেন।' });
+    }
+    db.providers.splice(idx, 1);
+    for (const u of db.users) {
+      if (Array.isArray(u.savedProviderIds) && u.savedProviderIds.includes(provider.id)) {
+        u.savedProviderIds = u.savedProviderIds.filter((id) => id !== provider.id);
+      }
+    }
+    appendAuditLog({
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      actorRole: auth.role,
+      action: 'PROVIDER_DELETED',
+      entity: 'provider_profile',
+      entityId: provider.id,
+      summary: `Removed ${provider.entityKind} ${provider.displayName}`,
+    });
+    res.json({ ok: true, deletedId: provider.id });
+  });
+
+  // ---------------------------------------------------------------------------
+  // BOOKINGS, QUOTATIONS, STATUS TRANSITIONS & REVIEWS
+  // ---------------------------------------------------------------------------
+  app.get('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const auth = req.authUser!;
+    let items = db.bookings;
+    if (!isAdminRole(auth.role)) {
+      const myProviderIds = new Set(
+        db.providers.filter((p) => p.userId === auth.userId).map((p) => p.id)
+      );
+      items = db.bookings.filter(
+        (b) => b.customerId === auth.userId || myProviderIds.has(b.providerId)
+      );
+    }
+    res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+  });
+
+  app.post('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const {
+      providerId,
+      categoryId,
+      serviceMode,
+      requestedLocationId,
+      requestedAddress,
+      landmark,
+      selectedBranchId,
+      scheduledDate,
+      scheduledTime,
+      description,
+      customFieldValues,
+    } = req.body || {};
+
+    const db = getDb();
+    const provider = db.providers.find((p) => p.id === providerId);
+    if (!provider) return res.status(404).json({ error: 'Selected provider or shop not found.' });
+
+    // Validate Service Mode compatibility
+    if (serviceMode !== 'home' && serviceMode !== 'shop') {
+      return res.status(400).json({ error: 'বুকিংয়ের আগে Home অথবা Shop সার্ভিসের ধরন নির্বাচন করুন।' });
+    }
+    if (provider.serviceMode !== 'both' && provider.serviceMode !== serviceMode) {
+      return res.status(400).json({
+        error: `এই প্রোভাইডার শুধুমাত্র ${provider.serviceMode === 'home' ? 'হোম' : 'দোকান'} সার্ভিস প্রদান করেন।`,
+      });
+    }
+
+    const category = db.categories.find((c) => c.id === categoryId);
+    if (category?.mandatoryServiceMode && category.mandatoryServiceMode !== serviceMode) {
+      return res.status(400).json({
+        error: `${category.nameBn} ক্যাটাগরির জন্য ${category.mandatoryServiceMode === 'shop' ? 'দোকান' : 'হোম'} সার্ভিস বাধ্যতামূলক।`,
+      });
+    }
+
+    if (serviceMode === 'home' && (!requestedAddress || String(requestedAddress).trim().length < 5)) {
+      return res.status(400).json({ error: 'হোম সার্ভিসের জন্য বিস্তারিত ঠিকানা লিখুন।' });
+    }
+    if (!scheduledDate || !scheduledTime) {
+      return res.status(400).json({ error: 'তারিখ ও সময় নির্ধারণ করুন।' });
+    }
+    if (!description || String(description).trim().length < 5) {
+      return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
+    }
+
+    const now = new Date().toISOString();
+    const booking: Booking = {
+      id: `bk-${crypto.randomUUID().slice(0, 6)}`,
+      customerId: auth.userId,
+      customerName: auth.fullName,
+      providerId: provider.id,
+      providerName: provider.displayName,
+      categoryId: category?.id || provider.categoryIds[0],
+      serviceMode,
+      requestedLocationId: requestedLocationId || null,
+      requestedAddress:
+        serviceMode === 'shop'
+          ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
+          : String(requestedAddress).trim(),
+      landmark: landmark ? String(landmark).trim() : undefined,
+      selectedBranchId: selectedBranchId || undefined,
+      scheduledDate: String(scheduledDate),
+      scheduledTime: String(scheduledTime),
+      description: String(description).trim(),
+      customFieldValues: customFieldValues && typeof customFieldValues === 'object' ? customFieldValues : {},
+      travelFeeEstimate: serviceMode === 'home' ? provider.travelFeeBase : 0,
+      status: 'pending_provider_response',
+      quotation: null,
+      statusHistory: [
+        {
+          oldStatus: null,
+          newStatus: 'pending_provider_response',
+          actorId: auth.userId,
+          actorName: auth.fullName,
+          note: `${serviceMode === 'home' ? 'হোম সার্ভিস' : 'দোকান ভিজিট'} বুকিং অনুরোধ তৈরি হয়েছে`,
+          timestamp: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.bookings.unshift(booking);
+    persistDb();
+    res.status(201).json({ booking });
+  });
+
+  app.post('/api/bookings/:id/quotation', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const db = getDb();
+    const booking = db.bookings.find((b) => b.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+
+    const provider = db.providers.find((p) => p.id === booking.providerId);
+    if (!provider || (provider.userId !== auth.userId && !isAdminRole(auth.role))) {
+      return res.status(403).json({ error: 'শুধুমাত্র সংশ্লিষ্ট প্রোভাইডার কোটেশন পাঠাতে পারবেন।' });
+    }
+    if (!canTransitionBookingStatus(booking.status, 'quotation_sent', auth.role)) {
+      return res.status(400).json({ error: 'বর্তমান অবস্থায় কোটেশন পাঠানো সম্ভব নয়।' });
+    }
+
+    const { labour, materials, travelFee, discount, validityHours, terms } = req.body || {};
+    const total = calculateQuotationTotal({ labour, materials, travelFee, discount });
+    const now = new Date().toISOString();
+
+    booking.quotation = {
+      id: `qt-${crypto.randomUUID().slice(0, 6)}`,
+      bookingId: booking.id,
+      labour: Math.max(0, Number(labour) || 0),
+      materials: Math.max(0, Number(materials) || 0),
+      travelFee: booking.serviceMode === 'shop' ? 0 : Math.max(0, Number(travelFee) || 0),
+      discount: Math.max(0, Number(discount) || 0),
+      total,
+      validityHours: Math.max(1, Number(validityHours) || 24),
+      terms: String(terms || 'স্ট্যান্ডার্ড সার্ভিস শর্তাবলী প্রযোজ্য'),
+      status: 'sent',
+      createdAt: now,
+    };
+    const oldStatus = booking.status;
+    booking.status = 'quotation_sent';
+    booking.updatedAt = now;
+    booking.statusHistory.push({
+      oldStatus,
+      newStatus: 'quotation_sent',
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      note: `মোট ${total} টাকা কোটেশন পাঠানো হয়েছে`,
+      timestamp: now,
+    });
+    persistDb();
+    res.json({ booking });
+  });
+
+  app.post('/api/bookings/:id/status', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const { status, note } = req.body || {};
+    const nextStatus = status as BookingStatus;
+    const db = getDb();
+    const booking = db.bookings.find((b) => b.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+
+    const provider = db.providers.find((p) => p.id === booking.providerId);
+    const isParty =
+      booking.customerId === auth.userId || provider?.userId === auth.userId || isAdminRole(auth.role);
+    if (!isParty) return res.status(403).json({ error: 'Access denied.' });
+
+    if (!canTransitionBookingStatus(booking.status, nextStatus, auth.role)) {
+      return res.status(400).json({ error: `Invalid status transition from ${booking.status} to ${nextStatus}.` });
+    }
+
+    if (nextStatus === 'accepted' && booking.quotation) {
+      booking.quotation.status = 'accepted';
+    }
+
+    const oldStatus = booking.status;
+    const now = new Date().toISOString();
+    booking.status = nextStatus;
+    booking.updatedAt = now;
+    booking.statusHistory.push({
+      oldStatus,
+      newStatus: nextStatus,
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      note: String(note || `স্ট্যাটাস পরিবর্তন: ${nextStatus}`),
+      timestamp: now,
+    });
+
+    if (nextStatus === 'completed' && provider) {
+      provider.completedJobs += 1;
+    }
+
+    persistDb();
+    res.json({ booking });
+  });
+
+  app.post('/api/bookings/:id/review', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const { rating, comment } = req.body || {};
+    const db = getDb();
+    const booking = db.bookings.find((b) => b.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    if (booking.customerId !== auth.userId) {
+      return res.status(403).json({ error: 'শুধুমাত্র বুকিংকারী গ্রাহক রিভিউ দিতে পারবেন।' });
+    }
+    if (booking.status !== 'completed') {
+      return res.status(400).json({ error: 'কেবল সম্পন্ন হওয়া বুকিংয়ে রিভিউ দেওয়া যাবে।' });
+    }
+    if (booking.reviewSubmitted) {
+      return res.status(409).json({ error: 'এই বুকিংয়ের জন্য ইতোমধ্যে রিভিউ দেওয়া হয়েছে।' });
+    }
+
+    const validation = validateReviewSubmission(rating, comment);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const review = {
+      id: `rev-${crypto.randomUUID().slice(0, 6)}`,
+      bookingId: booking.id,
+      customerId: auth.userId,
+      customerName: auth.fullName,
+      providerId: booking.providerId,
+      rating: validation.rating,
+      comment: validation.comment,
+      moderationStatus: 'approved' as const,
+      createdAt: new Date().toISOString(),
+    };
+    db.reviews.unshift(review);
+    booking.reviewSubmitted = true;
+    booking.updatedAt = new Date().toISOString();
+
+    const provider = db.providers.find((p) => p.id === booking.providerId);
+    if (provider) {
+      const providerReviews = db.reviews.filter((r) => r.providerId === provider.id);
+      const stats = calculateProviderRatingStats(providerReviews);
+      provider.reviewCount = stats.reviewCount;
+      provider.ratingAvg = stats.ratingAvg;
+      provider.updatedAt = new Date().toISOString();
+    }
+
+    appendAuditLog({
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      actorRole: auth.role,
+      action: 'REVIEW_SUBMITTED',
+      entity: 'review',
+      entityId: review.id,
+      summary: `Submitted ${review.rating}★ review for provider ${booking.providerName} (booking ${booking.id})`,
+    });
+
+    res.status(201).json({ review, provider: provider || null });
+  });
+
+  // ---------------------------------------------------------------------------
+  // CONVERSATIONS & COMPLAINTS (NO OTP)
+  // ---------------------------------------------------------------------------
+  app.get('/api/messages', requireAuth, (req: AuthedRequest, res) => {
+    const bookingId = String(req.query.booking_id || '');
+    const db = getDb();
+    const booking = db.bookings.find((b) => b.id === bookingId);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((p) => p.id === booking.providerId);
+    if (
+      booking.customerId !== req.authUser?.userId &&
+      provider?.userId !== req.authUser?.userId &&
+      !isAdminRole(req.authUser?.role || 'customer')
+    ) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    const items = db.messages.filter((m) => m.bookingId === bookingId);
+    res.json({ items });
+  });
+
+  app.post('/api/messages', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const { bookingId, message } = req.body || {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ error: 'Message cannot be empty.' });
+    }
+    const db = getDb();
+    const booking = db.bookings.find((b) => b.id === bookingId);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((p) => p.id === booking.providerId);
+    if (
+      booking.customerId !== auth.userId &&
+      provider?.userId !== auth.userId &&
+      !isAdminRole(auth.role)
+    ) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    const msg = {
+      id: `msg-${crypto.randomUUID().slice(0, 6)}`,
+      bookingId: booking.id,
+      senderId: auth.userId,
+      senderName: auth.fullName,
+      senderRole: auth.role,
+      message: String(message).trim().slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+    db.messages.push(msg);
+    persistDb();
+    res.status(201).json({ message: msg });
+  });
+
+  app.get('/api/complaints', (req: AuthedRequest, res) => {
+    const db = getDb();
+    const ctx = getAuthContext(req);
+    const ticketNo = req.query.ticket_no ? String(req.query.ticket_no).trim() : '';
+    if (ctx && isAdminRole(ctx.role)) {
+      return res.json({ items: db.complaints });
+    }
+    if (ticketNo) {
+      const found = db.complaints.filter((c) => c.ticketNo.toLowerCase() === ticketNo.toLowerCase());
+      return res.json({ items: found });
+    }
+    if (ctx) {
+      const user = db.users.find((u) => u.id === ctx.userId);
+      const mine = db.complaints.filter((c) => c.phoneNormalized === user?.phoneNormalized);
+      return res.json({ items: mine });
+    }
+    res.json({ items: [] });
+  });
+
+  app.post('/api/complaints', (req, res) => {
+    const { customerName, phone, bookingId, subject, message } = req.body || {};
+    if (!customerName || String(customerName).trim().length < 2) {
+      return res.status(400).json({ error: 'নাম লিখুন।' });
+    }
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!subject || !message) {
+      return res.status(400).json({ error: 'বিষয় এবং বিস্তারিত বার্তা লিখুন।' });
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const ticketNo = `SBC-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const ticket = {
+      id: `cmp-${crypto.randomUUID().slice(0, 6)}`,
+      ticketNo,
+      customerName: String(customerName).trim(),
+      phoneNormalized: phoneRes.normalized,
+      bookingId: bookingId ? String(bookingId) : undefined,
+      subject: String(subject).trim(),
+      message: String(message).trim(),
+      status: 'open' as const,
+      replies: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.complaints.unshift(ticket);
+    persistDb();
+    res.status(201).json({ ticket });
+  });
+
+  // ---------------------------------------------------------------------------
+  // GEMINI AI ASSISTANT (Server-Side Only, Grounded in Real DB)
+  // ---------------------------------------------------------------------------
+  app.post('/api/ai/chat', async (req, res) => {
+    try {
+      const { message, history } = req.body || {};
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ error: 'Please enter a message.' });
+      }
+      const result = await runGroundedAiAssistant({ message: message.trim(), history });
+      res.json(result);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'AI service unavailable.';
+      res.status(503).json({
+        error: msg,
+        reply:
+          'AI সেবায় সংযোগ পাওয়া যায়নি (সার্ভার API কী অথবা কোটা যাচাই প্রয়োজন)। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজতে পারেন।',
+        escalateToSupport: true,
+        matchedProviders: [],
+      });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // ADMIN CONTROL PANEL ROUTES (Server-Side RBAC Enforced + Audit Logs)
+  // ---------------------------------------------------------------------------
+  app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const pendingProviders = db.providers.filter((p) => p.verificationStatus === 'pending_review').length;
+    const activeBookings = db.bookings.filter(
+      (b) => b.status !== 'completed' && b.status !== 'cancelled'
+    ).length;
+    const homeBookings = db.bookings.filter((b) => b.serviceMode === 'home').length;
+    const shopBookings = db.bookings.filter((b) => b.serviceMode === 'shop').length;
+    res.json({
+      stats: {
+        totalUsers: db.users.length,
+        totalProviders: db.providers.filter((p) => p.entityKind === 'worker').length,
+        totalShops: db.providers.filter((p) => p.entityKind === 'shop').length,
+        pendingApprovals: pendingProviders,
+        totalBookings: db.bookings.length,
+        activeBookings,
+        openComplaints: db.complaints.filter((c) => c.status !== 'resolved').length,
+        activeCategories: db.categories.filter((c) => c.status === 'active').length,
+        totalLocations: db.locations.length,
+        homeBookings,
+        shopBookings,
+      },
+      systemConfig: db.systemConfig,
+    });
+  });
+
+  app.get('/api/admin/analytics', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const analytics = computeAdminAnalytics({
+      users: db.users,
+      bookings: db.bookings,
+      categories: db.categories,
+      providers: db.providers,
+    });
+    res.json(analytics);
+  });
+
+  app.get('/api/admin/users', requireAdmin, (_req, res) => {
+    const db = getDb();
+    res.json({
+      items: db.users.map(sanitizeUser),
+      passwordResetRequests: db.passwordResetRequests,
+    });
+  });
+
+  app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
+    const { accountStatus } = req.body || {};
+    const db = getDb();
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    if (target.role === 'super_admin' && req.authUser?.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Only Super Admin can modify another Super Admin.' });
+    }
+    target.accountStatus = accountStatus === 'suspended' ? 'suspended' : 'active';
+    target.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'USER_STATUS_UPDATED',
+      entity: 'user',
+      entityId: target.id,
+      summary: `Set accountStatus=${target.accountStatus} for ${target.fullName}`,
+    });
+    res.json({ user: sanitizeUser(target) });
+  });
+
+  // Super Admin: create another Admin/Creator account or change user role
+  app.post('/api/admin/admins', requireAdmin, (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'super_admin') {
+      return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
+    }
+    const { fullName, phone, email, password, role } = req.body || {};
+    if (!fullName || String(fullName).trim().length < 2) {
+      return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
+    }
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+    }
+    const db = getDb();
+    if (db.users.some((u) => u.phoneNormalized === phoneRes.normalized)) {
+      return res.status(409).json({ error: 'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট রয়েছে।' });
+    }
+    const assignedRole: UserRole = role === 'super_admin' ? 'super_admin' : 'admin';
+    const now = new Date().toISOString();
+    const newAdmin = {
+      id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
+      fullName: String(fullName).trim(),
+      phoneNormalized: phoneRes.normalized,
+      email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
+      passwordHash: hashPassword(String(password)),
+      role: assignedRole,
+      phoneVerificationStatus: 'admin_verified' as const,
+      accountStatus: 'active' as const,
+      locationId: null,
+      savedProviderIds: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.users.push(newAdmin);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'ADMIN_ACCOUNT_CREATED',
+      entity: 'user',
+      entityId: newAdmin.id,
+      summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
+    });
+    res.status(201).json({ user: sanitizeUser(newAdmin) });
+  });
+
+  app.post('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'super_admin') {
+      return res.status(403).json({ error: 'ব্যবহারকারীর রোল পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
+    }
+    const { role } = req.body || {};
+    const validRoles: UserRole[] = ['customer', 'provider', 'shop_owner', 'admin', 'super_admin'];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({ error: 'অবৈধ রোল নির্বাচন।' });
+    }
+    const db = getDb();
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    if (target.id === req.authUser.userId && role !== 'super_admin') {
+      return res.status(400).json({ error: 'নিজের Super Admin রোল সরানো যাবে না।' });
+    }
+    const prevRole = target.role;
+    target.role = role;
+    target.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'USER_ROLE_CHANGED',
+      entity: 'user',
+      entityId: target.id,
+      summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
+    });
+    res.json({ user: sanitizeUser(target) });
+  });
+
+  // Admin-assisted password reset (NO OTP)
+  app.post('/api/admin/users/:id/reset-password', requireAdmin, (req: AuthedRequest, res) => {
+    const { tempPassword, requestId } = req.body || {};
+    if (!tempPassword || String(tempPassword).length < 6) {
+      return res.status(400).json({ error: 'Temporary password must be at least 6 characters.' });
+    }
+    const db = getDb();
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    target.passwordHash = hashPassword(String(tempPassword));
+    target.mustChangePassword = true;
+    target.updatedAt = new Date().toISOString();
+
+    if (requestId) {
+      const reqItem = db.passwordResetRequests.find((r) => r.id === requestId);
+      if (reqItem) reqItem.status = 'completed';
+    }
+
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'ADMIN_PASSWORD_RESET',
+      entity: 'user',
+      entityId: target.id,
+      summary: `Admin issued temporary password (no OTP) for ${target.phoneNormalized}`,
+    });
+    res.json({ ok: true, user: sanitizeUser(target) });
+  });
+
+  // Admin Worker / Shop Creation (with phone deduplication)
+  app.post('/api/admin/workers', requireAdmin, (req: AuthedRequest, res) => {
+    const {
+      entityKind,
+      displayName,
+      phone,
+      initialPassword,
+      categoryIds,
+      serviceMode,
+      locationId,
+      addressBn,
+      baseRate,
+      travelFeeBase,
+      openingHours,
+    } = req.body || {};
+
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    if (!displayName || String(displayName).trim().length < 2) {
+      return res.status(400).json({ error: 'নাম লিখুন।' });
+    }
+
+    const db = getDb();
+    let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    let deduplicated = false;
+    const now = new Date().toISOString();
+
+    if (user) {
+      deduplicated = true;
+    } else {
+      const pw = String(initialPassword || 'Charu@2026');
+      user = {
+        id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        fullName: String(displayName).trim(),
+        phoneNormalized: phoneRes.normalized,
+        passwordHash: hashPassword(pw),
+        role: entityKind === 'shop' ? 'shop_owner' : 'provider',
+        phoneVerificationStatus: 'admin_verified',
+        accountStatus: 'active',
+        locationId: locationId || null,
+        mustChangePassword: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.users.push(user);
+    }
+
+    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const newProvider: ProviderProfile = {
+      id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      entityKind: entityKind === 'shop' ? 'shop' : 'worker',
+      displayName: String(displayName).trim(),
+      shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
+      phoneNormalized: phoneRes.normalized,
+      bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
+      bioEn: 'Admin-created & verified local service profile.',
+      categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
+      skills: [],
+      experienceYears: 3,
+      serviceMode: serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both',
+      divisionId: loc?.divisionId || 'div-ctg',
+      districtId: loc?.districtId || 'dist-ctg',
+      upazilaId: loc?.upazilaId || null,
+      policeStationId: loc?.type === 'police_station' ? loc.id : null,
+      unionOrAreaId: loc?.type === 'union' ? loc.id : null,
+      addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
+      addressEn: loc?.nameEn || 'Bangladesh',
+      lat: loc?.lat || 22.3569,
+      lng: loc?.lng || 91.7832,
+      serviceAreaIds: loc ? [loc.id] : [],
+      maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
+      travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
+      travelFeePolicy: serviceMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
+      baseRate: Number(baseRate) || 400,
+      quotationPolicy: 'কাজের পূর্বে কোটেশন প্রদান',
+      openingHours: String(openingHours || 'সকাল ৯:০০ – রাত ৯:০০'),
+      appointmentRequired: false,
+      availableNow: true,
+      workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
+      verificationStatus: 'verified',
+      source: 'admin_created',
+      ratingAvg: 0,
+      reviewCount: 0,
+      completedJobs: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.providers.unshift(newProvider);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'ADMIN_CREATED_PROVIDER',
+      entity: 'provider_profile',
+      entityId: newProvider.id,
+      summary: `Created ${newProvider.entityKind} ${newProvider.displayName} (deduplicated=${deduplicated})`,
+    });
+
+    res.status(201).json({ provider: newProvider, deduplicated });
+  });
+
+  app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
+    const { verificationStatus } = req.body || {};
+    const db = getDb();
+    const provider = db.providers.find((p) => p.id === req.params.id);
+    if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const allowed = ['unverified', 'pending_review', 'verified', 'rejected', 'suspended'];
+    if (!allowed.includes(verificationStatus)) {
+      return res.status(400).json({ error: 'Invalid verification status.' });
+    }
+    provider.verificationStatus = verificationStatus;
+    provider.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'PROVIDER_VERIFICATION_CHANGED',
+      entity: 'provider_profile',
+      entityId: provider.id,
+      summary: `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
+    });
+    res.json({ provider });
+  });
+
+  // Review Moderation (Admin)
+  app.get('/api/admin/reviews', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const providerMap = new Map(db.providers.map((p) => [p.id, p.displayName]));
+    const items = db.reviews.map((r) => ({
+      ...r,
+      providerName: providerMap.get(r.providerId) || r.providerId,
+    }));
+    res.json({ items });
+  });
+
+  app.patch('/api/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { moderationStatus } = req.body || {};
+    if (moderationStatus !== 'approved' && moderationStatus !== 'hidden') {
+      return res.status(400).json({ error: 'Invalid moderation status.' });
+    }
+    const db = getDb();
+    const review = db.reviews.find((r) => r.id === req.params.id);
+    if (!review) return res.status(404).json({ error: 'Review not found.' });
+
+    review.moderationStatus = moderationStatus;
+    const provider = db.providers.find((p) => p.id === review.providerId);
+    if (provider) {
+      const stats = calculateProviderRatingStats(
+        db.reviews.filter((r) => r.providerId === provider.id)
+      );
+      provider.ratingAvg = stats.ratingAvg;
+      provider.reviewCount = stats.reviewCount;
+      provider.updatedAt = new Date().toISOString();
+    }
+
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'REVIEW_MODERATED',
+      entity: 'review',
+      entityId: review.id,
+      summary: `Set review ${review.id} moderationStatus to ${moderationStatus}`,
+    });
+
+    res.json({ review, provider: provider || null });
+  });
+
+  // Dynamic Category Builder CRUD + Safe Archive
+  app.post('/api/admin/categories', requireAdmin, (req: AuthedRequest, res) => {
+    const {
+      nameBn,
+      nameEn,
+      descriptionBn,
+      descriptionEn,
+      icon,
+      markerColor,
+      allowedServiceModes,
+      mandatoryServiceMode,
+      customFields,
+    } = req.body || {};
+
+    if (!nameBn || !nameEn) {
+      return res.status(400).json({ error: 'বাংলা এবং ইংরেজি উভয় নাম লিখুন।' });
+    }
+
+    const db = getDb();
+    const slug = String(nameEn)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    const cat: ServiceCategory = {
+      id: `cat-${slug}-${crypto.randomUUID().slice(0, 4)}`,
+      parentId: null,
+      nameBn: String(nameBn).trim(),
+      nameEn: String(nameEn).trim(),
+      descriptionBn: String(descriptionBn || nameBn),
+      descriptionEn: String(descriptionEn || nameEn),
+      slug,
+      icon: String(icon || 'wrench'),
+      markerColor: String(markerColor || '#B45309'),
+      allowedServiceModes:
+        Array.isArray(allowedServiceModes) && allowedServiceModes.length > 0
+          ? allowedServiceModes
+          : ['home', 'shop', 'both'],
+      mandatoryServiceMode: mandatoryServiceMode || null,
+      sortOrder: db.categories.length + 1,
+      status: 'active',
+      customFields: Array.isArray(customFields) ? customFields : [],
+    };
+
+    db.categories.push(cat);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'CATEGORY_CREATED',
+      entity: 'category',
+      entityId: cat.id,
+      summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
+    });
+    res.status(201).json({ category: cat });
+  });
+
+  app.put('/api/admin/categories/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const cat = db.categories.find((c) => c.id === req.params.id);
+    if (!cat) return res.status(404).json({ error: 'Category not found.' });
+    const {
+      nameBn,
+      nameEn,
+      descriptionBn,
+      allowedServiceModes,
+      mandatoryServiceMode,
+      status,
+      customFields,
+      markerColor,
+    } = req.body || {};
+    if (nameBn) cat.nameBn = String(nameBn).trim();
+    if (nameEn) cat.nameEn = String(nameEn).trim();
+    if (descriptionBn !== undefined) cat.descriptionBn = String(descriptionBn);
+    if (Array.isArray(allowedServiceModes) && allowedServiceModes.length > 0) {
+      cat.allowedServiceModes = allowedServiceModes;
+    }
+    if (mandatoryServiceMode !== undefined) cat.mandatoryServiceMode = mandatoryServiceMode || null;
+    if (status === 'active' || status === 'inactive' || status === 'archived') cat.status = status;
+    if (Array.isArray(customFields)) cat.customFields = customFields;
+    if (markerColor) cat.markerColor = String(markerColor);
+
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'CATEGORY_UPDATED',
+      entity: 'category',
+      entityId: cat.id,
+      summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
+    });
+    res.json({ category: cat });
+  });
+
+  app.post('/api/admin/categories/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const cat = db.categories.find((c) => c.id === req.params.id);
+    if (!cat) return res.status(404).json({ error: 'Category not found.' });
+    // Safe archive instead of hard delete to preserve linked bookings & providers
+    cat.status = cat.status === 'archived' ? 'active' : 'archived';
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'CATEGORY_ARCHIVED_TOGGLED',
+      entity: 'category',
+      entityId: cat.id,
+      summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
+    });
+    res.json({ category: cat });
+  });
+
+  // Admin Location Management
+  app.post('/api/admin/locations', requireAdmin, (req: AuthedRequest, res) => {
+    const { type, nameBn, nameEn, parentId, aliases, lat, lng } = req.body || {};
+    if (!type || !nameBn || !nameEn) {
+      return res.status(400).json({ error: 'লোকেশনের ধরন, বাংলা নাম ও ইংরেজি নাম দিন।' });
+    }
+    const db = getDb();
+    const parent = parentId ? db.locations.find((l) => l.id === parentId) : null;
+    const duplicate = db.locations.find(
+      (l) =>
+        l.type === type &&
+        l.parentId === (parent?.id || null) &&
+        normalizeSearchText(l.nameEn) === normalizeSearchText(String(nameEn))
+    );
+    if (duplicate) {
+      return res.status(409).json({ error: 'এই parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।' });
+    }
+
+    const loc = {
+      id: `loc-${crypto.randomUUID().slice(0, 6)}`,
+      type: type as LocationType,
+      nameBn: String(nameBn).trim(),
+      nameEn: String(nameEn).trim(),
+      parentId: parent?.id || null,
+      divisionId: parent?.divisionId || (type === 'division' ? null : 'div-ctg'),
+      districtId: parent?.districtId || (parent?.type === 'district' ? parent.id : null),
+      upazilaId: parent?.upazilaId || (parent?.type === 'upazila' ? parent.id : null),
+      aliases: Array.isArray(aliases)
+        ? aliases
+        : String(aliases || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+      code: `BD-${Math.floor(1000 + Math.random() * 9000)}`,
+      lat: Number(lat) || parent?.lat || 23.8103,
+      lng: Number(lng) || parent?.lng || 90.4125,
+      status: 'active' as const,
+    };
+    db.locations.push(loc);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'LOCATION_ADDED',
+      entity: 'location',
+      entityId: loc.id,
+      summary: `Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`,
+    });
+    res.status(201).json({ location: loc });
+  });
+
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+    const { message, status } = req.body || {};
+    const db = getDb();
+    const ticket = db.complaints.find((c) => c.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
+    if (message) {
+      ticket.replies.push({
+        actorName: req.authUser!.fullName,
+        message: String(message),
+        timestamp: new Date().toISOString(),
+      });
+    }
+    if (status === 'open' || status === 'in_review' || status === 'resolved' || status === 'escalated') {
+      ticket.status = status;
+    }
+    ticket.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'COMPLAINT_UPDATED',
+      entity: 'complaint_ticket',
+      entityId: ticket.id,
+      summary: `Updated complaint ${ticket.ticketNo} -> ${ticket.status}`,
+    });
+    res.json({ ticket });
+  });
+
+  app.get('/api/admin/audit-logs', requireAdmin, (_req, res) => {
+    const db = getDb();
+    res.json({ items: db.auditLogs.slice(0, 100) });
+  });
+
+  app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const { aiEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
+    if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
+    if (
+      contactSharingPolicy === 'after_acceptance' ||
+      contactSharingPolicy === 'always_masked' ||
+      contactSharingPolicy === 'public_provider'
+    ) {
+      db.systemConfig.contactSharingPolicy = contactSharingPolicy;
+    }
+    if (typeof cancellationPolicyNote === 'string') {
+      db.systemConfig.cancellationPolicyNote = cancellationPolicyNote;
+    }
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'SYSTEM_CONFIG_UPDATED',
+      entity: 'system_config',
+      entityId: 'global',
+      summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
+    });
+    res.json({ systemConfig: db.systemConfig });
+  });
+
+  // ---------------------------------------------------------------------------
+  // SCROLLABLE NOTICE BOARD (PUBLIC READ + ADMIN CRUD)
+  // ---------------------------------------------------------------------------
+  app.get('/api/notices', (req: AuthedRequest, res) => {
+    const db = getDb();
+    const ctx = getAuthContext(req);
+    const includeAll = req.query.include_all === '1' && ctx && isAdminRole(ctx.role);
+    const items = (db.notices || [])
+      .filter((n) => (includeAll ? true : n.isActive))
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+    res.json({ items });
+  });
+
+  app.post('/api/notices', requireAdmin, (req: AuthedRequest, res) => {
+    const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
+    if (!titleBn || typeof titleBn !== 'string' || titleBn.trim().length < 3) {
+      return res.status(400).json({ error: 'নোটিশের বাংলা শিরোনাম লিখুন (কমপক্ষে ৩ অক্ষর)।' });
+    }
+    const db = getDb();
+    if (!Array.isArray(db.notices)) db.notices = [];
+    const now = new Date().toISOString();
+    const allowedPriority: NoticePriority[] = ['normal', 'important', 'urgent'];
+    const noticePriority: NoticePriority = allowedPriority.includes(priority) ? priority : 'normal';
+    const item: NoticeItem = {
+      id: `ntc-${crypto.randomUUID().slice(0, 8)}`,
+      titleBn: titleBn.trim().slice(0, 180),
+      titleEn: typeof titleEn === 'string' && titleEn.trim() ? titleEn.trim().slice(0, 180) : undefined,
+      bodyBn:
+        typeof bodyBn === 'string' && bodyBn.trim()
+          ? bodyBn.trim().slice(0, 1200)
+          : titleBn.trim().slice(0, 180),
+      bodyEn: typeof bodyEn === 'string' && bodyEn.trim() ? bodyEn.trim().slice(0, 1200) : undefined,
+      priority: noticePriority,
+      isActive: typeof isActive === 'boolean' ? isActive : true,
+      pinned: Boolean(pinned),
+      createdByUserId: req.authUser!.userId,
+      createdByName: req.authUser!.fullName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.notices.unshift(item);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'NOTICE_CREATED',
+      entity: 'notice',
+      entityId: item.id,
+      summary: `Created scrollable notice: ${item.titleBn}`,
+    });
+    res.status(201).json({ notice: item });
+  });
+
+  app.put('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const item = (db.notices || []).find((n) => n.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Notice not found.' });
+    const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
+    if (typeof titleBn === 'string' && titleBn.trim().length >= 3) {
+      item.titleBn = titleBn.trim().slice(0, 180);
+    }
+    if (typeof titleEn === 'string') {
+      item.titleEn = titleEn.trim() ? titleEn.trim().slice(0, 180) : undefined;
+    }
+    if (typeof bodyBn === 'string' && bodyBn.trim()) {
+      item.bodyBn = bodyBn.trim().slice(0, 1200);
+    }
+    if (typeof bodyEn === 'string') {
+      item.bodyEn = bodyEn.trim() ? bodyEn.trim().slice(0, 1200) : undefined;
+    }
+    if (priority === 'normal' || priority === 'important' || priority === 'urgent') {
+      item.priority = priority;
+    }
+    if (typeof isActive === 'boolean') item.isActive = isActive;
+    if (typeof pinned === 'boolean') item.pinned = pinned;
+    item.updatedAt = new Date().toISOString();
+
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'NOTICE_UPDATED',
+      entity: 'notice',
+      entityId: item.id,
+      summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
+    });
+    res.json({ notice: item });
+  });
+
+  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });
+    const [removed] = db.notices.splice(idx, 1);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'NOTICE_DELETED',
+      entity: 'notice',
+      entityId: removed.id,
+      summary: `Deleted notice ${removed.titleBn}`,
+    });
+    res.json({ ok: true, deletedId: removed.id });
+  });
+
+  return app;
+}
+
+async function startServer() {
+  const app = createApp();
+  const PORT = Number(process.env.PORT) || 3000;
+
+  if (process.env.NODE_ENV === 'production') {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`SEBA BONDHU (CHARU) server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+if (
+  process.argv[1] &&
+  (process.argv[1].endsWith('server.ts') || process.argv[1].endsWith('server.mjs'))
+) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

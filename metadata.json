@@ -1,0 +1,6 @@
+{
+  "name": "সেবা বন্ধু (চারু) - SEBA BONDHU (CHARU)",
+  "description": "Bangladesh local service marketplace connecting customers, skilled workers, mistris, and shops across Division, District, Upazila, Thana, and Union with Home/Shop service modes, dynamic categories, bookings, quotations, and Gemini AI assistance.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

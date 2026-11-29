@@ -1,0 +1,274 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type {
+  AuditLogEntry,
+  BangladeshLocation,
+  Booking,
+  ComplaintTicket,
+  ConversationMessage,
+  NoticeItem,
+  PasswordResetRequest,
+  ProviderProfile,
+  Review,
+  ServiceCategory,
+  ServiceItem,
+  SystemConfig,
+  UserAccount,
+  UserRole,
+} from '../lib/types';
+import {
+  createSeedUsers,
+  DEFAULT_SYSTEM_CONFIG,
+  SEED_AUDIT_LOGS,
+  SEED_BOOKINGS,
+  SEED_CATEGORIES,
+  SEED_COMPLAINTS,
+  SEED_LOCATIONS,
+  SEED_MESSAGES,
+  SEED_NOTICES,
+  SEED_PROVIDERS,
+  SEED_REVIEWS,
+  SEED_SERVICES,
+  type StoredUserRecord,
+} from './seedData';
+
+export interface DatabaseState {
+  users: StoredUserRecord[];
+  locations: BangladeshLocation[];
+  categories: ServiceCategory[];
+  services: ServiceItem[];
+  providers: ProviderProfile[];
+  bookings: Booking[];
+  reviews: Review[];
+  messages: ConversationMessage[];
+  complaints: ComplaintTicket[];
+  auditLogs: AuditLogEntry[];
+  notices: NoticeItem[];
+  passwordResetRequests: PasswordResetRequest[];
+  systemConfig: SystemConfig;
+  creatorSetupClaimed?: boolean;
+  sessions: Record<
+    string,
+    {
+      userId: string;
+      role: UserRole;
+      refreshTokenHash: string;
+      expiresAt: number;
+      revokedAt?: number;
+    }
+  >;
+}
+
+function resolveWritableDataDir(): string {
+  const candidates = [
+    process.env.DATA_DIR,
+    path.resolve(process.cwd(), '.data'),
+    path.join(os.tmpdir(), 'seba-bondhu-charu-data'),
+  ].filter((p): p is string => Boolean(p));
+
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.accessSync(dir, fs.constants.W_OK);
+      return dir;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return os.tmpdir();
+}
+
+export function isProductionCleanMode(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_DATA !== 'true';
+}
+
+const DATA_DIR = resolveWritableDataDir();
+const DB_PATH = path.join(
+  DATA_DIR,
+  isProductionCleanMode() ? 'seba_bondhu_prod_db.json' : 'seba_bondhu_db.json'
+);
+
+const RUNTIME_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, originalHex] = parts;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const original = Buffer.from(originalHex, 'hex');
+  if (derived.length !== original.length) return false;
+  return crypto.timingSafeEqual(derived, original);
+}
+
+export function signAccessToken(payload: {
+  sessionId: string;
+  userId: string;
+  role: UserRole;
+  exp: number;
+}): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', RUNTIME_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyAccessToken(token: string): {
+  sessionId: string;
+  userId: string;
+  role: UserRole;
+  exp: number;
+} | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', RUNTIME_SECRET).update(encoded).digest('base64url');
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!data || typeof data.userId !== 'string' || typeof data.exp !== 'number') return null;
+    if (Date.now() > data.exp) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function hashToken(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+export function createInitialDbForEnv(productionClean = isProductionCleanMode()): DatabaseState {
+  if (productionClean) {
+    return {
+      users: [],
+      locations: structuredClone(SEED_LOCATIONS),
+      categories: structuredClone(SEED_CATEGORIES),
+      services: structuredClone(SEED_SERVICES),
+      providers: [],
+      bookings: [],
+      reviews: [],
+      messages: [],
+      complaints: [],
+      auditLogs: [],
+      notices: [],
+      passwordResetRequests: [],
+      systemConfig: structuredClone(DEFAULT_SYSTEM_CONFIG),
+      creatorSetupClaimed: false,
+      sessions: {},
+    };
+  }
+
+  return {
+    users: createSeedUsers(hashPassword),
+    locations: structuredClone(SEED_LOCATIONS),
+    categories: structuredClone(SEED_CATEGORIES),
+    services: structuredClone(SEED_SERVICES),
+    providers: structuredClone(SEED_PROVIDERS),
+    bookings: structuredClone(SEED_BOOKINGS),
+    reviews: structuredClone(SEED_REVIEWS),
+    messages: structuredClone(SEED_MESSAGES),
+    complaints: structuredClone(SEED_COMPLAINTS),
+    auditLogs: structuredClone(SEED_AUDIT_LOGS),
+    notices: structuredClone(SEED_NOTICES),
+    passwordResetRequests: [],
+    systemConfig: structuredClone(DEFAULT_SYSTEM_CONFIG),
+    creatorSetupClaimed: false,
+    sessions: {},
+  };
+}
+
+let cachedState: DatabaseState | null = null;
+
+export function getDb(): DatabaseState {
+  if (cachedState) return cachedState;
+  try {
+    if (fs.existsSync(DB_PATH)) {
+      const raw = fs.readFileSync(DB_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as DatabaseState;
+      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.locations)) {
+        if (!Array.isArray(parsed.notices)) {
+          parsed.notices = isProductionCleanMode() ? [] : structuredClone(SEED_NOTICES);
+        }
+        cachedState = parsed;
+        return cachedState;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load existing DB file, initializing fresh store:', err);
+  }
+  cachedState = createInitialDbForEnv();
+  persistDb();
+  return cachedState;
+}
+
+export function persistDb(): void {
+  if (!cachedState) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpPath = `${DB_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(cachedState, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch (err) {
+    console.error('Failed to persist DB file:', err);
+  }
+}
+
+export function sanitizeUser(user: StoredUserRecord): UserAccount {
+  const { passwordHash: _ignored, ...safe } = user;
+  return safe;
+}
+
+export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): AuditLogEntry {
+  const db = getDb();
+  const fullEntry: AuditLogEntry = {
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    timestamp: new Date().toISOString(),
+    ...entry,
+  };
+  db.auditLogs.unshift(fullEntry);
+  if (db.auditLogs.length > 500) {
+    db.auditLogs.length = 500;
+  }
+  persistDb();
+  return fullEntry;
+}
+
+// Login brute-force protection
+const loginAttempts = new Map<string, { count: number; lockUntil: number }>();
+
+export function checkLoginRateLimit(phoneKey: string): { allowed: boolean; retryAfterSec?: number } {
+  const rec = loginAttempts.get(phoneKey);
+  if (!rec) return { allowed: true };
+  if (rec.lockUntil && Date.now() < rec.lockUntil) {
+    return { allowed: false, retryAfterSec: Math.ceil((rec.lockUntil - Date.now()) / 1000) };
+  }
+  if (rec.lockUntil && Date.now() >= rec.lockUntil) {
+    loginAttempts.delete(phoneKey);
+  }
+  return { allowed: true };
+}
+
+export function recordLoginFailure(phoneKey: string): void {
+  const prev = loginAttempts.get(phoneKey) || { count: 0, lockUntil: 0 };
+  const nextCount = prev.count + 1;
+  const lockMs = nextCount >= 5 ? Math.min(300_000, 15_000 * Math.pow(2, nextCount - 5)) : 0;
+  loginAttempts.set(phoneKey, {
+    count: nextCount,
+    lockUntil: lockMs > 0 ? Date.now() + lockMs : 0,
+  });
+}
+
+export function clearLoginFailures(phoneKey: string): void {
+  loginAttempts.delete(phoneKey);
+}

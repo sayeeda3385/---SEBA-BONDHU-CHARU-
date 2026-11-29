@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #061812;
+    color: #f1f7f4;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  select option {
+    background-color: #0d261d;
+    color: #f1f7f4;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes notice-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.notice-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: notice-marquee 34s linear infinite;
+}
+
+.notice-marquee-container:hover .notice-marquee-track,
+.notice-marquee-container:focus-within .notice-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-marquee-track {
+    animation: none;
+  }
+}

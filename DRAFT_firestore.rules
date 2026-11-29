@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'charu883385@gmail.com'
+      );
+    }
+
+    function isValidPreference(data, userId) {
+      return data.keys().hasAll(['uid', 'preferredLanguage', 'savedProviderIds', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'preferredLanguage', 'savedProviderIds', 'lastLocationId', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.preferredLanguage is string && (data.preferredLanguage == 'bn' || data.preferredLanguage == 'en') &&
+        data.savedProviderIds is list && data.savedProviderIds.size() <= 50 &&
+        (data.savedProviderIds.size() == 0 || (data.savedProviderIds[0] is string && data.savedProviderIds[0].size() <= 64)) &&
+        (!('lastLocationId' in data) || (data.lastLocationId is string && data.lastLocationId.size() <= 64)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phoneNormalized', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('phoneNormalized' in data) || (data.phoneNormalized is string && data.phoneNormalized.size() <= 20 && data.phoneNormalized.matches('^\\+8801[3-9][0-9]{8}$'))) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdminMarker(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.role is string && (data.role == 'admin' || data.role == 'super_admin') &&
+        data.createdAt == request.time;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /user_preferences/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidPreference(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidPreference(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['preferredLanguage', 'savedProviderIds', 'lastLocationId', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /users/{userId}/private/info {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidPrivateInfo(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidPrivateInfo(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNormalized', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminMarker(incoming(), userId);
+      allow update: if isValidId(userId) && isAdmin() &&
+        isValidAdminMarker(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

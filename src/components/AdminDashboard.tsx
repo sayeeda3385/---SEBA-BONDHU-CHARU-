@@ -98,6 +98,7 @@ export function AdminDashboard({
   const [admEmail, setAdmEmail] = useState('');
   const [admPassword, setAdmPassword] = useState('');
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
+  const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Notice Board CRUD state
@@ -863,7 +864,16 @@ export function AdminDashboard({
       )}
 
       {section === 'users' && (
-        <div className="space-y-6">
+        <div className="space-y-6">\n          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+            <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
+            <div className="grid sm:grid-cols-4 gap-2">
+              <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
+              <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX" className={inputClass}/>
+              <input required minLength={6} type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড" className={inputClass}/>
+              <div className="flex gap-2"><select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider</option><option value="shop_owner">Shop Owner</option></select><button className="min-h-11 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">তৈরি</button></div>
+            </div><p className="text-[11px] text-[#9CC0B1]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
+          </form>
+
           {resetReqs.length > 0 && (
             <div className="bg-[#9A3D12]/20 border border-[#C25A27]/50 rounded-2xl p-4 space-y-3">
               <h3 className="text-sm font-bold text-[#F1F7F4]">

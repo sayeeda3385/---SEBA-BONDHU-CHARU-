@@ -151,6 +151,7 @@ export function searchLocations(
   query: string,
   filters?: {
     type?: LocationType;
+    types?: LocationType[];
     districtId?: string;
     upazilaId?: string;
     parentId?: string;
@@ -163,6 +164,7 @@ export function searchLocations(
   const filtered = locations.filter((loc) => {
     if (!filters?.includeInactive && loc.status !== 'active') return false;
     if (filters?.type && loc.type !== filters.type) return false;
+    if (filters?.types?.length && !filters.types.includes(loc.type)) return false;
     if (filters?.districtId && loc.districtId !== filters.districtId && loc.id !== filters.districtId) return false;
     if (filters?.upazilaId && loc.upazilaId !== filters.upazilaId && loc.id !== filters.upazilaId) return false;
     if (filters?.parentId && loc.parentId !== filters.parentId) return false;

@@ -980,3 +980,77 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - [ ] Customer/Provider Global Contact Page পরিবর্তন করতে পারেন না।
 - [ ] সব গুরুত্বপূর্ণ পরিবর্তন Audit Log-এ থাকে।
 - [ ] File Storage ও Quotation PDF access permission দিয়ে সুরক্ষিত থাকে।
+
+
+---
+
+## ২৬. Persistent Database, Backup, Preview Deployment & Data Integrity (আগের চলমান নির্দেশনা)
+
+### ২৬.১ Persistent Database
+- Preview Environment-এর স্থায়ী Database হবে Neon PostgreSQL (PostgreSQL 17); Render Preview API Service-এর সঙ্গে নিরাপদভাবে সংযুক্ত থাকবে।
+- Database connection কেবল Server-side Environment Secret `DATABASE_URL` থেকে নিতে হবে; কোনো credential Source Code, README, Client Bundle বা Log-এ প্রকাশ করা যাবে না।
+- JSON/local filesystem-কে Production-like persistent data store হিসেবে ব্যবহার করা যাবে না। Render instance restart/redeploy হলেও User, Profile, Shop, Worker, Service, Booking, Quotation, Contact, Notification, Session policy অনুযায়ী প্রয়োজনীয় Data এবং Audit Log Database-এ অক্ষত থাকতে হবে।
+- সব Create/Update/Delete/Status Change এবং Audit Log Database transaction-এর মাধ্যমে স্থায়ীভাবে Commit হওয়ার পরেই API সফল Response দেবে; asynchronous fire-and-forget write গ্রহণযোগ্য নয়।
+- Concurrent request-এ lost update প্রতিরোধে transaction, row locking/optimistic revision বা সমমানের নিরাপদ কৌশল ব্যবহার করতে হবে।
+- Migration Version, Checksum, Applied Time ও Migration Status সংরক্ষণ করতে হবে। Migration idempotent এবং rollback পরিকল্পনাসহ হতে হবে।
+- Database অনুপস্থিত, connection failure, migration failure বা write failure হলে Preview API স্পষ্ট Error দেবে; নীরবে খালি Seed Data দিয়ে পুরোনো Data overwrite করা যাবে না।
+- প্রথমবার Database initialize করার সময় বিদ্যমান Data থাকলে তা যাচাই ছাড়া overwrite/replace করা যাবে না।
+
+### ২৬.২ Existing Data Import & Restart Verification
+- আগের JSON/ফাইলভিত্তিক Data বা কোনো Backup পাওয়া গেলে আগে read-only inspection, record count, integrity check ও mapping report তৈরি করতে হবে।
+- ব্যবহারকারীর অনুমোদিত Backup ছাড়া পুরোনো Creator/Admin/Customer Data আছে বলে দাবি করা যাবে না; অনুপস্থিত Data কল্পনা করে তৈরি করা যাবে না।
+- Migration/Import-এর আগে Preview Database snapshot/backup নিতে হবে; import-এর পরে record count, unique mobile, references, sessions এবং audit history যাচাই করতে হবে।
+- Render Preview Service restart/redeploy-এর আগে ও পরে Registration, Login, Profile, Shop/Worker, Booking, Quotation, Contact Page ও Audit Log-এর persistence পরীক্ষা করতে হবে।
+- Test-এ নতুন Data তৈরি, restart, পুনরায় Login/Fetch এবং একই Data ফিরে পাওয়ার প্রমাণ রাখতে হবে।
+
+### ২৬.৩ Backup & Independent Copy
+- Neon Database-এর নিয়মিত Backup/Snapshot এবং প্রয়োজনমতো manual pre-migration backup রাখতে হবে।
+- Database-এর বাইরে আলাদা Provider/Storage Location-এ independent encrypted backup copy রাখতে হবে; একই Database/একই branch-এ দ্বিতীয় table-কে independent backup বলা যাবে না।
+- Backup metadata-তে timestamp, source database/branch, schema/migration version, record count এবং checksum রাখতে হবে।
+- Restore Drill করে পৃথক Preview/temporary target-এ Backup restore করে যাচাই করতে হবে।
+- Backup encryption, access restriction, retention schedule এবং restore procedure নথিভুক্ত করতে হবে।
+- Backup তৈরি হয়েছে কিন্তু independent copy/restore পরীক্ষা হয়নি—এ অবস্থায় Backup System Complete বলা যাবে না।
+
+### ২৬.৪ Preview-only Deployment Safety
+- GitHub Feature Branch: `feature/neon-persistent-storage-preview`
+- Render Preview Service: `seba-bondhu-charu-preview`
+- Preview URL: `https://seba-bondhu-charu-preview.onrender.com`
+- Neon Preview Project: `SEBA BONDHU CHARU Preview`
+- Neon Preview Database: `seba_bondhu_preview`
+- Preview Database/Service-ই কেবল এই কাজের Target। Production বা অন্য প্রকল্পের Service/Database পরিবর্তন করা যাবে না।
+- Render Preview-এ Deploy করার আগে Build, Type Check, Unit Test, API/Integration Test এবং Migration Review করতে হবে।
+- Render Preview Service-এর Environment Variable পরিবর্তন কেবল এই নির্দিষ্ট Preview Service-এ করা যাবে।
+- Deploy-এর পরে Health Check, Logs, Authentication, CRUD, Database round-trip, Restart Persistence এবং Rollback readiness যাচাই করতে হবে।
+- Production Deployment, Production Database Migration, DNS/Live cutover বা Production Secret পরিবর্তন ব্যবহারকারীর পৃথক স্পষ্ট অনুমতি ছাড়া নিষিদ্ধ।
+
+### ২৬.৫ Persistence Acceptance Checklist
+- [ ] Neon Preview PostgreSQL-এ API সফলভাবে Connect করে।
+- [ ] Schema Migration status সঠিকভাবে সংরক্ষিত ও যাচাই করা হয়।
+- [ ] Registration/Login restart-এর পরও কাজ করে।
+- [ ] Profile, Shop, Worker ও Service data restart-এর পরও থাকে।
+- [ ] Booking, Quotation, Quotation History ও Contact Directory restart-এর পরও থাকে।
+- [ ] সব state mutation এবং Audit Log Database Commit-এর পরে API success দেয়।
+- [ ] Concurrent write-এ Data হারায় বা overwrite হয় না।
+- [ ] Database error হলে API fail-closed করে; empty seed দিয়ে existing data overwrite করে না।
+- [ ] Backup তৈরি, independent copy এবং restore drill প্রমাণসহ সম্পন্ন।
+- [ ] Render Preview redeploy/restart-এর পরে read-back test সফল।
+- [ ] কোনো Production Service/Database পরিবর্তন হয়নি।
+
+---
+
+## ২৭. Consolidated Latest User Requirements — Implementation Priority
+
+নিচের বিষয়গুলো Master Requirements-এর বাধ্যতামূলক অংশ; এগুলো শুধু UI Mock বা Static Directory হিসেবে তৈরি করা যাবে না:
+
+1. **Customer Marketplace:** Customer প্রয়োজন অনুযায়ী সেবা Search/Filter করবেন, Shop/Worker/Provider Profile দেখবেন, যোগাযোগ, Quotation Request ও Booking করতে পারবেন।
+2. **Direct Call:** সংশ্লিষ্ট Shop/Worker/Provider Profile থেকে Call বাটনে সরাসরি ডিভাইসের Dialer খুলবে।
+3. **Quotation Workflow:** Profile থেকেই Request → Provider Draft → Send → Customer View → PDF Download/Print → Accept/Reject; সব History/Status Database-এ থাকবে।
+4. **Profile Images:** Customer, Worker/Provider এবং Shop-এর নিজ নিজ/অনুমোদিত Profile Photo, Shop Logo/Cover/Gallery Upload ও Update করতে পারবেন।
+5. **Creator/Admin Contact Page:** Creator/Admin নিজে Contact Person ও যোগাযোগের তথ্য Add/Edit/Reorder/Activate/Deactivate/Archive করতে পারবেন।
+6. **Full Marketplace Platform:** বাস্তব Backend, PostgreSQL Database, REST API, Customer App, Provider/Shop Features ও Admin Dashboard।
+7. **Authentication:** Mobile Number + Password; OTP, Mock OTP বা OTP Provider নয়। Duplicate Mobile Prevention, Secure Password Hashing, Rate Limiting এবং Unverified Phone Label বজায় থাকবে।
+8. **Service Modes:** Home Service, Shop/Workplace Service অথবা Both; Service Area, Travel Charge, Shop Address/Hours এবং Booking Mode কার্যকর থাকবে।
+9. **Administration & Governance:** Role-based permission server-side enforce হবে; Creator/Admin Contact Page ও System Configuration নিয়ন্ত্রণ করবেন; গুরুত্বপূর্ণ পরিবর্তনে Audit Log থাকবে।
+10. **Preview-first Delivery:** Feature Branch ও Preview Environment-এ Build/Test/Deploy/Restart Verification; Production পরিবর্তন কেবল পৃথক স্পষ্ট অনুমতিতে।
+
+**Completion Rule:** README-তে Requirement লেখা মানেই Feature Implemented নয়। প্রতিটি Feature-এর Code, Database Migration, API, UI, Authorization, Automated Test এবং Preview Verification সম্পন্ন না হওয়া পর্যন্ত সেটিকে Pending/In Progress হিসেবে রিপোর্ট করতে হবে।

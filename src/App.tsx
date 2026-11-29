@@ -15,7 +15,7 @@ import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { ServiceMapView } from './components/ServiceMapView';
 import { SupportCenter } from './components/SupportCenter';
 import { UserPanel } from './components/UserPanel';
-import { api, setAuthSessionTokens } from './lib/api';
+import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
 import { testFirestoreConnection } from './lib/firebase';
 import type {
   Booking,
@@ -65,6 +65,11 @@ function MarketplaceApp() {
     testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
+    restoreAuthSession()
+      .then((session) => {
+        if (session?.user) setCurrentUser(session.user);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {

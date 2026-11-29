@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { neon } from '@neondatabase/serverless';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -191,9 +192,48 @@ export function createInitialDbForEnv(productionClean = isProductionCleanMode())
 }
 
 let cachedState: DatabaseState | null = null;
+const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+let neonSql: ReturnType<typeof neon> | null = null;
+let persistenceQueue: Promise<void> = Promise.resolve();
+let persistenceRevision = 0;
+
+function getNeonSql() {
+  if (!databaseUrl) throw new Error('DATABASE_URL is required for persistent Preview storage.');
+  if (!neonSql) neonSql = neon(databaseUrl);
+  return neonSql;
+}
+
+export async function initializePersistentStore(): Promise<void> {
+  const sql = getNeonSql();
+  const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
+  if (rows.length > 0) {
+    cachedState = rows[0].state as DatabaseState;
+    persistenceRevision = Number(rows[0].revision || 0);
+    if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
+    return;
+  }
+  let initialState: DatabaseState;
+  if (fs.existsSync(DB_PATH)) {
+    const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8')) as DatabaseState;
+    if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.locations)) throw new Error('Existing JSON database is invalid; refusing to import or replace it.');
+    initialState = parsed;
+    await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason) VALUES (${JSON.stringify(parsed)}::jsonb, 0, 'pre-neon-json-import')`;
+    console.log('Existing JSON database backed up in Neon before import.');
+  } else initialState = createInitialDbForEnv();
+  await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${JSON.stringify(initialState)}::jsonb, 1, NOW()) ON CONFLICT (id) DO NOTHING`;
+  const confirmed = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
+  if (!confirmed.length) throw new Error('Neon initial state write could not be verified.');
+  cachedState = confirmed[0].state as DatabaseState;
+  persistenceRevision = Number(confirmed[0].revision || 1);
+  console.log(`Neon PostgreSQL initialized (revision ${persistenceRevision}).`);
+}
+
+export async function flushPersistentStore(): Promise<void> { await persistenceQueue; }
 
 export function getDb(): DatabaseState {
   if (cachedState) return cachedState;
+  if (databaseUrl) throw new Error('Persistent store has not been initialized; startup must await initializePersistentStore().');
   if (fs.existsSync(DB_PATH)) {
     try {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
@@ -225,6 +265,15 @@ export function persistDb(): void {
     const tmpPath = `${DB_PATH}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(cachedState, null, 2), 'utf8');
     fs.renameSync(tmpPath, DB_PATH);
+    if (databaseUrl) {
+      const snapshot = JSON.stringify(cachedState);
+      persistenceQueue = persistenceQueue.then(async () => {
+        const sql = getNeonSql();
+        const nextRevision = persistenceRevision + 1;
+        await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
+        persistenceRevision = nextRevision;
+      });
+    }
   } catch (err) {
     console.error('CRITICAL: Failed to persist DB file:', err);
     throw new Error('Database write failed. The operation was not safely persisted.');

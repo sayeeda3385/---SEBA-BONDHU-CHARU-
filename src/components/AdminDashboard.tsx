@@ -181,21 +181,29 @@ export function AdminDashboard({
   }
 
   async function handleEditCategory(cat: ServiceCategory) {
-    const nameBn = window.prompt('ক্যাটাগরির বাংলা নাম', cat.nameBn);
-    if (nameBn === null || !nameBn.trim()) return;
-    const nameEn = window.prompt('ক্যাটাগরির English নাম', cat.nameEn);
-    if (nameEn === null || !nameEn.trim()) return;
-    const imageUrl = window.prompt('ক্যাটাগরির ছবির URL (খালি রাখলে স্বয়ংক্রিয় ছবি)', cat.imageUrl || '');
-    if (imageUrl === null) return;
+    const nameBn = window.prompt('বাংলা নাম', cat.nameBn); if(nameBn===null)return;
+    const nameEn = window.prompt('English নাম', cat.nameEn); if(nameEn===null)return;
+    const descriptionBn = window.prompt('বিস্তারিত বিবরণ', cat.descriptionBn||''); if(descriptionBn===null)return;
+    const markerColor = window.prompt('ম্যাপ মার্কারের রং (Hex)', cat.markerColor||'#C2410C'); if(markerColor===null)return;
+    const allowed = window.prompt('Allowed modes: home,shop,both (কমা দিয়ে)', cat.allowedServiceModes.join(',')); if(allowed===null)return;
+    const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
+    const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
+    const status = window.prompt('Status: active/inactive/archived',cat.status); if(status===null)return;
+    const imageUrl = window.prompt('ছবির URL (ছবি upload করতে সারির ছবি বদল বাটন ব্যবহার করুন)',cat.imageUrl||''); if(imageUrl===null)return;
+    const modes=allowed.split(',').map(x=>x.trim()).filter(x=>['home','shop','both'].includes(x)) as ServiceLocationType[];
+    if(!nameBn.trim()||!nameEn.trim()||!modes.length){setError('নাম এবং কমপক্ষে একটি সার্ভিস মোড দিতে হবে।');return;}
     setError('');
     try {
-      await api.adminUpdateCategory(cat.id, { nameBn: nameBn.trim(), nameEn: nameEn.trim(), imageUrl: imageUrl.trim() || undefined });
-      setNotice('ক্যাটাগরি সংশোধন সংরক্ষণ হয়েছে।');
-      onRefreshCatalog();
-      loadAdminData();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'ক্যাটাগরি সংশোধন ব্যর্থ।');
-    }
+      await api.adminUpdateCategory(cat.id,{nameBn:nameBn.trim(),nameEn:nameEn.trim(),descriptionBn,markerColor,imageUrl:imageUrl.trim()||undefined,allowedServiceModes:modes,mandatoryServiceMode:(mandatory||null) as ServiceLocationType|null,sortOrder:Number(sortOrder)||0,status:status as ServiceCategory['status']});
+      setNotice('ক্যাটাগরির সব তথ্য সংশোধন হয়েছে।');onRefreshCatalog();loadAdminData();
+    } catch(err:unknown){setError(err instanceof Error?err.message:'ক্যাটাগরি সংশোধন ব্যর্থ।');}
+  }
+  async function handleCategoryImageUpload(cat:ServiceCategory,file:File){
+    if(!file.type.startsWith('image/')){setError('শুধু ছবি ফাইল নির্বাচন করুন।');return;}
+    if(file.size>2*1024*1024){setError('ছবির সর্বোচ্চ সাইজ ২ MB।');return;}
+    const reader=new FileReader();
+    reader.onload=async()=>{try{await api.adminUpdateCategory(cat.id,{imageUrl:String(reader.result)});setNotice('ক্যাটাগরির ছবি আপলোড হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ছবি আপলোড ব্যর্থ।');}};
+    reader.readAsDataURL(file);
   }
 
   async function handleArchiveCategory(id: string) {
@@ -501,7 +509,7 @@ export function AdminDashboard({
             <table className="w-full text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">ক্যাটাগরি</th>
+                  <th className="px-4 py-3 font-semibold">ক্যাটাগরি/ছবি</th>
                   <th className="px-4 py-3 font-semibold">অনুমোদিত মোড</th>
                   <th className="px-4 py-3 font-semibold">অবস্থা</th>
                   <th className="px-4 py-3 font-semibold text-right">অ্যাকশন</th>
@@ -511,8 +519,8 @@ export function AdminDashboard({
                 {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
-                      <div className="text-[#8BB3A3]">{cat.nameEn}</div>
+                      <div className="flex items-center gap-2"><img src={cat.imageUrl||""} alt={cat.nameBn} className="w-12 h-12 object-cover rounded-md bg-[#183F30]"/><div><div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
+                      <div className="text-[#8BB3A3]">{cat.nameEn}</div></div></div>
                     </td>
                     <td className="px-4 py-3 text-[#C7DFD4]">
                       {cat.allowedServiceModes.join(', ')}
@@ -528,6 +536,7 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
+                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-amber-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
                       <button
                         type="button"
                         onClick={() => handleEditCategory(cat)}

@@ -1660,6 +1660,23 @@ export function createApp() {
     res.status(201).json({ provider: newProvider, deduplicated });
   });
 
+  app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
+    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours}=req.body||{};
+    if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
+    if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
+    if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
+    if(['home','shop','both'].includes(serviceMode))p.serviceMode=serviceMode;
+    if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
+    if(addressBn!==undefined)p.addressBn=String(addressBn);
+    if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
+    if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);
+    if(openingHours!==undefined)p.openingHours=String(openingHours);
+    p.updatedAt=new Date().toISOString();
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_UPDATED',entity:'provider_profile',entityId:p.id,summary:`Updated provider/shop ${p.displayName}`});
+    res.json({provider:p});
+  });
+
   app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
     const { verificationStatus } = req.body || {};
     const db = getDb();

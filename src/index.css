@@ -86,8 +86,8 @@
 
 @media (max-width: 640px) {
   html { font-size: 17px; }
-  /* On touch screens, stop the moving ticker so users can swipe/read it reliably. */
-  .notice-marquee-track { animation: none; }
+  /* Keep the ticker moving on mobile; swipe is still enabled to inspect notices. */
+  .notice-marquee-track { animation: notice-marquee 32s linear infinite; }
   .notice-marquee-container { overflow-x: auto; touch-action: pan-x; }
 }
 

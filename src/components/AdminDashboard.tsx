@@ -262,6 +262,14 @@ export function AdminDashboard({
     }
   }
 
+  async function handleEditLocation(item:LocationSearchResult){
+    const nameBn=window.prompt('বাংলা নাম',item.location.nameBn);if(nameBn===null)return;
+    const nameEn=window.prompt('English নাম',item.location.nameEn);if(nameEn===null)return;
+    const aliases=window.prompt('Alias (কমা)',item.location.aliases.join(','));if(aliases===null)return;
+    const parentId=window.prompt('Parent Location ID',item.location.parentId||'');if(parentId===null)return;
+    const status=window.prompt('Status active/inactive',item.location.status);if(status===null)return;
+    try{await api.adminUpdateLocation(item.location.id,{nameBn,nameEn,aliases,parentId:parentId||null,status:status as 'active'|'inactive'});setNotice('লোকেশন আপডেট হয়েছে।');loadAdminData();onRefreshCatalog();}catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন আপডেট ব্যর্থ।');}
+  }
   async function handleAddLocation(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -834,7 +842,7 @@ export function AdminDashboard({
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও প্যারেন্ট</th>
                   <th className="px-4 py-3 font-semibold">ধরন (Entity)</th>
-                  <th className="px-4 py-3 font-semibold">কোড</th>
+                  <th className="px-4 py-3 font-semibold">কোড</th><th className="px-4 py-3 font-semibold">অ্যাকশন</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A4234]">
@@ -845,7 +853,7 @@ export function AdminDashboard({
                       <div className="text-[#8BB3A3]">{item.displayEn}</div>
                     </td>
                     <td className="px-4 py-2.5 font-mono-tabular text-[#6EE7B7]">{item.location.type}</td>
-                    <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3]">{item.location.code}</td>
+                    <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3]">{item.location.code}</td><td className="px-4 py-2.5 space-x-1"><button type="button" onClick={()=>handleEditLocation(item)} className="px-2 py-1 rounded border border-emerald-500/40 text-emerald-200">Edit</button><button type="button" onClick={async()=>{try{await api.adminUpdateLocation(item.location.id,{status:item.location.status==="inactive"?"active":"inactive"});loadAdminData();onRefreshCatalog();}catch(e){setError(e instanceof Error?e.message:"Status update failed");}}} className="px-2 py-1 rounded border border-amber-500/40 text-amber-200">{item.location.status==="inactive"?"সক্রিয়":"নিষ্ক্রিয়"}</button></td>
                   </tr>
                 ))}
               </tbody>

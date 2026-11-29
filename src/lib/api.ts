@@ -19,59 +19,29 @@ import type {
   UserAccount,
 } from './types';
 
-// Store tokens strictly in JS memory (never localStorage/sessionStorage per security policy)
-let accessTokenMemory: string | null = null;
-let refreshTokenMemory: string | null = null;
-let sessionIdMemory: string | null = null;
+// Authentication is carried only by Secure/HttpOnly cookies; JS never reads tokens.
+export function setAuthSessionTokens(_tokens: { accessToken: string; refreshToken: string; sessionId: string } | null) {}
+export function getAccessToken(): string | null { return null; }
 
-export function setAuthSessionTokens(tokens: {
-  accessToken: string;
-  refreshToken: string;
-  sessionId: string;
-} | null) {
-  if (!tokens) {
-    accessTokenMemory = null;
-    refreshTokenMemory = null;
-    sessionIdMemory = null;
-  } else {
-    accessTokenMemory = tokens.accessToken;
-    refreshTokenMemory = tokens.refreshToken;
-    sessionIdMemory = tokens.sessionId;
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshSessionOnce(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => { refreshInFlight = null; });
   }
-}
-
-export function getAccessToken(): string | null {
-  return accessTokenMemory;
+  return refreshInFlight;
 }
 
 async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry = true): Promise<T> {
   const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && options.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (accessTokenMemory) {
-    headers.set('Authorization', `Bearer ${accessTokenMemory}`);
-  }
-
-  const res = await fetch(url, { ...options, headers });
-
-  if (res.status === 401 && allowRetry && refreshTokenMemory && sessionIdMemory) {
-    const refreshRes = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: sessionIdMemory, refreshToken: refreshTokenMemory }),
-    });
-    if (refreshRes.ok) {
-      const refreshed = await refreshRes.json();
-      setAuthSessionTokens({
-        accessToken: refreshed.accessToken,
-        refreshToken: refreshed.refreshToken,
-        sessionId: refreshed.sessionId,
-      });
-      return requestJson<T>(url, options, false);
-    } else {
-      setAuthSessionTokens(null);
-    }
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  const res = await fetch(url, { ...options, headers, credentials: 'include' });
+  if (res.status === 401 && allowRetry && url !== '/api/auth/refresh') {
+    const refreshed = await refreshSessionOnce();
+    if (refreshed) return requestJson<T>(url, options, false);
   }
 
   const data = await res.json().catch(() => ({}));
@@ -108,8 +78,8 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
-    requestJson<{ user: UserAccount }>('/api/auth/me', {
+  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; avatarDataUrl?: string | null }) =>
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
@@ -354,13 +324,13 @@ export const api = {
     ),
 
   adminSetUserStatus: (userId: string, accountStatus: 'active' | 'suspended') =>
-    requestJson<{ user: UserAccount }>(`/api/admin/users/${userId}/status`, {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(`/api/admin/users/${userId}/status`, {
       method: 'POST',
       body: JSON.stringify({ accountStatus }),
     }),
 
   adminSetUserRole: (userId: string, role: string) =>
-    requestJson<{ user: UserAccount }>(`/api/admin/users/${userId}/role`, {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(`/api/admin/users/${userId}/role`, {
       method: 'POST',
       body: JSON.stringify({ role }),
     }),
@@ -372,7 +342,7 @@ export const api = {
     password: string;
     role: 'admin' | 'super_admin';
   }) =>
-    requestJson<{ user: UserAccount }>('/api/admin/admins', {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>('/api/admin/admins', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

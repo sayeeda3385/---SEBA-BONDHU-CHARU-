@@ -104,6 +104,7 @@ export interface UserAccount {
   fullName: string;
   phoneNormalized: string;
   email?: string;
+  avatarDataUrl?: string;
   role: UserRole;
   phoneVerificationStatus: PhoneVerificationStatus;
   accountStatus: AccountStatus;

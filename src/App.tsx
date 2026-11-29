@@ -65,6 +65,10 @@ function MarketplaceApp() {
     testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
+    api.me().then((r) => {
+      setCurrentUser(r.user);
+      setMyProviderProfile(r.providerProfile);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {

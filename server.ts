@@ -59,10 +59,33 @@ interface AuthedRequest extends Request {
   };
 }
 
+const ACCESS_COOKIE = 'sb_access';
+const REFRESH_COOKIE = 'sb_refresh';
+const SESSION_COOKIE = 'sb_session';
+function readCookie(req: Request, name: string): string | null {
+  const raw = req.headers.cookie || '';
+  const item = raw.split(';').map((part) => part.trim()).find((part) => part.startsWith(name + '='));
+  if (!item) return null;
+  try { return decodeURIComponent(item.slice(name.length + 1)); } catch { return null; }
+}
+function setSessionCookies(res: Response, tokens: { accessToken: string; refreshToken: string; sessionId: string }) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  const common = '; Path=/; HttpOnly; SameSite=Lax' + secure;
+  res.setHeader('Set-Cookie', [
+    ACCESS_COOKIE + '=' + encodeURIComponent(tokens.accessToken) + common + '; Max-Age=43200',
+    REFRESH_COOKIE + '=' + encodeURIComponent(tokens.refreshToken) + common + '; Max-Age=1209600',
+    SESSION_COOKIE + '=' + encodeURIComponent(tokens.sessionId) + common + '; Max-Age=1209600',
+  ]);
+}
+function clearSessionCookies(res: Response) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  const common = '; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' + secure;
+  res.setHeader('Set-Cookie', [ACCESS_COOKIE + '=' + common, REFRESH_COOKIE + '=' + common, SESSION_COOKIE + '=' + common]);
+}
 function getAuthContext(req: AuthedRequest) {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) return null;
-  const token = header.slice(7).trim();
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : readCookie(req, ACCESS_COOKIE);
+  if (!token) return null;
   const payload = verifyAccessToken(token);
   if (!payload) return null;
   const db = getDb();
@@ -239,10 +262,8 @@ export function createApp() {
 
     persistDb();
     const tokens = createSessionForUser(userRecord.id, userRecord.role);
-    res.status(201).json({
-      user: sanitizeUser(userRecord),
-      ...tokens,
-    });
+    setSessionCookies(res, tokens);
+    res.status(201).json({ user: sanitizeUser(userRecord) });
   });
 
   app.post('/api/auth/login', (req, res) => {
@@ -275,14 +296,13 @@ export function createApp() {
 
     clearLoginFailures(phoneRes.normalized);
     const tokens = createSessionForUser(user.id, user.role);
-    res.json({
-      user: sanitizeUser(user),
-      ...tokens,
-    });
+    setSessionCookies(res, tokens);
+    res.json({ user: sanitizeUser(user) });
   });
 
   app.post('/api/auth/refresh', (req, res) => {
-    const { sessionId, refreshToken } = req.body || {};
+    const sessionId = readCookie(req, SESSION_COOKIE);
+    const refreshToken = readCookie(req, REFRESH_COOKIE);
     if (!sessionId || !refreshToken) {
       return res.status(400).json({ error: 'Invalid refresh payload.' });
     }
@@ -300,10 +320,22 @@ export function createApp() {
     if (!user || user.accountStatus === 'suspended') {
       return res.status(403).json({ error: 'Account inactive.' });
     }
-    // Rotate token
-    existingSession.revokedAt = Date.now();
-    const nextTokens = createSessionForUser(user.id, user.role);
-    res.json({ user: sanitizeUser(user), ...nextTokens });
+    // Renew access without rotating the refresh secret. This makes simultaneous
+    // refreshes from multiple tabs safe while the server-side session remains revocable.
+    existingSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
+    const nextTokens = {
+      accessToken: signAccessToken({
+        sessionId: String(sessionId),
+        userId: user.id,
+        role: user.role,
+        exp: Date.now() + 1000 * 60 * 60 * 12,
+      }),
+      refreshToken: String(refreshToken),
+      sessionId: String(sessionId),
+    };
+    persistDb();
+    setSessionCookies(res, nextTokens);
+    res.json({ user: sanitizeUser(user) });
   });
 
   app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
@@ -313,6 +345,7 @@ export function createApp() {
       session.revokedAt = Date.now();
       persistDb();
     }
+    clearSessionCookies(res);
     res.json({ ok: true });
   });
 
@@ -404,13 +437,38 @@ export function createApp() {
     });
 
     const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
-    res.status(201).json({
-      user: sanitizeUser(creatorRecord),
-      ...tokens,
-    });
+    setSessionCookies(res, tokens);
+    res.status(201).json({ user: sanitizeUser(creatorRecord) });
   });
 
-  app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  app.get('/api/auth/me', (req: AuthedRequest, res, next) => {
+    if (!getAuthContext(req) && readCookie(req, REFRESH_COOKIE) && readCookie(req, SESSION_COOKIE)) {
+      const db = getDb();
+      const oldSessionId = readCookie(req, SESSION_COOKIE)!;
+      const oldSession = db.sessions[oldSessionId];
+      const oldRefresh = readCookie(req, REFRESH_COOKIE)!;
+      if (oldSession && !oldSession.revokedAt && Date.now() <= oldSession.expiresAt && oldSession.refreshTokenHash === hashToken(oldRefresh)) {
+        const user = db.users.find((u) => u.id === oldSession.userId);
+        if (user && user.accountStatus !== 'suspended') {
+          oldSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
+          const nextTokens = {
+            accessToken: signAccessToken({
+              sessionId: oldSessionId,
+              userId: user.id,
+              role: user.role,
+              exp: Date.now() + 1000 * 60 * 60 * 12,
+            }),
+            refreshToken: oldRefresh,
+            sessionId: oldSessionId,
+          };
+          persistDb();
+          setSessionCookies(res, nextTokens);
+          req.headers.authorization = `Bearer ${nextTokens.accessToken}`;
+        }
+      }
+    }
+    next();
+  }, requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
@@ -423,7 +481,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId } = req.body || {};
+    const { fullName, email, locationId, avatarDataUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -432,6 +490,15 @@ export function createApp() {
     }
     if (locationId === null || typeof locationId === 'string') {
       user.locationId = locationId || null;
+    }
+    if (avatarDataUrl === null || avatarDataUrl === '') {
+      delete (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl;
+    } else if (typeof avatarDataUrl === 'string') {
+      const validImage = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl);
+      if (!validImage || avatarDataUrl.length > 1_250_000) {
+        return res.status(400).json({ error: 'প্রোফাইল ছবিটি বৈধ নয় অথবা আকার ৯০০ KB-এর বেশি।' });
+      }
+      (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl = avatarDataUrl;
     }
     user.updatedAt = new Date().toISOString();
     persistDb();
@@ -1321,10 +1388,10 @@ export function createApp() {
       res.json(result);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'AI service unavailable.';
-      res.status(503).json({
-        error: msg,
+      console.error('AI assistant request failed:', msg);
+      res.status(200).json({
         reply:
-          'AI সেবায় সংযোগ পাওয়া যায়নি (সার্ভার API কী অথবা কোটা যাচাই প্রয়োজন)। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজতে পারেন।',
+          'দুঃখিত, AI সহকারী এই মুহূর্তে সংযোগ পায়নি। আপনার প্রশ্নটি আবার চেষ্টা করুন, অথবা সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজুন। প্রয়োজনে কাস্টমার কেয়ারে যোগাযোগ করুন.',
         escalateToSupport: true,
         matchedProviders: [],
       });

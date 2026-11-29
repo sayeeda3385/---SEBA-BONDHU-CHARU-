@@ -50,7 +50,7 @@ export const api = {
     locationId?: string | null;
     acceptedTerms: boolean;
   }) =>
-    requestJson<{ user: UserAccount }>(
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
       '/api/auth/register',
       { method: 'POST', body: JSON.stringify(body) }
     ),
@@ -67,7 +67,7 @@ export const api = {
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
   updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
-    requestJson<{ user: UserAccount }>('/api/auth/me', {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
@@ -312,13 +312,13 @@ export const api = {
     ),
 
   adminSetUserStatus: (userId: string, accountStatus: 'active' | 'suspended') =>
-    requestJson<{ user: UserAccount }>(`/api/admin/users/${userId}/status`, {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(`/api/admin/users/${userId}/status`, {
       method: 'POST',
       body: JSON.stringify({ accountStatus }),
     }),
 
   adminSetUserRole: (userId: string, role: string) =>
-    requestJson<{ user: UserAccount }>(`/api/admin/users/${userId}/role`, {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(`/api/admin/users/${userId}/role`, {
       method: 'POST',
       body: JSON.stringify({ role }),
     }),
@@ -330,7 +330,7 @@ export const api = {
     password: string;
     role: 'admin' | 'super_admin';
   }) =>
-    requestJson<{ user: UserAccount }>('/api/admin/admins', {
+    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>('/api/admin/admins', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

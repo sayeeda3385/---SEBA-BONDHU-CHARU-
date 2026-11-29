@@ -1036,6 +1036,59 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - [ ] Render Preview redeploy/restart-এর পরে read-back test সফল।
 - [ ] কোনো Production Service/Database পরিবর্তন হয়নি।
 
+### ২৭.১ In-App Quotation Delivery, PDF Download ও Print — বাধ্যতামূলক বিস্তারিত Workflow
+
+এই Workflow Shop Owner/অনুমোদিত Shop Staff, Service Provider এবং Worker/Mistri—সবার জন্য প্রযোজ্য; প্রত্যেকে কেবল নিজের/নিজ প্রতিষ্ঠানের অনুমোদিত Customer Request-এর Quotation তৈরি ও পাঠাতে পারবেন।
+
+**A. Quotation তৈরি (Shop/Provider/Worker Panel)**
+- Customer-এর Quotation Request বা সংশ্লিষ্ট Booking খুলে Quotation তৈরি করা যাবে; প্রয়োজন হলে অনুমোদিত Provider সরাসরি Customer Profile/Service Request থেকেও Quotation শুরু করতে পারবেন।
+- Quotation-এ থাকবে: স্বয়ংক্রিয় Unique Quotation Number, Customer ও Provider পরিচিতি, সংশ্লিষ্ট Service/Booking, কাজের বিবরণ, Item/Description, Quantity, Unit Price, Labour Charge, Materials/Parts Charge, Home Visit/Travel Charge, অন্যান্য অনুমোদিত Charge, Discount, Tax (প্রযোজ্য হলে), Subtotal, Grand Total, Currency (BDT), Advance/Payment Terms, কাজ শুরুর/সম্পন্নের সম্ভাব্য সময়, শর্তাবলি, Quotation Valid Until, তৈরি/পাঠানোর সময় এবং Revision Number।
+- Line Item ও সব Charge-এর হিসাব Server-side-এ পুনরায় গণনা/যাচাই করতে হবে; Client পাঠানো Total বিশ্বাস করা যাবে না।
+- Draft Save, Edit, Preview এবং Send থাকবে। পাঠানোর আগে Draft সম্পাদনা করা যাবে; পাঠানো Quotation পরিবর্তন করলে পুরোনো Version মুছে না দিয়ে নতুন Revision তৈরি হবে।
+- Quotation তৈরি/পাঠানোর ক্ষমতা কেবল সংশ্লিষ্ট Shop Owner/অনুমোদিত Staff বা সংশ্লিষ্ট Provider/Worker-এর থাকবে; অন্য প্রতিষ্ঠানের Customer/Quotation দেখা বা সম্পাদনা করা যাবে না।
+
+**B. গ্রাহকের In-App Inbox ও Delivery**
+- Provider/Shop/Worker Send করলে Quotation PDF এবং Structured Quotation Data—দুটিই Database-এ সংরক্ষিত হবে এবং Customer-এর In-App Notification/Quotation Inbox-এ পৌঁছাবে।
+- Customer App-এ “আমার কোটেশন” তালিকায় নতুন/অপঠিত Quotation, Quotation Number, Shop/Provider নাম, তারিখ, Total, Validity এবং Status দেখা যাবে।
+- Customer Notification খুলে একই App-এর Quotation Details Screen-এ সম্পূর্ণ Quotation দেখতে পারবেন; আলাদা WhatsApp/Email/External Link আবশ্যক হবে না।
+- Customer Quotation খুলেছেন/দেখেছেন কি না, কখন দেখেছেন, Notification Read হয়েছে কি না এবং Delivery/Read Status—সব রেকর্ড হবে। Push Notification অতিরিক্ত সুবিধা; In-App Inbox-ই মূল Delivery Channel।
+- Customer কেবল নিজের জন্য পাঠানো Quotation দেখতে পারবেন। অন্য Customer-এর Quotation ID অনুমান করে বা URL পরিবর্তন করে দেখা যাবে না।
+
+**C. PDF Generate, Download ও Print (Customer App-এর ভেতর থেকে)**
+- প্রতিটি Sent Quotation-এর জন্য Server-side-এ Print-ready A4 PDF তৈরি/সংরক্ষণ করতে হবে; PDF-এ বাংলা ও ইংরেজি উভয় লেখা, সঠিক Font Embedding, টেবিল, Amount, Total, Terms, Validity, Quotation Number, Provider/Shop পরিচয় ও প্রয়োজনীয় যোগাযোগের তথ্য থাকবে।
+- Customer Quotation Details Screen থেকেই “PDF দেখুন”, “Download PDF” এবং “Print” ব্যবহার করতে পারবেন; Android-এ Download device-এর Downloads-এ সংরক্ষণ এবং Print Android Print Service/উপলভ্য Print Dialog খুলবে। Browser/Web App-এ Browser Print Dialog ব্যবহার করা যাবে।
+- PDF URL অনুমানযোগ্য বা Public নয়; Authenticated, ownership-checked, expiring/signed বা সমমানের নিরাপদ Download Access ব্যবহার করতে হবে। প্রতিবার Download/Print Action-এর Audit Event রাখতে হবে।
+- PDF তৈরি/ডাউনলোড ব্যর্থ হলে ব্যবহারকারীকে স্পষ্ট Error ও Retry দিতে হবে; নীরবে খালি/ভাঙা PDF দেওয়া যাবে না।
+- Sent Quotation-এর PDF এবং Structured Data একই Revision-এর হতে হবে; Revision পরিবর্তনে আগের PDF/Version History অক্ষত রাখতে হবে।
+
+**D. Customer Decision ও Status**
+- Customer App থেকেই Accept বা Reject করতে পারবেন; Reject করলে ঐচ্ছিক কারণ/মন্তব্য দিতে পারবেন। Accept করার আগে Total, Terms ও Validity দেখাতে হবে।
+- Customer Accept করলে Quotation status accepted হবে এবং সংশ্লিষ্ট Booking/Work Order-এ অনুমোদিত পরবর্তী ধাপ শুরু হবে; প্রয়োজনীয় Advance/Payment Terms পূরণ না হলে কাজ শুরু হয়েছে বলে দেখানো যাবে না।
+- Provider Draft হলে draft; পাঠানোর পর sent; Customer দেখলে viewed; Customer Accept করলে accepted; Reject করলে rejected; মেয়াদ শেষ হলে expired—প্রয়োজনীয় Status History-সহ সংরক্ষণ করতে হবে। Status transition server-side validation দিয়ে নিয়ন্ত্রিত হবে।
+- Provider Customer-এর Accept/Reject Result দেখতে পারবেন; Customer সংশ্লিষ্ট Quotation-এর সব Revision ও Status History দেখতে পারবেন।
+- Sent/Accepted Quotation নীরবে Delete/Overwrite করা যাবে না; Cancel/Void/Revise করলে কারণ, Actor, Timestamp ও Audit Log রাখতে হবে।
+
+**E. প্রয়োজনীয় Database, API ও Security**
+- PostgreSQL-এ quotations, quotation_items, quotation_revisions, quotation_events/quotation_status_history, notifications এবং PDF file metadata/storage reference রাখতে হবে; বিদ্যমান Booking/Customer/Shop/Provider সম্পর্ক Foreign Key দিয়ে সুরক্ষিত করতে হবে।
+- প্রস্তাবিত API: POST /api/bookings/:id/quotation (Draft তৈরি), PATCH /api/quotations/:id (Draft Edit), POST /api/quotations/:id/send, GET /api/customer/quotations, GET /api/quotations/:id, GET /api/quotations/:id/pdf, POST /api/quotations/:id/accept, POST /api/quotations/:id/reject। বিদ্যমান API convention অনুসারে Route নাম বদলানো যেতে পারে, তবে একই Authorization/Workflow বজায় রাখতে হবে।
+- সব Route-এ Authentication, Server-side RBAC, Customer/Shop/Provider Ownership Check, Input Validation, Rate Limit এবং Audit Log বাধ্যতামূলক।
+- Quotation Data, Revision, Notification ও Audit Event-এর গুরুত্বপূর্ণ পরিবর্তন Transaction-এ Commit হওয়ার পরেই Success Response দিতে হবে। PDF Object Storage-এ সফলভাবে সংরক্ষিত না হলে Quotation Sent হিসেবে চিহ্নিত করা যাবে না।
+- PDF private object storage-এ থাকবে; Database-এ file key, MIME type, byte size, checksum, revision ID, created_at ও storage status থাকবে। Storage failure হলে Transaction/Status rollback বা নির্ভরযোগ্য retry/reconciliation করতে হবে।
+
+**F. End-to-End Acceptance Test**
+- [ ] Shop Owner Draft Quotation তৈরি, Edit, Preview ও Send করতে পারেন।
+- [ ] অনুমোদিত Shop Staff নিজস্ব permission অনুযায়ী Quotation তৈরি/পাঠাতে পারেন।
+- [ ] Provider/Worker নিজের Customer Request-এর Quotation তৈরি ও Send করতে পারেন।
+- [ ] Send করার পর Customer-এর In-App Quotation Inbox-এ সঠিক Quotation ও Notification আসে।
+- [ ] Customer একই App-এ Quotation Details ও সব Line Item/Total দেখতে পান।
+- [ ] Customer App থেকে সঠিক Revision-এর PDF View ও Download করতে পারেন।
+- [ ] Android ও Web-এ Print Action যথাক্রমে Print Service/Browser Print Dialog খোলে।
+- [ ] Customer Accept/Reject করলে Provider Panel-এ সঙ্গে সঙ্গে সঠিক Status দেখা যায়।
+- [ ] Revision, Validity, Read/Download/Print/Accept/Reject Event ও Audit History অক্ষত থাকে।
+- [ ] Customer A অন্য Customer B-এর Quotation/PDF দেখতে পারেন না; অন্য Shop/Provider-ও অননুমোদিত Quotation দেখতে পারেন না।
+- [ ] Render Preview Restart/Redeploy-এর পর Quotation, PDF Reference, Notification ও History অক্ষত থাকে।
+- [ ] Automated API/Integration/E2E Tests এবং বাস্তব Preview Device Test সফল।
+
 ---
 
 ## ২৭. Consolidated Latest User Requirements — Implementation Priority

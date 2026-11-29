@@ -1911,6 +1911,17 @@ export function createApp() {
     res.status(201).json({ location: loc });
   });
 
+  app.put('/api/admin/locations/:id', requireAdmin, (req:AuthedRequest,res)=>{
+    const db=getDb(), loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
+    const {nameBn,nameEn,parentId,aliases,status,lat,lng}=req.body||{};
+    if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();
+    if(parentId!==undefined){const parent=parentId?db.locations.find(x=>x.id===parentId):null;if(parentId&&!parent)return res.status(400).json({error:'Parent location missing'});loc.parentId=parent?.id||null;loc.divisionId=parent?.divisionId||loc.divisionId;loc.districtId=parent?.districtId||(parent?.type==='district'?parent.id:loc.districtId);loc.upazilaId=parent?.upazilaId||(parent?.type==='upazila'?parent.id:null);}
+    if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases:String(aliases).split(',').map(x=>x.trim()).filter(Boolean);
+    if(status==='active'||status==='inactive')loc.status=status;
+    if(lat!==undefined)loc.lat=Number(lat)||loc.lat;if(lng!==undefined)loc.lng=Number(lng)||loc.lng;
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});
+    res.json({location:loc});
+  });
   app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
     const { message, status } = req.body || {};
     const db = getDb();

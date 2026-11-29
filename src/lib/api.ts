@@ -19,59 +19,17 @@ import type {
   UserAccount,
 } from './types';
 
-// Store tokens strictly in JS memory (never localStorage/sessionStorage per security policy)
-let accessTokenMemory: string | null = null;
-let refreshTokenMemory: string | null = null;
-let sessionIdMemory: string | null = null;
-
-export function setAuthSessionTokens(tokens: {
-  accessToken: string;
-  refreshToken: string;
-  sessionId: string;
-} | null) {
-  if (!tokens) {
-    accessTokenMemory = null;
-    refreshTokenMemory = null;
-    sessionIdMemory = null;
-  } else {
-    accessTokenMemory = tokens.accessToken;
-    refreshTokenMemory = tokens.refreshToken;
-    sessionIdMemory = tokens.sessionId;
-  }
-}
-
-export function getAccessToken(): string | null {
-  return accessTokenMemory;
-}
+// Authentication is carried only by Secure/HttpOnly cookies; JS never reads tokens.
+export function setAuthSessionTokens(_tokens: { accessToken: string; refreshToken: string; sessionId: string } | null) {}
+export function getAccessToken(): string | null { return null; }
 
 async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry = true): Promise<T> {
   const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && options.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (accessTokenMemory) {
-    headers.set('Authorization', `Bearer ${accessTokenMemory}`);
-  }
-
-  const res = await fetch(url, { ...options, headers });
-
-  if (res.status === 401 && allowRetry && refreshTokenMemory && sessionIdMemory) {
-    const refreshRes = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: sessionIdMemory, refreshToken: refreshTokenMemory }),
-    });
-    if (refreshRes.ok) {
-      const refreshed = await refreshRes.json();
-      setAuthSessionTokens({
-        accessToken: refreshed.accessToken,
-        refreshToken: refreshed.refreshToken,
-        sessionId: refreshed.sessionId,
-      });
-      return requestJson<T>(url, options, false);
-    } else {
-      setAuthSessionTokens(null);
-    }
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  const res = await fetch(url, { ...options, headers, credentials: 'include' });
+  if (res.status === 401 && allowRetry && url !== '/api/auth/refresh') {
+    const refreshRes = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
+    if (refreshRes.ok) return requestJson<T>(url, options, false);
   }
 
   const data = await res.json().catch(() => ({}));
@@ -92,7 +50,7 @@ export const api = {
     locationId?: string | null;
     acceptedTerms: boolean;
   }) =>
-    requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
+    requestJson<{ user: UserAccount }>(
       '/api/auth/register',
       { method: 'POST', body: JSON.stringify(body) }
     ),

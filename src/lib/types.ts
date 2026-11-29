@@ -20,7 +20,8 @@ export type LocationType =
   | 'municipality'
   | 'city_corporation'
   | 'ward'
-  | 'village';
+  | 'village'
+  | 'post_office';
 
 export interface BangladeshLocation {
   id: string;

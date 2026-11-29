@@ -90,7 +90,11 @@ const DB_PATH = path.join(
   isProductionCleanMode() ? 'seba_bondhu_prod_db.json' : 'seba_bondhu_db.json'
 );
 
-const RUNTIME_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const configuredSessionSecret = process.env.SESSION_SECRET?.trim();
+if (process.env.NODE_ENV === 'production' && (!configuredSessionSecret || configuredSessionSecret.length < 32)) {
+  throw new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
+}
+const RUNTIME_SECRET = configuredSessionSecret || crypto.randomBytes(32).toString('hex');
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');

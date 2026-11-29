@@ -1739,6 +1739,7 @@ export function createApp() {
       allowedServiceModes,
       mandatoryServiceMode,
       customFields,
+      imageUrl,
     } = req.body || {};
 
     if (!nameBn || !nameEn) {
@@ -1760,6 +1761,7 @@ export function createApp() {
       descriptionEn: String(descriptionEn || nameEn),
       slug,
       icon: String(icon || 'wrench'),
+      imageUrl: typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : undefined,
       markerColor: String(markerColor || '#B45309'),
       allowedServiceModes:
         Array.isArray(allowedServiceModes) && allowedServiceModes.length > 0
@@ -1797,6 +1799,7 @@ export function createApp() {
       status,
       customFields,
       markerColor,
+      imageUrl,
     } = req.body || {};
     if (nameBn) cat.nameBn = String(nameBn).trim();
     if (nameEn) cat.nameEn = String(nameEn).trim();
@@ -1808,6 +1811,7 @@ export function createApp() {
     if (status === 'active' || status === 'inactive' || status === 'archived') cat.status = status;
     if (Array.isArray(customFields)) cat.customFields = customFields;
     if (markerColor) cat.markerColor = String(markerColor);
+    if (imageUrl !== undefined) cat.imageUrl = typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : undefined;
 
     appendAuditLog({
       actorId: req.authUser!.userId,

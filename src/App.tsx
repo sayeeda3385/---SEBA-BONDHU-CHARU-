@@ -34,7 +34,7 @@ function categoryPhoto(slug: string, name: string) {
   if (/clean|পরিষ্কার|ক্লিন/.test(key)) return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
   if (/computer|print|ফটোকপি|প্রিন্ট|কম্পিউটার/.test(key)) return 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=480&q=80';
   if (/paint|রং|পেইন্ট/.test(key)) return 'https://images.unsplash.com/photo-1562259949-e8e7689d7828?auto=format&fit=crop&w=480&q=80';
-  if (/carpenter|কাঠ|ফার্নিচার/.test(key)) return 'https://images.unsplash.com/photo- woodworking?auto=format&fit=crop&w=480&q=80';
+  if (/carpenter|কাঠ|ফার্নিচার/.test(key)) return 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=480&q=80';
   return 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=480&q=80';
 }
 
@@ -381,7 +381,7 @@ function MarketplaceApp() {
             <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[215px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
               {!heroImgFailed && (
                 <img
-                  src="/src/assets/images/hero_bd_services_banner_1795913188519.jpg"
+                  src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"
                   alt={
                     lang === 'bn'
                       ? 'বাংলাদেশের স্থানীয় মিস্ত্রি ও ডিজিটাল সার্ভিস দোকান'

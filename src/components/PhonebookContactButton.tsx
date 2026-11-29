@@ -22,9 +22,9 @@ export function PhonebookContactButton({ onSelectContact, lang = 'bn' }: Phonebo
 
   function handlePickNativePhonebook() {
     const contactNavigator = navigator as ContactPickerNavigator;
-    const picker = contactNavigator.contacts?.select;
+    const contactsApi = contactNavigator.contacts;
 
-    if (!window.isSecureContext || typeof picker !== 'function') {
+    if (!window.isSecureContext || typeof contactsApi?.select !== 'function') {
       setStatusMsg(
         lang === 'bn'
           ? 'এই Chrome সংস্করণে সরাসরি ফোনবুক নির্বাচন সুবিধা পাওয়া যাচ্ছে না। Chrome আপডেট করে সাধারণ Chrome ট্যাবে সাইটটি খুলুন।'
@@ -37,7 +37,9 @@ export function PhonebookContactButton({ onSelectContact, lang = 'bn' }: Phonebo
     // Do not set React state before calling it; doing so can lose user activation.
     let pickerRequest: Promise<Array<{ name?: string[]; tel?: string[] }>>;
     try {
-      pickerRequest = picker.call(contactNavigator, ['name', 'tel'], { multiple: false });
+      // Keep the native ContactsManager as `this`; detaching select and
+      // calling it with navigator can break the Android Chrome picker.
+      pickerRequest = contactsApi.select(['name', 'tel'], { multiple: false });
     } catch {
       setStatusMsg(
         lang === 'bn'

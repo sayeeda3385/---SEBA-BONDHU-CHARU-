@@ -194,20 +194,22 @@ let cachedState: DatabaseState | null = null;
 
 export function getDb(): DatabaseState {
   if (cachedState) return cachedState;
-  try {
-    if (fs.existsSync(DB_PATH)) {
+  if (fs.existsSync(DB_PATH)) {
+    try {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       const parsed = JSON.parse(raw) as DatabaseState;
-      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.locations)) {
-        if (!Array.isArray(parsed.notices)) {
-          parsed.notices = isProductionCleanMode() ? [] : structuredClone(SEED_NOTICES);
-        }
-        cachedState = parsed;
-        return cachedState;
+      if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.locations)) {
+        throw new Error('Database file has an invalid structure.');
       }
+      if (!Array.isArray(parsed.notices)) {
+        parsed.notices = isProductionCleanMode() ? [] : structuredClone(SEED_NOTICES);
+      }
+      cachedState = parsed;
+      return cachedState;
+    } catch (err) {
+      console.error('Existing database could not be loaded. Refusing to replace it with an empty database.', err);
+      throw new Error('Database load failed. Existing data was preserved; restore or repair the database file before restarting.');
     }
-  } catch (err) {
-    console.error('Failed to load existing DB file, initializing fresh store:', err);
   }
   cachedState = createInitialDbForEnv();
   persistDb();
@@ -224,7 +226,8 @@ export function persistDb(): void {
     fs.writeFileSync(tmpPath, JSON.stringify(cachedState, null, 2), 'utf8');
     fs.renameSync(tmpPath, DB_PATH);
   } catch (err) {
-    console.error('Failed to persist DB file:', err);
+    console.error('CRITICAL: Failed to persist DB file:', err);
+    throw new Error('Database write failed. The operation was not safely persisted.');
   }
 }
 

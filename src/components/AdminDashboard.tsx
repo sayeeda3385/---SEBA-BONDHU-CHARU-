@@ -232,7 +232,13 @@ export function AdminDashboard({
     const mode=window.prompt('Service mode: home/shop/both',p.serviceMode);if(mode===null)return;
     const category=window.prompt('Category ID',p.categoryIds.join(','));if(category===null)return;
     const loc=window.prompt('Location ID (বর্তমান: '+(p.serviceAreaIds[0]||'')+')',p.serviceAreaIds[0]||'');if(loc===null)return;
-    try{await api.adminUpdateProvider(p.id,{displayName:name,phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
+    const bio=window.prompt('বিস্তারিত পরিচিতি',p.bioBn||'');if(bio===null)return;
+    const years=window.prompt('অভিজ্ঞতা (বছর)',String(p.experienceYears||0));if(years===null)return;
+    const skills=window.prompt('দক্ষতা (কমা দিয়ে)',(p.skills||[]).join(','));if(skills===null)return;
+    const hours=window.prompt('খোলার/কাজের সময়',p.openingHours||'');if(hours===null)return;
+    const available=window.prompt('এখন সেবা উপলব্ধ? yes/no',p.availableNow?'yes':'no');if(available===null)return;
+    const radius=window.prompt('সেবা দেওয়ার সর্বোচ্চ দূরত্ব KM',String(p.maxTravelRadiusKm||0));if(radius===null)return;
+    try{await api.adminUpdateProvider(p.id,{displayName:name,phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc,bioBn:bio,experienceYears:Number(years)||0,skills:skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:hours,availableNow:available.toLowerCase()==='yes',maxTravelRadiusKm:Number(radius)||0});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
   }
 
   async function handleCreateWorker(e: React.FormEvent) {

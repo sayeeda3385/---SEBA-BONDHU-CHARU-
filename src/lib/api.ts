@@ -23,13 +23,25 @@ import type {
 export function setAuthSessionTokens(_tokens: { accessToken: string; refreshToken: string; sessionId: string } | null) {}
 export function getAccessToken(): string | null { return null; }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshSessionOnce(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
 async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry = true): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   const res = await fetch(url, { ...options, headers, credentials: 'include' });
   if (res.status === 401 && allowRetry && url !== '/api/auth/refresh') {
-    const refreshRes = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
-    if (refreshRes.ok) return requestJson<T>(url, options, false);
+    const refreshed = await refreshSessionOnce();
+    if (refreshed) return requestJson<T>(url, options, false);
   }
 
   const data = await res.json().catch(() => ({}));

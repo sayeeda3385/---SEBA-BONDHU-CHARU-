@@ -1,18 +1,20 @@
 import { MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import type { LocationSearchResult } from '../lib/types';
+import type { LocationSearchResult, LocationType } from '../lib/types';
 
 interface LocationSearchInputProps {
   selectedLocation: LocationSearchResult | null;
   onSelectLocation: (loc: LocationSearchResult | null) => void;
   placeholder?: string;
+  locationType?: LocationType;
 }
 
 export function LocationSearchInput({
   selectedLocation,
   onSelectLocation,
-  placeholder = 'বিভাগ, জেলা, উপজেলা, থানা (যেমন: কোতোয়ালি) বা ইউনিয়ন (যেমন: ফতেপুর) খুঁজুন...',
+  placeholder = 'বিভাগ, জেলা, উপজেলা, থানা বা ইউনিয়ন খুঁজুন...',
+  locationType,
 }: LocationSearchInputProps) {
   const [query, setQuery] = useState(selectedLocation ? selectedLocation.location.nameBn : '');
   const [results, setResults] = useState<LocationSearchResult[]>([]);
@@ -39,7 +41,7 @@ export function LocationSearchInput({
   async function runSearch(text: string) {
     setLoading(true);
     try {
-      const res = await api.searchLocations(text);
+      const res = await api.searchLocations(text, locationType);
       setResults(res.results);
     } catch {
       setResults([]);

@@ -188,7 +188,11 @@ export function AdminDashboard({
     const markerColor = window.prompt('ম্যাপ মার্কারের রং (Hex)', cat.markerColor||'#C2410C'); if(markerColor===null)return;
     const allowed = window.prompt('Allowed modes: home,shop,both (কমা দিয়ে)', cat.allowedServiceModes.join(',')); if(allowed===null)return;
     const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
-    const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;\n    const slug=window.prompt('Slug',cat.slug);if(slug===null)return;\n    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;\n    const fieldsText=window.prompt('Custom fields JSON (ফাঁকা = অপরিবর্তিত)',JSON.stringify(cat.customFields||[]));if(fieldsText===null)return;\n    let fields=cat.customFields||[];try{if(fieldsText.trim())fields=JSON.parse(fieldsText);}catch{setError('Custom fields JSON সঠিক নয়।');return;}
+    const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
+    const slug=window.prompt('Slug',cat.slug);if(slug===null)return;
+    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;
+    const fieldsText=window.prompt('Custom fields JSON (ফাঁকা = অপরিবর্তিত)',JSON.stringify(cat.customFields||[]));if(fieldsText===null)return;
+    let fields=cat.customFields||[];try{if(fieldsText.trim())fields=JSON.parse(fieldsText);}catch{setError('Custom fields JSON সঠিক নয়।');return;}
     const status = window.prompt('Status: active/inactive/archived',cat.status); if(status===null)return;
     const imageUrl = window.prompt('ছবির URL (ছবি upload করতে সারির ছবি বদল বাটন ব্যবহার করুন)',cat.imageUrl||''); if(imageUrl===null)return;
     const modes=allowed.split(',').map(x=>x.trim()).filter(x=>['home','shop','both'].includes(x)) as ServiceLocationType[];
@@ -201,7 +205,7 @@ export function AdminDashboard({
   }
   async function handleCategoryImageUpload(cat:ServiceCategory,file:File){
     if(!file.type.startsWith('image/')){setError('শুধু ছবি ফাইল নির্বাচন করুন।');return;}
-    if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ২ MB।');return;}
+    if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}
     const reader=new FileReader();
     reader.onload=async()=>{try{await api.adminUpdateCategory(cat.id,{imageUrl:String(reader.result)});setNotice('ক্যাটাগরির ছবি আপলোড হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ছবি আপলোড ব্যর্থ।');}};
     reader.readAsDataURL(file);

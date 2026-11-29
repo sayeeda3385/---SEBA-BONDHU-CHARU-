@@ -206,9 +206,10 @@ function getNeonSql() {
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
   const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
-  if (rows.length > 0) {
-    cachedState = rows[0].state as DatabaseState;
-    persistenceRevision = Number(rows[0].revision || 0);
+  const existingRow = (rows as unknown as Array<{ state: DatabaseState; revision: number | string }>)[0];
+  if (existingRow) {
+    cachedState = existingRow.state as DatabaseState;
+    persistenceRevision = Number(existingRow.revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
     return;
@@ -223,9 +224,10 @@ export async function initializePersistentStore(): Promise<void> {
   } else initialState = createInitialDbForEnv();
   await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${JSON.stringify(initialState)}::jsonb, 1, NOW()) ON CONFLICT (id) DO NOTHING`;
   const confirmed = await sql`SELECT state, revision FROM public.app_state WHERE id = 1`;
-  if (!confirmed.length) throw new Error('Neon initial state write could not be verified.');
-  cachedState = confirmed[0].state as DatabaseState;
-  persistenceRevision = Number(confirmed[0].revision || 1);
+  const confirmedRow = (confirmed as unknown as Array<{ state: DatabaseState; revision: number | string }>)[0];
+  if (!confirmedRow) throw new Error('Neon initial state write could not be verified.');
+  cachedState = confirmedRow.state as DatabaseState;
+  persistenceRevision = Number(confirmedRow.revision || 1);
   console.log(`Neon PostgreSQL initialized (revision ${persistenceRevision}).`);
 }
 

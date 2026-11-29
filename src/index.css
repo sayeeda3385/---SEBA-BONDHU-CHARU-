@@ -71,6 +71,8 @@
   scrollbar-width: thin;
   scrollbar-color: #26785f transparent;
   overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
 }
 
 .notice-marquee-container:active .notice-marquee-track {
@@ -84,7 +86,9 @@
 
 @media (max-width: 640px) {
   html { font-size: 17px; }
-  .notice-marquee-track { animation-duration: 26s; }
+  /* On touch screens, stop the moving ticker so users can swipe/read it reliably. */
+  .notice-marquee-track { animation: none; }
+  .notice-marquee-container { overflow-x: auto; touch-action: pan-x; }
 }
 
 @media (prefers-reduced-motion: reduce) {

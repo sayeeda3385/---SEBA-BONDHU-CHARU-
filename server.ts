@@ -1300,7 +1300,14 @@ export function createApp() {
       return res.json({ items: db.complaints });
     }
     if (ticketNo) {
-      const found = db.complaints.filter((c) => c.ticketNo.toLowerCase() === ticketNo.toLowerCase());
+      const phoneRes = normalizeBdPhone(String(req.query.phone || ''));
+      if (!phoneRes.valid || !phoneRes.normalized) {
+        return res.status(400).json({ error: 'টিকেটের সঙ্গে নিবন্ধিত মোবাইল নম্বর দিন।' });
+      }
+      const found = db.complaints.filter((c) =>
+        c.ticketNo.toLowerCase() === ticketNo.toLowerCase() &&
+        c.phoneNormalized === phoneRes.normalized
+      );
       return res.json({ items: found });
     }
     if (ctx) {
@@ -1325,7 +1332,7 @@ export function createApp() {
     }
     const db = getDb();
     const now = new Date().toISOString();
-    const ticketNo = `SBC-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const ticketNo = `SBC-2026-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const ticket = {
       id: `cmp-${crypto.randomUUID().slice(0, 6)}`,
       ticketNo,

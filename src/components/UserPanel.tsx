@@ -77,6 +77,7 @@ export function UserPanel({
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [avatarDataUrl, setAvatarDataUrl] = useState('');
+  const [avatarDataUrl, setAvatarDataUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -96,6 +97,7 @@ export function UserPanel({
     }
     setProfileName(currentUser.fullName);
     setProfileEmail(currentUser.email || '');
+    setAvatarDataUrl(currentUser.avatarDataUrl || '');
     setAvatarDataUrl(currentUser.avatarDataUrl || '');
     loadMyContributions();
   }, [currentUser]);
@@ -224,6 +226,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
+        avatarDataUrl: avatarDataUrl || null,
         avatarDataUrl: avatarDataUrl || null,
       });
       onUserUpdated(res.user);

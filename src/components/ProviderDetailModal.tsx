@@ -7,8 +7,10 @@ import type {
   Review,
   ServiceCategory,
   UserAccount,
+  LocationSearchResult,
 } from '../lib/types';
 import { StarRatingDisplay, StarRatingInput } from './StarRating';
+import { LocationSearchInput } from './LocationSearchInput';
 
 interface ProviderDetailModalProps {
   provider: ProviderProfile | null;
@@ -52,6 +54,10 @@ export function ProviderDetailModal({
   const [serviceMode, setServiceMode] = useState<'home' | 'shop'>('home');
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [address, setAddress] = useState('');
+  const [selectedArea, setSelectedArea] = useState<LocationSearchResult | null>(null);
+  const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
+  const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
+  const [stationName, setStationName] = useState('');
   const [landmark, setLandmark] = useState('');
   const [scheduledDate, setScheduledDate] = useState('2026-11-30');
   const [scheduledTime, setScheduledTime] = useState('10:30');
@@ -67,6 +73,10 @@ export function ProviderDetailModal({
     setServiceMode(provider.serviceMode === 'shop' ? 'shop' : 'home');
     setSelectedBranchId(provider.branches?.[0]?.id || '');
     setAddress('');
+    setSelectedArea(null);
+    setSelectedPostOffice(null);
+    setSelectedVillage(null);
+    setStationName('');
     setLandmark('');
     setDescription('');
     setCustomValues({});
@@ -172,6 +182,13 @@ export function ProviderDetailModal({
     setSubmitting(true);
     try {
       const chosenMode = !canHome && canShop ? 'shop' : !canShop && canHome ? 'home' : serviceMode;
+      const fullRequestedAddress = [
+        selectedArea?.displayBn || '',
+        selectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${selectedPostOffice.location.nameBn}` : '',
+        selectedVillage?.location.nameBn ? `গ্রাম: ${selectedVillage.location.nameBn}` : '',
+        stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '',
+        address.trim(),
+      ].filter(Boolean).join(', ');
       const res = await api.createBooking({
         providerId: provider.id,
         categoryId: activeCat?.id || provider.categoryIds[0],
@@ -179,7 +196,7 @@ export function ProviderDetailModal({
         requestedAddress:
           chosenMode === 'shop'
             ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
-            : address,
+            : fullRequestedAddress,
         landmark: chosenMode === 'home' ? landmark : undefined,
         selectedBranchId: chosenMode === 'shop' ? selectedBranchId : undefined,
         scheduledDate,
@@ -490,6 +507,45 @@ export function ProviderDetailModal({
 
               {serviceMode === 'home' && canHome ? (
                 <div className="space-y-3">
+                  <div>
+                    <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিভাগ / জেলা / উপজেলা / থানা / ইউনিয়ন / ওয়ার্ড</span>
+                    <LocationSearchInput
+                      selectedLocation={selectedArea}
+                      onSelectLocation={setSelectedArea}
+                      placeholder="আপনার এলাকা খুঁজে নির্বাচন করুন..."
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস</span>
+                    <LocationSearchInput
+                      selectedLocation={selectedPostOffice}
+                      onSelectLocation={setSelectedPostOffice}
+                      locationType="post_office"
+                      placeholder="পোস্ট অফিস বা পোস্ট কোড খুঁজুন..."
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লা</span>
+                    <LocationSearchInput
+                      selectedLocation={selectedVillage}
+                      onSelectLocation={setSelectedVillage}
+                      locationType="village"
+                      placeholder="গ্রামের নাম খুঁজুন; না পেলে বিস্তারিত ঠিকানায় লিখুন..."
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="bk-station" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                      স্টেশন (যেমন: নয়াহাট)
+                    </label>
+                    <input
+                      id="bk-station"
+                      type="text"
+                      value={stationName}
+                      onChange={(e) => setStationName(e.target.value)}
+                      placeholder="স্টেশনের নাম লিখুন"
+                      className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
+                    />
+                  </div>
                   <div>
                     <label htmlFor="bk-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                       বাসা / অফিসের বিস্তারিত ঠিকানা *

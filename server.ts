@@ -550,6 +550,7 @@ export function createApp() {
   app.get('/api/locations/search', (req, res) => {
     const q = String(req.query.q || '');
     const type = req.query.type ? (String(req.query.type) as LocationType) : undefined;
+    const types = req.query.types ? String(req.query.types).split(',').filter(Boolean) as LocationType[] : undefined;
     const districtId = req.query.district_id ? String(req.query.district_id) : undefined;
     const upazilaId = req.query.upazila_id ? String(req.query.upazila_id) : undefined;
     const parentId = req.query.parent_id ? String(req.query.parent_id) : undefined;
@@ -557,6 +558,7 @@ export function createApp() {
     const db = getDb();
     const results = searchLocations(db.locations, q, {
       type,
+      types,
       districtId,
       upazilaId,
       parentId,

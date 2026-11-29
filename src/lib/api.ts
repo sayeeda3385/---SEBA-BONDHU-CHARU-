@@ -436,6 +436,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  adminUpdateCategory: (id: string, body: Partial<ServiceCategory>) =>
+    requestJson<{ category: ServiceCategory }>(`/api/admin/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
   adminArchiveCategory: (id: string) =>
     requestJson<{ category: ServiceCategory }>(`/api/admin/categories/${id}/archive`, {
       method: 'POST',

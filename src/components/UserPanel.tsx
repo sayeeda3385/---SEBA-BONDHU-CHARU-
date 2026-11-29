@@ -65,6 +65,7 @@ export function UserPanel({
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [addressBn, setAddressBn] = useState('');
+  const [stationName, setStationName] = useState('');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
@@ -119,6 +120,7 @@ export function UserPanel({
     setServiceMode('both');
     setSelectedLocation(null);
     setAddressBn('');
+    setStationName('');
     setBaseRate('400');
     setTravelFeeBase('100');
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
@@ -134,6 +136,7 @@ export function UserPanel({
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
+    setStationName('');
     setBaseRate(String(item.baseRate));
     setTravelFeeBase(String(item.travelFeeBase));
     setOpeningHours(item.openingHours);
@@ -149,6 +152,9 @@ export function UserPanel({
     setNotice('');
     setSubmittingProvider(true);
     try {
+      const fullAddressBn = [stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '', addressBn.trim()]
+        .filter(Boolean)
+        .join(', ');
       const skillsArr = skillsText
         .split(',')
         .map((s) => s.trim())
@@ -162,7 +168,7 @@ export function UserPanel({
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
-          addressBn,
+          addressBn: fullAddressBn,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
           openingHours,
@@ -178,7 +184,7 @@ export function UserPanel({
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id || 'thn-kotwali-ctg',
-          addressBn: addressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
+          addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
           baseRate: Number(baseRate) || 350,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
           openingHours,
@@ -435,6 +441,20 @@ export function UserPanel({
             <p className="text-xs text-[#9CC0B1] leading-relaxed">
               গ্রাহক বা যেকোনো ব্যবহারকারী আপনার এলাকার পরিচিত মিস্ত্রি, টেকনিশিয়ান বা সার্ভিস প্রতিষ্ঠানের তথ্য এখানে যুক্ত, এডিট ও প্রয়োজনে বিয়োজন করতে পারবেন।
             </p>
+
+            <div>
+              <label htmlFor="comm-station" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                স্টেশন (যেমন: নয়াহাট)
+              </label>
+              <input
+                id="comm-station"
+                type="text"
+                value={stationName}
+                onChange={(e) => setStationName(e.target.value)}
+                placeholder="স্টেশনের নাম লিখুন"
+                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
+              />
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
               <button

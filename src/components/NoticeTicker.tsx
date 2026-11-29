@@ -97,9 +97,9 @@ export function NoticeTicker({ notices, lang, isAdmin, onAddNoticeClick }: Notic
           role="dialog"
           aria-modal="true"
           aria-label={lang === 'bn' ? 'নোটিশ বোর্ড' : 'Notice Board'}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overscroll-contain"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overscroll-y-contain touch-pan-y"
         >
-          <div className="bg-[#0D261D] border border-[#235643] rounded-2xl max-w-2xl w-full max-h-[min(88dvh,760px)] flex flex-col overflow-hidden text-[#F1F7F4] shadow-2xl">
+          <div className="bg-[#0D261D] border border-[#235643] rounded-2xl max-w-2xl w-full h-[min(88dvh,760px)] max-h-[88dvh] min-h-0 flex flex-col overflow-hidden text-[#F1F7F4] shadow-2xl">
             <div className="px-5 py-4 border-b border-[#1C4837] flex items-center justify-between gap-3 bg-[#091D16]">
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#6EE7B7]" />
@@ -132,7 +132,7 @@ export function NoticeTicker({ notices, lang, isAdmin, onAddNoticeClick }: Notic
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 divide-y divide-[#1A4234] [scrollbar-gutter:stable]">
+            <div className="flex-1 min-h-0 overflow-y-scroll overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-4 sm:p-5 divide-y divide-[#1A4234] [scrollbar-gutter:stable]">
               {notices.length === 0 ? (
                 <p className="text-sm text-[#BBD6CB] text-center py-8">
                   {lang === 'bn' ? 'কোনো সক্রিয় নোটিশ পাওয়া যায়নি।' : 'No active notices available.'}

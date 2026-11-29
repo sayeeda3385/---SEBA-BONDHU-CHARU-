@@ -426,7 +426,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  adminUpdateProvider: (id:string,body:Partial<ProviderProfile>) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
+  adminUpdateProvider: (id:string,body:Partial<ProviderProfile> & {phone?:string;locationId?:string}) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
 
   adminVerifyProvider: (id: string, verificationStatus: string) =>
     requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/verify`, {

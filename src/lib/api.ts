@@ -44,6 +44,22 @@ export function getAccessToken(): string | null {
   return accessTokenMemory;
 }
 
+export async function restoreAuthSession(): Promise<{ user: UserAccount } | null> {
+  const response = await fetch('/api/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  if (!response.ok) return null;
+  const data = await response.json();
+  if (!data.accessToken || !data.refreshToken || !data.sessionId || !data.user) return null;
+  setAuthSessionTokens({
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    sessionId: data.sessionId,
+  });
+  return { user: data.user as UserAccount };
+}
+
 async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry = true): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body) {

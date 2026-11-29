@@ -211,6 +211,17 @@ export async function initializePersistentStore(): Promise<void> {
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
+
+    // Add newly introduced built-in locations to an existing Preview database.
+    // This is deliberately additive: existing/admin-managed locations are never overwritten or deleted.
+    const existingLocationIds = new Set(cachedState.locations.map((location) => location.id));
+    const missingSeedLocations = SEED_LOCATIONS.filter((location) => !existingLocationIds.has(location.id));
+    if (missingSeedLocations.length > 0) {
+      cachedState.locations.push(...structuredClone(missingSeedLocations));
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Added ${missingSeedLocations.length} new built-in locations to PostgreSQL.`);
+    }
     return;
   }
   let initialState: DatabaseState;

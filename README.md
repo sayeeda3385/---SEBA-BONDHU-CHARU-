@@ -315,6 +315,7 @@ Admin নতুন Category তৈরি করলে সেটি প্রয়�
 - Search Bar
 - Service Categories
 - Popular Services
+- **জনপ্রিয় এলাকা (Popular Areas):** ব্যবহারকারীর বর্তমান লোকেশন অনুযায়ী কাছাকাছি জনপ্রিয় এলাকা দেখাতে হবে। লোকেশন অনুমতি পাওয়া গেলে GPS/ডিভাইস লোকেশন ব্যবহার করে নিকটবর্তী এলাকা নির্ধারণ করতে হবে; অনুমতি না থাকলে বা GPS বন্ধ থাকলে ব্যবহারকারীর নির্বাচিত Manual Location অনুযায়ী দেখাতে হবে।
 - Nearby Workers
 - Nearby Shops
 - Featured Providers
@@ -769,6 +770,7 @@ Production ও Preview Database আলাদা রাখতে হবে।
 - [ ] Duplicate Worker Profile প্রতিরোধ হয়।
 - [ ] Dynamic Category Builder কাজ করে।
 - [ ] Nearby Search বাস্তব Database Result দেখায়।
+- [ ] Popular Areas ব্যবহারকারীর বর্তমান লোকেশন অনুযায়ী দেখায়; লোকেশন অনুমতি না থাকলে নির্বাচিত Manual Location অনুযায়ী দেখায়।
 - [ ] Booking ও Quotation কার্যকর।
 - [ ] AI Fake Information দেয় না।
 - [ ] Unauthorized API Access Block হয়।

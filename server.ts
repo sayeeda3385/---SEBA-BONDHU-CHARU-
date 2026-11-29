@@ -460,7 +460,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId } = req.body || {};
+    const { fullName, email, locationId, avatarDataUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -469,6 +469,15 @@ export function createApp() {
     }
     if (locationId === null || typeof locationId === 'string') {
       user.locationId = locationId || null;
+    }
+    if (avatarDataUrl === null || avatarDataUrl === '') {
+      delete (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl;
+    } else if (typeof avatarDataUrl === 'string') {
+      const validImage = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl);
+      if (!validImage || avatarDataUrl.length > 1_250_000) {
+        return res.status(400).json({ error: 'প্রোফাইল ছবিটি বৈধ নয় অথবা আকার ৯০০ KB-এর বেশি।' });
+      }
+      (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl = avatarDataUrl;
     }
     user.updatedAt = new Date().toISOString();
     persistDb();
@@ -1358,10 +1367,10 @@ export function createApp() {
       res.json(result);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'AI service unavailable.';
-      res.status(503).json({
-        error: msg,
+      console.error('AI assistant request failed:', msg);
+      res.status(200).json({
         reply:
-          'AI সেবায় সংযোগ পাওয়া যায়নি (সার্ভার API কী অথবা কোটা যাচাই প্রয়োজন)। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজতে পারেন।',
+          'দুঃখিত, AI সহকারী এই মুহূর্তে সংযোগ পায়নি। আপনার প্রশ্নটি আবার চেষ্টা করুন, অথবা সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজুন। প্রয়োজনে কাস্টমার কেয়ারে যোগাযোগ করুন.',
         escalateToSupport: true,
         matchedProviders: [],
       });

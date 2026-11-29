@@ -583,7 +583,13 @@ export function UserPanel({
               </span>
               <LocationSearchInput
                 selectedLocation={selectedLocation}
-                onSelectLocation={setSelectedLocation}
+                onSelectLocation={(location) => {
+                  setSelectedLocation(location);
+                  setSelectedPostOffice(null);
+                  setSelectedVillage(null);
+                }}
+                allowedTypes={['upazila', 'police_station', 'union', 'municipality', 'city_corporation']}
+                placeholder="উপজেলা, থানা, ইউনিয়ন বা পৌরসভা খুঁজুন..."
               />
             </div>
 
@@ -593,6 +599,7 @@ export function UserPanel({
                 selectedLocation={selectedPostOffice}
                 onSelectLocation={setSelectedPostOffice}
                 locationType="post_office"
+                parentLocation={selectedLocation}
                 placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..."
               />
             </div>
@@ -603,6 +610,7 @@ export function UserPanel({
                 selectedLocation={selectedVillage}
                 onSelectLocation={setSelectedVillage}
                 locationType="village"
+                parentLocation={selectedLocation}
                 placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..."
               />
             </div>

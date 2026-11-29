@@ -79,6 +79,7 @@ export interface ServiceCategory {
   descriptionEn: string;
   slug: string;
   icon: string;
+  imageUrl?: string;
   markerColor: string;
   allowedServiceModes: ServiceLocationType[];
   mandatoryServiceMode?: ServiceLocationType | null;

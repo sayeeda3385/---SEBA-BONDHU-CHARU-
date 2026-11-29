@@ -78,7 +78,7 @@ export function normalizeBdPhone(rawInput: string): PhoneNormalizationResult {
 export const LOCATION_TYPE_LABELS: Record<LocationType, { bn: string; en: string }> = {
   division: { bn: 'বিভাগ', en: 'Division' },
   district: { bn: 'জেলা', en: 'District' },
-  upazila: { bn: 'উপজেলা', en: 'Upazila' },
+  upazila: { bn: 'উপজেলা/থানা', en: 'Upazila / Thana' },
   police_station: { bn: 'থানা', en: 'Police Station (Thana)' },
   union: { bn: 'ইউনিয়ন', en: 'Union' },
   municipality: { bn: 'পৌরসভা', en: 'Municipality' },

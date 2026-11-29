@@ -12,13 +12,6 @@ interface PhonebookContactButtonProps {
   lang?: 'bn' | 'en';
 }
 
-interface NavigatorContactsApi {
-  select: (
-    properties: Array<'name' | 'tel' | 'email'>,
-    options?: { multiple?: boolean }
-  ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
-}
-
 export function PhonebookContactButton({
   onSelectContact,
   lang = 'bn',
@@ -29,57 +22,18 @@ export function PhonebookContactButton({
   const [vcardCandidates, setVcardCandidates] = useState<ExtractedPhonebookContact[]>([]);
   const [pasteText, setPasteText] = useState('');
 
-  async function handlePickNativePhonebook() {
-    setStatusMsg('');
-    const navWithContacts = navigator as Navigator & { contacts?: NavigatorContactsApi };
-
-    if (navWithContacts.contacts && typeof navWithContacts.contacts.select === 'function') {
-      try {
-        const picked = await navWithContacts.contacts.select(['name', 'tel'], { multiple: false });
-        if (!picked || picked.length === 0) {
-          return;
-        }
-        const first = picked[0];
-        const extracted = extractPhonebookContact(first.name, first.tel);
-        if (!extracted.name && !extracted.localPhone) {
-          setStatusMsg(
-            lang === 'bn'
-              ? 'নির্বাচিত কন্টাক্টে নাম বা মোবাইল নম্বর পাওয়া যায়নি।'
-              : 'Selected contact had no name or mobile number.'
-          );
-          return;
-        }
-        onSelectContact({
-          name: extracted.name,
-          phone: extracted.localPhone || extracted.phone,
-        });
-        setStatusMsg(
-          extracted.warning
-            ? extracted.warning
-            : lang === 'bn'
-              ? `ফোনবুক থেকে যুক্ত হয়েছে: ${extracted.name || extracted.localPhone}`
-              : `Imported from phonebook: ${extracted.name || extracted.localPhone}`
-        );
-        return;
-      } catch {
-        setShowFallbackTools(true);
-        setStatusMsg(
-          lang === 'bn'
-            ? 'এই ব্রাউজার/ফ্রেমে সরাসরি ফোনবুক ওপেন সীমিত — নিচের কন্টাক্ট (.vcf) ফাইল বা পেস্ট অপশন ব্যবহার করুন।'
-            : 'Direct browser Contact Picker is restricted here — import a .vcf contact file or paste below.'
-        );
-        return;
-      }
-    }
-
+  function handlePickNativePhonebook() {
+    // Avoid launching the Android native Contact Picker from embedded browsers.
+    // On some Android WebViews this backgrounds/closes the browser instead of
+    // returning the selected contact. Use the browser's file picker (.vcf) or
+    // clipboard paste flow, both of which keep this form and its state intact.
     setShowFallbackTools(true);
     setStatusMsg(
       lang === 'bn'
-        ? 'এই ব্রাউজারে সরাসরি ফোনবুক API নেই (Android Chrome-এ সাপোর্ট করে)। নিচের .vcf ফাইল বা পেস্ট থেকে সহজেই নিন।'
-        : 'Direct Contact Picker requires Android Chrome. Use .vcf file import or quick paste below.'
+        ? 'নিরাপদভাবে যুক্ত করতে ফোনের Contacts অ্যাপ থেকে কন্টাক্টটি .vcf ফাইল হিসেবে শেয়ার/Export করুন, অথবা নাম-নম্বর কপি করে পেস্ট করুন।'
+        : 'To avoid leaving this browser, export/share the contact as a .vcf file from your Contacts app, or copy and paste its name and number.'
     );
   }
-
   async function handleVcfUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -155,7 +109,7 @@ export function PhonebookContactButton({
           <Contact className="w-4 h-4 text-[#05241B] shrink-0" />
           <span>
             {lang === 'bn'
-              ? 'ফোনবুক থেকে নাম ও নম্বর নিন'
+              ? 'ফোনবুক থেকে নাম ও নম্বর যুক্ত করুন'
               : 'Pick Name & Number from Phonebook'}
           </span>
         </button>
@@ -191,6 +145,9 @@ export function PhonebookContactButton({
 
       {showFallbackTools && (
         <div className="pt-1 border-t border-[#194233] space-y-2">
+          <p className="text-[11px] leading-relaxed text-[#BBD6CB]">
+            ফোনের Contacts অ্যাপ থেকে কন্টাক্ট Share/Export করে .vcf ফাইল বেছে নিন, অথবা কন্টাক্টের নাম ও নম্বর কপি করে নিচে পেস্ট করুন। এতে এই ব্রাউজার পেজ বন্ধ হবে না।
+          </p>
           <div className="flex gap-1.5">
             <input
               type="text"

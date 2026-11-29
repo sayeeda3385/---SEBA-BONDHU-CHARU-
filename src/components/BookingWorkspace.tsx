@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Download, MessageSquare, Send, Star } from 'lucide-react';
+import { Check, CheckCircle2, Download, MessageSquare, Send, Star, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { calculateQuotationTotal } from '../lib/domain';
@@ -48,6 +48,7 @@ export function BookingWorkspace({
   const [materials, setMaterials] = useState('0');
   const [travelFee, setTravelFee] = useState('100');
   const [discount, setDiscount] = useState('0');
+  const [extraQuoteLines, setExtraQuoteLines] = useState<{id:string;label:string;amount:string}[]>([]);
   const [terms, setTerms] = useState('কাজ শেষে মান যাচাই করে পেমেন্ট');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -103,10 +104,10 @@ export function BookingWorkspace({
     try {
       await api.sendQuotation(selected.id, {
         labour: Number(labour) || 0,
-        materials: Number(materials) || 0,
+        materials: (Number(materials) || 0) + extraQuoteLines.reduce((sum,line)=>sum+(Number(line.amount)||0),0),
         travelFee: selected.serviceMode === 'shop' ? 0 : Number(travelFee) || 0,
         discount: Number(discount) || 0,
-        terms,
+        terms: [terms, ...extraQuoteLines.filter(line=>line.label.trim()).map(line=>`${line.label.trim()}: ৳${Number(line.amount)||0}`)].filter(Boolean).join(' | '),
       });
       setFeedbackMsg('কোটেশন সফলভাবে পাঠানো হয়েছে।');
       onRefresh();
@@ -162,7 +163,7 @@ export function BookingWorkspace({
 
   const liveQuotationTotal = calculateQuotationTotal({
     labour: Number(labour),
-    materials: Number(materials),
+    materials: (Number(materials) || 0) + extraQuoteLines.reduce((sum,line)=>sum+(Number(line.amount)||0),0),
     travelFee: selected?.serviceMode === 'shop' ? 0 : Number(travelFee),
     discount: Number(discount),
   });
@@ -371,6 +372,17 @@ export function BookingWorkspace({
                           className="w-full px-2.5 py-1.5 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] font-mono-tabular"
                         />
                       </div>
+                    </div>
+                    <div className="space-y-2 border-t border-[#235643] pt-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত কাজ / আইটেম</span>
+                        <button type="button" onClick={()=>setExtraQuoteLines(prev=>[...prev,{id:String(Date.now()),label:'',amount:'0'}])} className="min-h-10 px-3 rounded-lg border border-emerald-500/50 text-emerald-300 text-xs inline-flex items-center gap-1"><Plus className="w-4 h-4"/>লাইন যোগ করুন</button>
+                      </div>
+                      {extraQuoteLines.map((line,index)=><div key={line.id} className="grid grid-cols-[1fr_110px_44px] gap-2 items-center">
+                        <input aria-label={`আইটেম ${index+1} নাম`} value={line.label} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,label:e.target.value}:x))} placeholder="কাজ/আইটেমের নাম" className="min-h-11 px-2.5 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
+                        <input aria-label="আইটেম মূল্য" type="number" min="0" value={line.amount} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,amount:e.target.value}:x))} className="min-h-11 px-2.5 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
+                        <button type="button" aria-label="লাইন মুছুন" onClick={()=>setExtraQuoteLines(prev=>prev.filter(x=>x.id!==line.id))} className="min-h-11 rounded-lg border border-rose-500/40 text-rose-300 flex items-center justify-center"><Trash2 className="w-4 h-4"/></button>
+                      </div>)}
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <input

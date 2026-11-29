@@ -51,6 +51,23 @@ test('searchLocations separates Police Station (Thana) and Upazila and supports 
   assert.ok(translitResults.some((r) => r.location.type === 'police_station'));
 });
 
+test('Patiya Upazila and Habilas Dwip Union are searchable in Bangla and English', () => {
+  const patiyaEnglish = searchLocations(SEED_LOCATIONS, 'Patiya', { type: 'upazila' });
+  const patiyaBangla = searchLocations(SEED_LOCATIONS, 'পটিয়া', { type: 'upazila' });
+  assert.ok(patiyaEnglish.some((result) => result.location.id === 'upz-patiya'));
+  assert.ok(patiyaBangla.some((result) => result.location.id === 'upz-patiya'));
+
+  const habilasBangla = searchLocations(SEED_LOCATIONS, 'হাবিলাসদ্বীপ', { type: 'union' });
+  const habilasEnglish = searchLocations(SEED_LOCATIONS, 'Habilas Dwip', { type: 'union' });
+  for (const result of [...habilasBangla, ...habilasEnglish]) {
+    assert.equal(result.location.id, 'uni-habilasdwip');
+    assert.equal(result.location.upazilaId, 'upz-patiya');
+    assert.ok(result.displayBn.includes('পটিয়া উপজেলা'));
+  }
+  assert.ok(habilasBangla.length > 0);
+  assert.ok(habilasEnglish.length > 0);
+});
+
 test('matchesServiceLocationFilter handles Home, Shop, and Both modes accurately', () => {
   assert.equal(matchesServiceLocationFilter('home', 'home'), true);
   assert.equal(matchesServiceLocationFilter('home', 'shop'), false);

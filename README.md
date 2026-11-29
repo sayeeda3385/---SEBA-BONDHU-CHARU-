@@ -881,3 +881,102 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 **Project Name:** SEBA BONDHU CHARU  
 **বাংলা নাম:** সেবা বন্ধু চারু  
 **Requirements Version:** 1.0
+
+
+---
+
+## ২৫. Marketplace Profile, Direct Call, Quotation & Contact Management (নতুন বাধ্যতামূলক Requirements)
+
+### ২৫.১ Service Discovery ও Profile Access
+- Customer নিজের প্রয়োজন অনুযায়ী Service, Category, Subcategory, Location, Price Range, Availability ও Rating দিয়ে Search/Filter করতে পারবেন।
+- Search Result থেকে সংশ্লিষ্ট Worker/Provider অথবা Shop Profile খুলতে পারবেন।
+- Profile-এ কেবল Database-এ সংরক্ষিত বাস্তব তথ্য দেখাতে হবে; অনুপস্থিত তথ্য বানিয়ে দেখানো যাবে না।
+- Provider/Worker এবং Shop Profile-এর Public/Private field policy Admin Settings থেকে নিয়ন্ত্রিত হবে।
+
+### ২৫.২ Profile থেকে Direct Call
+- Worker/Provider এবং Shop Profile-এ দৃশ্যমান **Call** বাটন থাকবে।
+- বাটনটি সংশ্লিষ্ট Profile-এর অনুমোদিত Primary Contact Number ব্যবহার করে `tel:` link খুলবে; Android-এ ডিভাইসের Dialer-এ নম্বর প্রস্তুত থাকবে।
+- বিকল্প নম্বর থাকলে Profile Owner/Admin নির্ধারণ করতে পারবেন কোন নম্বর Primary হবে।
+- নম্বর না থাকলে বা Profile Suspended/Hidden হলে Call বাটন দেখানো যাবে না।
+- Call বাটন চাপার Event/Click analytics রাখা যেতে পারে; ফোন কল সম্পন্ন হয়েছে এমন দাবি করা যাবে না।
+
+### ২৫.৩ Profile থেকে Quotation Request ও Quotation তৈরি
+- Shop/Provider/Worker Profile-এ **Quotation চাইুন** বাটন থাকবে।
+- Customer Profile থেকেই কাজের বিবরণ, প্রয়োজনীয় Service, Quantity/পরিমাণ, ছবি/সংযুক্তি, ঠিকানা/Service Mode এবং যোগাযোগের তথ্য দিয়ে Quotation Request পাঠাতে পারবেন।
+- সংশ্লিষ্ট Shop/Provider Dashboard-এ Request পৌঁছাবে; দায়িত্বপ্রাপ্ত ব্যক্তি Request দেখে Quotation Draft তৈরি, সম্পাদনা ও পাঠাতে পারবেন।
+- Quotation-এ Unique Quote Number, Provider/Shop পরিচিতি, Customer পরিচিতি, Service/Item, Description, Quantity, Unit Price, Labour Cost, Material Cost, Travel/Visit Charge, Discount, Tax/Other Charge (প্রযোজ্য হলে), Grand Total, Valid Until, Terms & Conditions, Notes, Created By এবং Created At থাকবে।
+- Quotation তৈরি ও পাঠানো আলাদা Action হবে; Draft Customer-এর কাছে পাঠানো হয়েছে বলে গণ্য হবে না।
+- Customer-কে In-app Notification এবং উপলব্ধ অনুমোদিত Contact Channel-এ Quotation পাঠাতে হবে। পাঠানোর ফলাফল/Delivery Status সংরক্ষণ করতে হবে; বাহ্যিক SMS/Email/WhatsApp Integration না থাকলে সফল বাহ্যিক Delivery দাবি করা যাবে না।
+- Customer Quotation View, Download PDF, Print, Accept অথবা Reject করতে পারবেন।
+- Quotation Accepted/Rejected/Expired/Withdrawn হলে Status ও Timestamp সংরক্ষণ করতে হবে।
+- Customer-এর Acceptance-এর আগে Quotation-কে Final Accepted হিসেবে দেখানো যাবে না।
+- প্রতিটি Quotation-এর Revision/History রাখতে হবে; পাঠানো Quotation নীরবে overwrite করা যাবে না।
+- Quotation PDF Server-side তৈরি হবে এবং অনুমোদিত Customer/Provider ছাড়া অন্য কেউ Access করতে পারবে না।
+
+### ২৫.৪ Profile Photo ও Image Management
+- Customer নিজের Profile Photo যোগ, পরিবর্তন ও অপসারণ করতে পারবেন।
+- Worker/Provider নিজের Profile Photo যোগ/পরিবর্তন করতে পারবেন; Shop Owner দোকানের Logo/Cover/Shop Photos যোগ, পরিবর্তন ও অপসারণ করতে পারবেন।
+- Shop-এর অনুমোদিত Owner/Staff দোকানের ছবি পরিচালনা করতে পারবেন; Worker/Provider-এর ছবি সংশ্লিষ্ট ব্যক্তি অথবা অনুমোদিত Admin পরিচালনা করবেন।
+- Customer নিজের Profile-এ নিজের ছবি যুক্ত করতে পারবেন এবং Booking/Quotation Request-এর সঙ্গে প্রয়োজনীয় কাজের ছবি আলাদাভাবে Upload করতে পারবেন।
+- Upload-এর আগে File Type, MIME Type, Size ও Image Content Validation করতে হবে; নিরাপদ Image Processing/Thumbnail তৈরি করতে হবে।
+- ছবি Private/Object Storage-এ রাখতে হবে; Public Profile-এ দেখানোর জন্য controlled public URL বা signed URL ব্যবহার করতে হবে।
+- Image ownership, uploader, entity type, entity ID, file path, size, MIME type, created_at এবং deleted/archive status Database-এ রাখতে হবে।
+- অনুমতি ছাড়া অন্যের Profile Photo পরিবর্তন/মুছে ফেলা যাবে না। Soft Delete/Archive ও Audit Log বাধ্যতামূলক।
+
+### ২৫.৫ Central Contact Page (Creator/Admin Managed)
+- Customer App ও Web App-এ একটি **যোগাযোগ** পেজ থাকবে।
+- পেজে Creator/Admin কর্তৃক প্রকাশিত Contact Person/Department, Display Name, Role/Designation, Mobile, Alternative Phone, Email, Office Address, Business Hours, Website এবং প্রযোজ্য Social/Support Link দেখানো যাবে।
+- Creator/Admin Dashboard থেকে Contact Entry Add, Edit, Reorder, Activate/Deactivate এবং Delete/Archive করতে পারবেন।
+- একাধিক Contact Person/Department এবং একাধিক যোগাযোগ মাধ্যম সমর্থন করতে হবে।
+- কে কখন Contact Information তৈরি/পরিবর্তন/নিষ্ক্রিয় করেছেন তা Audit Log-এ রাখতে হবে।
+- কেবল Creator/Admin-এর অনুমোদিত Role এই তথ্য পরিবর্তন করতে পারবে; Customer/Provider/Shop Owner এই Global Contact Page পরিবর্তন করতে পারবেন না।
+- ব্যক্তিগত নম্বর/ইমেইল প্রকাশের আগে সংশ্লিষ্ট কর্তৃপক্ষের অনুমোদন ও Visibility Setting থাকতে হবে।
+
+### ২৫.৬ Backend, Database & API Requirements
+নতুন/সম্প্রসারিত Database Entity:
+- `profile_media` / `file_assets`
+- `contact_directory_entries`
+- `quotation_requests`
+- `quotations`
+- `quotation_items`
+- `quotation_revisions`
+- `quotation_status_history`
+- `notification_deliveries`
+- প্রয়োজন অনুযায়ী `profile_contact_events`
+
+প্রস্তাবিত API:
+- `GET /api/marketplace/search`
+- `GET /api/providers/:id`
+- `GET /api/shops/:id`
+- `POST /api/profiles/:type/:id/quotation-requests`
+- `GET /api/quotation-requests`
+- `POST /api/quotation-requests/:id/quotations`
+- `PUT /api/quotations/:id` (শুধু Draft/অনুমোদিত Revision)
+- `POST /api/quotations/:id/send`
+- `GET /api/quotations/:id`
+- `POST /api/quotations/:id/accept`
+- `POST /api/quotations/:id/reject`
+- `GET /api/quotations/:id/pdf`
+- `POST /api/profiles/:type/:id/photos`
+- `DELETE /api/profile-media/:id`
+- `GET /api/contact-directory`
+- `POST /api/admin/contact-directory`
+- `PUT /api/admin/contact-directory/:id`
+- `DELETE /api/admin/contact-directory/:id`
+
+সব API-তে Server-side Authentication, Role Authorization, Ownership Check, Input Validation, Rate Limit এবং Audit Logging বাধ্যতামূলক। Profile Type/ID দিয়ে অন্যের তথ্য বা ছবি পরিবর্তন করার সুযোগ থাকা যাবে না।
+
+### ২৫.৭ Acceptance Tests
+- [ ] Customer Search করে Shop/Provider/Worker Profile খুলতে পারেন।
+- [ ] Profile-এর Call বাটন সঠিক নম্বর দিয়ে Dialer খোলে।
+- [ ] Profile থেকেই Quotation Request পাঠানো যায়।
+- [ ] Shop/Provider Draft Quotation তৈরি ও সম্পাদনা করতে পারেন।
+- [ ] Quotation Customer-কে পাঠানো এবং Delivery Status রেকর্ড করা হয়।
+- [ ] Customer Quotation দেখতে, PDF Download, Print, Accept ও Reject করতে পারেন।
+- [ ] Quotation-এর Unique Number, Items, হিসাব ও Revision History সঠিক থাকে।
+- [ ] Customer, Worker/Provider ও Shop-এর অনুমোদিত Profile Photo Upload/Update কাজ করে।
+- [ ] অননুমোদিত ব্যক্তি অন্যের ছবি/প্রোফাইল পরিবর্তন করতে পারেন না।
+- [ ] Creator/Admin Contact Page-এর তথ্য Add/Edit/Deactivate/Delete করতে পারেন।
+- [ ] Customer/Provider Global Contact Page পরিবর্তন করতে পারেন না।
+- [ ] সব গুরুত্বপূর্ণ পরিবর্তন Audit Log-এ থাকে।
+- [ ] File Storage ও Quotation PDF access permission দিয়ে সুরক্ষিত থাকে।

@@ -66,6 +66,7 @@ export function buildBangladeshAdministrativeLocations(base: BangladeshLocation[
       .filter((entry) => entry.score <= 2)
       .sort((a, b) => a.score - b.score) : [];
     const upazilaRow = upazilaCandidates[0]?.item;
+    if (!districtRow) continue;
     const upazilaId = upazilaRow ? ids.get(`upazila:${upazilaRow.id}`) || null : null;
     const districtId = ids.get(`district:${districtRow.id}`)!;
     const district = locations.find((item) => item.id === districtId)!;

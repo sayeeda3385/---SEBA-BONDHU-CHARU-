@@ -76,6 +76,7 @@ export function UserPanel({
   // User Profile Edit State
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
+  const [avatarDataUrl, setAvatarDataUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -95,6 +96,7 @@ export function UserPanel({
     }
     setProfileName(currentUser.fullName);
     setProfileEmail(currentUser.email || '');
+    setAvatarDataUrl(currentUser.avatarDataUrl || '');
     loadMyContributions();
   }, [currentUser]);
 
@@ -222,6 +224,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
+        avatarDataUrl: avatarDataUrl || null,
       });
       onUserUpdated(res.user);
       setNotice('আপনার ইউজার প্রোফাইল তথ্য হালনাগাদ হয়েছে।');
@@ -744,7 +747,31 @@ export function UserPanel({
             onSubmit={handleSaveProfile}
             className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4"
           >
-            <h3 className="text-base font-bold text-[#F1F7F4]">ব্যক্তিগত তথ্য এডিট</h3>
+            <h3 className="text-base font-bold text-[#F1F7F4]">ব্যক্তিগত তথ্য ও প্রোফাইল ছবি</h3>
+            <div className="flex items-center gap-4">
+              {avatarDataUrl ? (
+                <img src={avatarDataUrl} alt="প্রোফাইল ছবি" className="w-20 h-20 rounded-full object-cover border border-[#287D62]" />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-[#081D16] border border-[#235643] flex items-center justify-center text-2xl font-bold text-[#7DE0C1]">{profileName.trim().charAt(0) || 'U'}</div>
+              )}
+              <div className="space-y-2 min-w-0">
+                <label htmlFor="profile-photo" className="block text-xs font-semibold text-[#C7DFD4]">ছবি নির্বাচন করুন (JPG, PNG বা WebP; সর্বোচ্চ ৯০০ KB)</label>
+                <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-xs text-[#C7DFD4]" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 900 * 1024) {
+                    setError('JPG, PNG বা WebP ছবি দিন; ফাইল ৯০০ KB-এর মধ্যে হতে হবে.');
+                    e.target.value = '';
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => { if (typeof reader.result === 'string') { setAvatarDataUrl(reader.result); setError(''); } };
+                  reader.onerror = () => setError('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
+                  reader.readAsDataURL(file);
+                }} />
+                {avatarDataUrl && <button type="button" onClick={() => setAvatarDataUrl('')} className="text-xs text-rose-300 underline">ছবি সরিয়ে দিন</button>}
+              </div>
+            </div>
             <div>
               <label htmlFor="prof-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 পূর্ণ নাম *

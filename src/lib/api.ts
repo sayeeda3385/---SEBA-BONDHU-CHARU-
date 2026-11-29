@@ -388,6 +388,8 @@ export const api = {
       body: JSON.stringify({ role }),
     }),
 
+  adminCreateUser:(body:{fullName:string;phone:string;password:string;role:'customer'|'provider'|'shop_owner'})=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
+
   adminCreateAdmin: (body: {
     fullName: string;
     phone: string;

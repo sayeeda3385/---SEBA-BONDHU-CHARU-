@@ -64,6 +64,8 @@ export function UserPanel({
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
+  const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
+  const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
   const [addressBn, setAddressBn] = useState('');
   const [stationName, setStationName] = useState('');
   const [baseRate, setBaseRate] = useState('400');
@@ -119,6 +121,8 @@ export function UserPanel({
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
+    setSelectedPostOffice(null);
+    setSelectedVillage(null);
     setAddressBn('');
     setStationName('');
     setBaseRate('400');
@@ -152,7 +156,12 @@ export function UserPanel({
     setNotice('');
     setSubmittingProvider(true);
     try {
-      const fullAddressBn = [stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '', addressBn.trim()]
+      const fullAddressBn = [
+        stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '',
+        selectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${selectedPostOffice.location.nameBn}` : '',
+        selectedVillage?.location.nameBn ? `গ্রাম: ${selectedVillage.location.nameBn}` : '',
+        addressBn.trim(),
+      ]
         .filter(Boolean)
         .join(', ');
       const skillsArr = skillsText
@@ -572,6 +581,26 @@ export function UserPanel({
               <LocationSearchInput
                 selectedLocation={selectedLocation}
                 onSelectLocation={setSelectedLocation}
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন</span>
+              <LocationSearchInput
+                selectedLocation={selectedPostOffice}
+                onSelectLocation={setSelectedPostOffice}
+                locationType="post_office"
+                placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..."
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লা নির্বাচন</span>
+              <LocationSearchInput
+                selectedLocation={selectedVillage}
+                onSelectLocation={setSelectedVillage}
+                locationType="village"
+                placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..."
               />
             </div>
 

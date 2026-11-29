@@ -312,10 +312,13 @@ export const api = {
       body: JSON.stringify({ bookingId, message }),
     }),
 
-  getComplaints: (ticketNo?: string) =>
-    requestJson<{ items: ComplaintTicket[] }>(
-      `/api/complaints${ticketNo ? `?ticket_no=${encodeURIComponent(ticketNo)}` : ''}`
-    ),
+  getComplaints: (ticketNo?: string, phone?: string) => {
+    const params = new URLSearchParams();
+    if (ticketNo) params.set('ticket_no', ticketNo);
+    if (phone) params.set('phone', phone);
+    const query = params.toString();
+    return requestJson<{ items: ComplaintTicket[] }>(`/api/complaints${query ? `?${query}` : ''}`);
+  },
 
   createComplaint: (body: {
     customerName: string;

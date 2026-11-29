@@ -64,6 +64,7 @@ export function AdminDashboard({
   // New Category Builder Form
   const [catNameBn, setCatNameBn] = useState('');
   const [catNameEn, setCatNameEn] = useState('');
+  const [catImageUrl, setCatImageUrl] = useState('');
   const [catModes, setCatModes] = useState<ServiceLocationType[]>(['home', 'shop', 'both']);
   const [catMandatory, setCatMandatory] = useState<string>('');
   const [cfLabelBn, setCfLabelBn] = useState('');
@@ -162,18 +163,38 @@ export function AdminDashboard({
       await api.adminCreateCategory({
         nameBn: catNameBn,
         nameEn: catNameEn,
+        imageUrl: catImageUrl,
         allowedServiceModes: catModes,
         mandatoryServiceMode: (catMandatory || null) as ServiceLocationType | null,
         customFields,
       });
       setCatNameBn('');
       setCatNameEn('');
+      setCatImageUrl('');
       setCustomFields([]);
       setNotice('নতুন ক্যাটাগরি সফলভাবে তৈরি হয়েছে এবং কাস্টমার অ্যাপে যুক্ত হয়েছে।');
       onRefreshCatalog();
       loadAdminData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'ক্যাটাগরি তৈরি ব্যর্থ।');
+    }
+  }
+
+  async function handleEditCategory(cat: ServiceCategory) {
+    const nameBn = window.prompt('ক্যাটাগরির বাংলা নাম', cat.nameBn);
+    if (nameBn === null || !nameBn.trim()) return;
+    const nameEn = window.prompt('ক্যাটাগরির English নাম', cat.nameEn);
+    if (nameEn === null || !nameEn.trim()) return;
+    const imageUrl = window.prompt('ক্যাটাগরির ছবির URL (খালি রাখলে স্বয়ংক্রিয় ছবি)', cat.imageUrl || '');
+    if (imageUrl === null) return;
+    setError('');
+    try {
+      await api.adminUpdateCategory(cat.id, { nameBn: nameBn.trim(), nameEn: nameEn.trim(), imageUrl: imageUrl.trim() || undefined });
+      setNotice('ক্যাটাগরি সংশোধন সংরক্ষণ হয়েছে।');
+      onRefreshCatalog();
+      loadAdminData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'ক্যাটাগরি সংশোধন ব্যর্থ।');
     }
   }
 
@@ -382,6 +403,10 @@ export function AdminDashboard({
               />
             </div>
             <div>
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">ক্যাটাগরির ছবির URL (ঐচ্ছিক)</label>
+              <input type="url" value={catImageUrl} onChange={(e) => setCatImageUrl(e.target.value)} placeholder="https://..." className={inputClass} />
+            </div>
+            <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 অনুমোদিত সেবার স্থান (Allowed Service Modes)
               </span>
@@ -503,6 +528,13 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleEditCategory(cat)}
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-[#6EE7B7] border border-[#235643] rounded-md hover:border-emerald-400 inline-flex items-center gap-1 mr-1"
+                      >
+                        <Edit3 className="w-3 h-3" /> সম্পাদনা
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleArchiveCategory(cat.id)}

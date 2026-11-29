@@ -85,6 +85,7 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, { bn: string; en: string
   city_corporation: { bn: 'সিটি কর্পোরেশন', en: 'City Corporation' },
   ward: { bn: 'ওয়ার্ড', en: 'Ward' },
   village: { bn: 'গ্রাম/এলাকা', en: 'Village / Local Area' },
+  post_office: { bn: 'পোস্ট অফিস', en: 'Post Office' },
 };
 
 function levenshtein(a: string, b: string): number {

@@ -1840,7 +1840,10 @@ export function createApp() {
     if (mandatoryServiceMode !== undefined) cat.mandatoryServiceMode = mandatoryServiceMode || null;
     if (status === 'active' || status === 'inactive' || status === 'archived') cat.status = status;
     if (Array.isArray(customFields)) cat.customFields = customFields;
-    if (markerColor) cat.markerColor = String(markerColor);\n    if (icon !== undefined) cat.icon = String(icon);\n    if (slug !== undefined) cat.slug = String(slug);\n    if (parentId !== undefined) cat.parentId = parentId || null;
+    if (markerColor) cat.markerColor = String(markerColor);
+    if (icon !== undefined) cat.icon = String(icon);
+    if (slug !== undefined) cat.slug = String(slug);
+    if (parentId !== undefined) cat.parentId = parentId || null;
     if (imageUrl !== undefined) cat.imageUrl = typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : undefined;
 
     appendAuditLog({

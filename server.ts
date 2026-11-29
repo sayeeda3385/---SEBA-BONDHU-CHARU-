@@ -320,9 +320,20 @@ export function createApp() {
     if (!user || user.accountStatus === 'suspended') {
       return res.status(403).json({ error: 'Account inactive.' });
     }
-    // Rotate token
-    existingSession.revokedAt = Date.now();
-    const nextTokens = createSessionForUser(user.id, user.role);
+    // Renew access without rotating the refresh secret. This makes simultaneous
+    // refreshes from multiple tabs safe while the server-side session remains revocable.
+    existingSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
+    const nextTokens = {
+      accessToken: signAccessToken({
+        sessionId: String(sessionId),
+        userId: user.id,
+        role: user.role,
+        exp: Date.now() + 1000 * 60 * 60 * 12,
+      }),
+      refreshToken: String(refreshToken),
+      sessionId: String(sessionId),
+    };
+    persistDb();
     setSessionCookies(res, nextTokens);
     res.json({ user: sanitizeUser(user) });
   });
@@ -439,8 +450,18 @@ export function createApp() {
       if (oldSession && !oldSession.revokedAt && Date.now() <= oldSession.expiresAt && oldSession.refreshTokenHash === hashToken(oldRefresh)) {
         const user = db.users.find((u) => u.id === oldSession.userId);
         if (user && user.accountStatus !== 'suspended') {
-          oldSession.revokedAt = Date.now();
-          const nextTokens = createSessionForUser(user.id, user.role);
+          oldSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
+          const nextTokens = {
+            accessToken: signAccessToken({
+              sessionId: oldSessionId,
+              userId: user.id,
+              role: user.role,
+              exp: Date.now() + 1000 * 60 * 60 * 12,
+            }),
+            refreshToken: oldRefresh,
+            sessionId: oldSessionId,
+          };
+          persistDb();
           setSessionCookies(res, nextTokens);
           req.headers.authorization = `Bearer ${nextTokens.accessToken}`;
         }

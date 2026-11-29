@@ -1107,3 +1107,34 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 10. **Preview-first Delivery:** Feature Branch ও Preview Environment-এ Build/Test/Deploy/Restart Verification; Production পরিবর্তন কেবল পৃথক স্পষ্ট অনুমতিতে।
 
 **Completion Rule:** README-তে Requirement লেখা মানেই Feature Implemented নয়। প্রতিটি Feature-এর Code, Database Migration, API, UI, Authorization, Automated Test এবং Preview Verification সম্পন্ন না হওয়া পর্যন্ত সেটিকে Pending/In Progress হিসেবে রিপোর্ট করতে হবে।
+
+
+---
+
+## ২৮. বাস্তবায়ন ও Preview যাচাইয়ের সর্বশেষ অবস্থা
+
+**সর্বশেষ যাচাই: ২০২৬-১১-২৯ (UTC)**  
+**এই অংশটি বাস্তব অবস্থা; উপরের Requirements তালিকাকে সম্পন্ন হওয়ার প্রমাণ হিসেবে গণ্য করা যাবে না।**
+
+| বিষয় | যাচাইকৃত অবস্থা |
+|---|---|
+| Render Preview Service | `seba-bondhu-charu-preview` সক্রিয়; URL: https://seba-bondhu-charu-preview.onrender.com |
+| Render deploy branch | `phase-0-1-preview-foundation` |
+| Render Auto Deploy | চালু; commit trigger |
+| সর্বশেষ Render Live commit | `a2594aefa68786dfc59a9af2896d8f853ea52b20` |
+| সর্বশেষ GitHub merge-এর পর deploy | এই যাচাইয়ে নতুন deployment পাওয়া যায়নি; তাই merged code Live হয়েছে বলা যাবে না |
+| Neon Preview DB | `seba_bondhu_preview`; PostgreSQL 17 |
+| Neon schema | `app_state`, `app_state_backups`, `schema_migrations` টেবিল দেখা গেছে |
+| Neon data round-trip | যাচাই হয়নি; সর্বশেষ row count তিনটি টেবিলেই 0 |
+| Persistent storage integration | সম্পন্ন বলে প্রমাণ নেই; বর্তমান source-এর JSON file store-কে PostgreSQL persistence হিসেবে গণ্য করা যাবে না |
+| Quotation PDF | বর্তমান frontend print action browser print dialog/Save as PDF ব্যবহার করে; server-generated private PDF storage প্রমাণিত নয় |
+
+### পরবর্তী বাধ্যতামূলক কাজ
+1. Feature branch-এর পরিবর্তন ও target branch-এর বর্তমান HEAD যাচাই করে Render Preview-তে নতুন commit deploy করানো।
+2. Build, server startup, health, authentication এবং quotation workflow পরীক্ষা; ব্যর্থ হলে log-সহ সংশোধন।
+3. JSON file persistence থেকে Neon PostgreSQL-এ প্রকৃত migration/adapter বাস্তবায়ন, schema migration ও automated tests যোগ করা।
+4. Registration/Login, Profile, Booking, Quotation ও Audit data write/read এবং Render restart-এর পর persistence পরীক্ষা।
+5. Private PDF/object storage, notification, quotation revision এবং ownership/RBAC workflow বাস্তবায়ন ও পরীক্ষা।
+6. Preview verification report-এ commit SHA, deploy ID, test result এবং database row/read-back evidence সংরক্ষণ।
+
+**নিরাপত্তা সীমা:** এই কাজের লক্ষ্য শুধু Preview। Production service, database, secrets, DNS বা live cutover পরিবর্তন করা যাবে না। কোনো কাজ পরীক্ষা ছাড়া Complete হিসেবে চিহ্নিত করা যাবে না।

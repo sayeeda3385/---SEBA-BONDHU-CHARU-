@@ -66,23 +66,24 @@ export function buildBangladeshAdministrativeLocations(base: BangladeshLocation[
       .filter((entry) => entry.score <= 2)
       .sort((a, b) => a.score - b.score) : [];
     const upazilaRow = upazilaCandidates[0]?.item;
-    if (!upazilaRow) continue;
-    const upazilaId = ids.get(`upazila:${upazilaRow.id}`);
-    if (!upazilaId) continue;
-    const upazila = locations.find((item) => item.id === upazilaId)!;
+    const upazilaId = upazilaRow ? ids.get(`upazila:${upazilaRow.id}`) || null : null;
+    const districtId = ids.get(`district:${districtRow.id}`)!;
+    const district = locations.find((item) => item.id === districtId)!;
+    const parentId = upazilaId || districtId;
+    const upazila = upazilaId ? locations.find((item) => item.id === upazilaId) : null;
     add({
       id: `bd-po-${row.postCode}-${index}`,
       type: 'post_office',
       nameBn: row.postOffice,
       nameEn: row.postOffice,
-      parentId: upazilaId,
-      divisionId: upazila.divisionId,
-      districtId: upazila.districtId,
+      parentId,
+      divisionId: district.divisionId,
+      districtId,
       upazilaId,
-      aliases: [row.postOffice, row.postCode],
+      aliases: [row.postOffice, row.postCode, row.upazila],
       code: row.postCode,
-      lat: upazila.lat,
-      lng: upazila.lng,
+      lat: upazila?.lat || district.lat,
+      lng: upazila?.lng || district.lng,
       status: 'active',
     }, `post-office:${row.postCode}:${index}`);
   }

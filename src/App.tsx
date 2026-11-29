@@ -163,11 +163,32 @@ function MarketplaceApp() {
           Math.cos(rad(lat)) * Math.cos(rad(aLat)) * Math.sin(dLng / 2) ** 2;
         return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
       };
-      const ranked = res.items
-        .filter((item) => eligibleTypes.has(item.location.type) &&
-          Number.isFinite(item.location.lat) && Number.isFinite(item.location.lng) &&
-          (item.location.lat !== 0 || item.location.lng !== 0))
-        .map((item) => ({ item, distanceKm: distance(item.location.lat, item.location.lng) }))
+      // Several administrative levels can share one representative coordinate.
+      // Keep the most local label for each point so the nearest-area list does not
+      // show the same physical place repeatedly (e.g. village, ward, post office).
+      const typePriority: Record<string, number> = {
+        village: 6,
+        post_office: 5,
+        ward: 4,
+        union: 3,
+        police_station: 2,
+        upazila: 1,
+      };
+      const uniqueByPoint = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
+      for (const item of res.items) {
+        const location = item.location;
+        if (!eligibleTypes.has(location.type) ||
+          !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
+          (location.lat === 0 && location.lng === 0)) continue;
+        const pointKey = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+        const candidate = { item, distanceKm: distance(location.lat, location.lng) };
+        const existing = uniqueByPoint.get(pointKey);
+        if (!existing || (typePriority[location.type] || 0) >
+          (typePriority[existing.item.location.type] || 0)) {
+          uniqueByPoint.set(pointKey, candidate);
+        }
+      }
+      const ranked = [...uniqueByPoint.values()]
         .sort((a, b) => a.distanceKm - b.distanceKm)
         .slice(0, 5);
       setNearbyAreas(ranked);

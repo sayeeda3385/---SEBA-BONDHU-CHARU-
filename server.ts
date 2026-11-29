@@ -44,6 +44,8 @@ import {
   signAccessToken,
   verifyAccessToken,
   verifyPassword,
+  initializePersistentStore,
+  flushPersistentStore,
 } from './src/server/store';
 
 dotenv.config();
@@ -119,6 +121,17 @@ function createSessionForUser(userId: string, role: UserRole) {
 export function createApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
+  app.use((_req, res, next) => {
+    const sendJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      void flushPersistentStore().then(() => sendJson(body)).catch((error) => {
+        console.error('PostgreSQL persistence failed before response:', error);
+        if (!res.headersSent) res.status(503).send({ error: 'ডেটাবেসে সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });
+      });
+      return res;
+    }) as Response['json'];
+    next();
+  });
 
   // Health
   app.get('/api/health', (_req, res) => {
@@ -2004,6 +2017,7 @@ export function createApp() {
 }
 
 async function startServer() {
+  await initializePersistentStore();
   const app = createApp();
   const PORT = Number(process.env.PORT) || 3000;
 

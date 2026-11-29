@@ -190,7 +190,8 @@ export function AdminDashboard({
     const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
     const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
     const slug=window.prompt('Slug',cat.slug);if(slug===null)return;
-    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;\n    const parentId=window.prompt('Parent Category ID (none/খালি)',cat.parentId||'');if(parentId===null)return;
+    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;
+    const parentId=window.prompt('Parent Category ID (none/খালি)',cat.parentId||'');if(parentId===null)return;
     const fieldsText=window.prompt('Custom fields JSON (ফাঁকা = অপরিবর্তিত)',JSON.stringify(cat.customFields||[]));if(fieldsText===null)return;
     let fields=cat.customFields||[];try{if(fieldsText.trim())fields=JSON.parse(fieldsText);}catch{setError('Custom fields JSON সঠিক নয়।');return;}
     const status = window.prompt('Status: active/inactive/archived',cat.status); if(status===null)return;

@@ -442,6 +442,7 @@ export function createApp() {
           oldSession.revokedAt = Date.now();
           const nextTokens = createSessionForUser(user.id, user.role);
           setSessionCookies(res, nextTokens);
+          req.headers.authorization = `Bearer ${nextTokens.accessToken}`;
         }
       }
     }

@@ -712,7 +712,7 @@ export function createApp() {
         return { ...p, distanceKm };
       })
       .filter((p) => {
-        if (radiusKm) return p.distanceKm !== null && p.distanceKm <= radiusKm;
+        if (radiusKm && refLat !== null && refLng !== null) return p.distanceKm !== null && p.distanceKm <= radiusKm;
         return true;
       })
       .sort((a, b) => {

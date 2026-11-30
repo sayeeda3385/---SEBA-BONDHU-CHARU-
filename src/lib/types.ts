@@ -141,6 +141,7 @@ export interface ProviderProfile {
   addressEn: string;
   lat: number;
   lng: number;
+  coordinateAccuracy?: 'gps' | 'area' | 'unknown';
   serviceAreaIds: string[];
   maxTravelRadiusKm: number;
   travelFeeBase: number;

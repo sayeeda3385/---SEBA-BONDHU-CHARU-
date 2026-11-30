@@ -237,8 +237,10 @@ export const api = {
     phone: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
-    locationId: string;
+    locationId?: string;
     addressBn: string;
+    lat?: number;
+    lng?: number;
     baseRate: number;
     travelFeeBase: number;
     openingHours: string;
@@ -252,7 +254,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; locationId?: string }
+    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; lat?: number; lng?: number }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',

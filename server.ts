@@ -1142,24 +1142,36 @@ export function createApp() {
       const kind = ['labour', 'material', 'travel', 'other'].includes(String(line.kind))
         ? line.kind
         : 'other';
-      if (!label || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
+      if (
+        !label ||
+        !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000 ||
+        !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 100000000 ||
+        (booking.serviceMode === 'shop' && kind === 'travel')
+      ) {
         return res.status(400).json({ error: `কোটেশনের ${index + 1} নম্বর লাইন আইটেমের নাম, পরিমাণ বা মূল্য সঠিক নয়।` });
+      }
+      const normalizedQuantity = Math.round(quantity * 1000) / 1000;
+      const normalizedUnitPrice = Math.round(unitPrice * 100) / 100;
+      const amount = Math.round(normalizedQuantity * normalizedUnitPrice * 100) / 100;
+      if (!Number.isFinite(amount)) {
+        return res.status(400).json({ error: 'লাইন আইটেমের মোট মূল্য গ্রহণযোগ্য সীমার বাইরে।' });
       }
       normalizedLines.push({
         id: String(line.id || `line-${index + 1}`).slice(0, 80),
         kind,
         label,
-        quantity: Math.round(quantity * 1000) / 1000,
-        unitPrice: Math.round(unitPrice * 100) / 100,
-        amount: Math.round(quantity * unitPrice * 100) / 100,
+        quantity: normalizedQuantity,
+        unitPrice: normalizedUnitPrice,
+        amount,
       });
     }
 
     const lineTotal = normalizedLines.reduce((sum, line) => sum + line.amount, 0);
-    const discountValue = Number(discount);
-    if (!Number.isFinite(discountValue) || discountValue < 0) {
+    const discountRaw = Number(discount);
+    if (!Number.isFinite(discountRaw) || discountRaw < 0 || discountRaw > 100000000) {
       return res.status(400).json({ error: 'ছাড়ের পরিমাণ সঠিক নয়।' });
     }
+    const discountValue = Math.round(discountRaw * 100) / 100;
     const total = calculateQuotationTotal({ labour: 0, materials: lineTotal, travelFee: 0, discount: discountValue });
     const labourTotal = normalizedLines.filter((line) => line.kind === 'labour').reduce((sum, line) => sum + line.amount, 0);
     const materialsTotal = normalizedLines.filter((line) => line.kind === 'material' || line.kind === 'other').reduce((sum, line) => sum + line.amount, 0);

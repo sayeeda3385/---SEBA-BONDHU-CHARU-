@@ -25,6 +25,7 @@ import type {
   NoticePriority,
   PasswordResetRequest,
   ProviderProfile,
+  QuotationLineItem,
   ServiceCategory,
   ServiceLocationType,
   UserRole,
@@ -1077,6 +1078,7 @@ export function createApp() {
       customFieldValues: customFieldValues && typeof customFieldValues === 'object' ? customFieldValues : {},
       travelFeeEstimate: serviceMode === 'home' ? provider.travelFeeBase : 0,
       status: 'pending_provider_response',
+      version: 1,
       quotation: null,
       statusHistory: [
         {
@@ -1107,36 +1109,90 @@ export function createApp() {
     if (!provider || (provider.userId !== auth.userId && !isAdminRole(auth.role))) {
       return res.status(403).json({ error: 'শুধুমাত্র সংশ্লিষ্ট প্রোভাইডার কোটেশন পাঠাতে পারবেন।' });
     }
+
+    const currentVersion = Number(booking.version || 1);
+    const expectedVersion = Number(req.body?.expectedVersion);
+    if (!Number.isInteger(expectedVersion) || expectedVersion !== currentVersion) {
+      return res.status(409).json({
+        error: 'এই বুকিংটি অন্য ব্যবহারকারী পরিবর্তন করেছেন। সর্বশেষ তথ্য রিফ্রেশ করে আবার চেষ্টা করুন।',
+        currentVersion,
+      });
+    }
     if (!canTransitionBookingStatus(booking.status, 'quotation_sent', auth.role)) {
-      return res.status(400).json({ error: 'বর্তমান অবস্থায় কোটেশন পাঠানো সম্ভব নয়।' });
+      return res.status(409).json({ error: 'বুকিংয়ের বর্তমান অবস্থা পরিবর্তিত হয়েছে; রিফ্রেশ করে আবার চেষ্টা করুন।' });
     }
 
     const { labour, materials, travelFee, discount, validityHours, terms } = req.body || {};
-    const total = calculateQuotationTotal({ labour, materials, travelFee, discount });
+    const suppliedLines = Array.isArray(req.body?.lineItems) ? req.body.lineItems : null;
+    const rawLines = suppliedLines || [
+      { id: 'labour', kind: 'labour', label: 'মজুরি', quantity: 1, unitPrice: labour },
+      { id: 'materials', kind: 'material', label: 'মালামাল', quantity: 1, unitPrice: materials },
+      ...(booking.serviceMode === 'home' ? [{ id: 'travel', kind: 'travel', label: 'যাতায়াত', quantity: 1, unitPrice: travelFee }] : []),
+    ];
+    if (rawLines.length === 0 || rawLines.length > 100) {
+      return res.status(400).json({ error: 'কোটেশনে ১ থেকে ১০০টি লাইন আইটেম থাকতে হবে।' });
+    }
+
+    const normalizedLines: QuotationLineItem[] = [];
+    for (let index = 0; index < rawLines.length; index += 1) {
+      const line = rawLines[index] || {};
+      const label = String(line.label || '').trim().slice(0, 160);
+      const quantity = Number(line.quantity);
+      const unitPrice = Number(line.unitPrice);
+      const kind = ['labour', 'material', 'travel', 'other'].includes(String(line.kind))
+        ? line.kind
+        : 'other';
+      if (!label || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
+        return res.status(400).json({ error: `কোটেশনের ${index + 1} নম্বর লাইন আইটেমের নাম, পরিমাণ বা মূল্য সঠিক নয়।` });
+      }
+      normalizedLines.push({
+        id: String(line.id || `line-${index + 1}`).slice(0, 80),
+        kind,
+        label,
+        quantity: Math.round(quantity * 1000) / 1000,
+        unitPrice: Math.round(unitPrice * 100) / 100,
+        amount: Math.round(quantity * unitPrice * 100) / 100,
+      });
+    }
+
+    const lineTotal = normalizedLines.reduce((sum, line) => sum + line.amount, 0);
+    const discountValue = Number(discount);
+    if (!Number.isFinite(discountValue) || discountValue < 0) {
+      return res.status(400).json({ error: 'ছাড়ের পরিমাণ সঠিক নয়।' });
+    }
+    const total = calculateQuotationTotal({ labour: 0, materials: lineTotal, travelFee: 0, discount: discountValue });
+    const labourTotal = normalizedLines.filter((line) => line.kind === 'labour').reduce((sum, line) => sum + line.amount, 0);
+    const materialsTotal = normalizedLines.filter((line) => line.kind === 'material' || line.kind === 'other').reduce((sum, line) => sum + line.amount, 0);
+    const travelTotal = booking.serviceMode === 'shop'
+      ? 0
+      : normalizedLines.filter((line) => line.kind === 'travel').reduce((sum, line) => sum + line.amount, 0);
     const now = new Date().toISOString();
 
     booking.quotation = {
       id: `qt-${crypto.randomUUID().slice(0, 6)}`,
       bookingId: booking.id,
-      labour: Math.max(0, Number(labour) || 0),
-      materials: Math.max(0, Number(materials) || 0),
-      travelFee: booking.serviceMode === 'shop' ? 0 : Math.max(0, Number(travelFee) || 0),
-      discount: Math.max(0, Number(discount) || 0),
+      labour: Math.round(labourTotal * 100) / 100,
+      materials: Math.round(materialsTotal * 100) / 100,
+      travelFee: Math.round(travelTotal * 100) / 100,
+      discount: Math.round(discountValue * 100) / 100,
       total,
-      validityHours: Math.max(1, Number(validityHours) || 24),
-      terms: String(terms || 'স্ট্যান্ডার্ড সার্ভিস শর্তাবলী প্রযোজ্য'),
+      lineItems: normalizedLines,
+      revision: (booking.quotation?.revision || 0) + 1,
+      validityHours: Math.max(1, Math.min(720, Number(validityHours) || 24)),
+      terms: String(terms || 'স্ট্যান্ডার্ড সার্ভিস শর্তাবলী প্রযোজ্য').slice(0, 2000),
       status: 'sent',
       createdAt: now,
     };
     const oldStatus = booking.status;
     booking.status = 'quotation_sent';
+    booking.version = currentVersion + 1;
     booking.updatedAt = now;
     booking.statusHistory.push({
       oldStatus,
       newStatus: 'quotation_sent',
       actorId: auth.userId,
       actorName: auth.fullName,
-      note: `মোট ${total} টাকা কোটেশন পাঠানো হয়েছে`,
+      note: `মোট ${total} টাকা কোটেশন পাঠানো হয়েছে (রিভিশন ${booking.quotation.revision})`,
       timestamp: now,
     });
     persistDb();
@@ -1145,7 +1201,7 @@ export function createApp() {
 
   app.post('/api/bookings/:id/status', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
-    const { status, note } = req.body || {};
+    const { status, note, expectedVersion } = req.body || {};
     const nextStatus = status as BookingStatus;
     const db = getDb();
     const booking = db.bookings.find((b) => b.id === req.params.id);
@@ -1155,6 +1211,14 @@ export function createApp() {
     const isParty =
       booking.customerId === auth.userId || provider?.userId === auth.userId || isAdminRole(auth.role);
     if (!isParty) return res.status(403).json({ error: 'Access denied.' });
+
+    const currentVersion = Number(booking.version || 1);
+    if (!Number.isInteger(Number(expectedVersion)) || Number(expectedVersion) !== currentVersion) {
+      return res.status(409).json({
+        error: 'এই বুকিংটি অন্য ব্যবহারকারী পরিবর্তন করেছেন। সর্বশেষ তথ্য রিফ্রেশ করে আবার চেষ্টা করুন।',
+        currentVersion,
+      });
+    }
 
     if (!canTransitionBookingStatus(booking.status, nextStatus, auth.role)) {
       return res.status(400).json({ error: `Invalid status transition from ${booking.status} to ${nextStatus}.` });
@@ -1167,6 +1231,7 @@ export function createApp() {
     const oldStatus = booking.status;
     const now = new Date().toISOString();
     booking.status = nextStatus;
+    booking.version = currentVersion + 1;
     booking.updatedAt = now;
     booking.statusHistory.push({
       oldStatus,

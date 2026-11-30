@@ -303,11 +303,11 @@ export function ServiceMapView({
                 <button
                   key={provider.id}
                   type="button"
-                  title={provider.displayName}
+                  title={`${provider.displayName} · ${provider.coordinateAccuracy === 'gps' ? 'সঠিক GPS' : 'আনুমানিক এলাকা'}`}
                   aria-label={`ম্যাপে ${provider.displayName} নির্বাচন করুন`}
                   aria-pressed={active}
                   onClick={() => focusProvider(provider)}
-                  className={`absolute z-10 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 ${active ? 'w-10 h-10 bg-[#B45309] ring-4 ring-amber-300/50' : 'w-8 h-8 bg-[#087A58]'}`}
+                  className={`absolute z-10 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 ${active ? 'w-10 h-10 bg-[#B45309] ring-4 ring-amber-300/50' : provider.coordinateAccuracy === 'gps' ? 'w-8 h-8 bg-[#087A58]' : 'w-8 h-8 bg-[#A16207]'}`}
                   style={{ left, top }}
                 >
                   {index + 1}

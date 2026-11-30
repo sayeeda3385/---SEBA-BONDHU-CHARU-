@@ -1138,3 +1138,223 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 6. Preview verification report-এ commit SHA, deploy ID, test result এবং database row/read-back evidence সংরক্ষণ।
 
 **নিরাপত্তা সীমা:** এই কাজের লক্ষ্য শুধু Preview। Production service, database, secrets, DNS বা live cutover পরিবর্তন করা যাবে না। কোনো কাজ পরীক্ষা ছাড়া Complete হিসেবে চিহ্নিত করা যাবে না।
+
+
+---
+
+## ২৯. ২০২৬-১১-২৮ থেকে ২০২৬-১১-৩০ তারিখের সমন্বিত Master Demand Addendum
+
+**উদ্দেশ্য:** ২৮, ২৯ ও ৩০ নভেম্বরের কথোপকথনে উত্থাপিত নতুন চাহিদা, রিপোর্ট করা সমস্যা, অডিট-ফাইন্ডিং এবং Preview যাচাইয়ের শর্তগুলো মূল Master Demand-এর সঙ্গে যুক্ত করা। শুধু চাহিদা লেখা হয়েছে বলে কোনো বিষয়কে Implemented/Completed ধরা যাবে না। প্রতিটি আইটেমের অবস্থা Code + API + Database + Permission + Test + Preview Evidence দিয়ে প্রমাণ করতে হবে।
+
+### ২৯.১ Homepage, Map ও Location Discovery
+1. Homepage-এর “ম্যাপ দেখুন” বাটনে ক্লিক করলে স্বয়ংসম্পূর্ণ, ব্যবহারযোগ্য Map View খুলতে হবে; শুধু বিচ্ছিন্ন/অসম্পূর্ণ Map frame নয়।
+2. Map-এ বাস্তব Worker, Provider ও Shop-এর সঠিক অবস্থান এবং সঠিক Marker দেখাতে হবে।
+3. Map-এ Zoom In/Out, Pan/Drag এবং প্রয়োজনীয় Map Navigation কাজ করতে হবে।
+4. Map Marker ও পাশের Worker/Shop List একই Database Result ও Filter-এর সঙ্গে Sync থাকবে।
+5. Marker নির্বাচন করলে সংশ্লিষ্ট Worker/Shop-এর সঠিক Profile/Details খুলবে।
+6. Category অনুযায়ী Marker Icon/Color/Legend এবং প্রয়োজনীয় Filter থাকবে।
+7. Map/List Toggle, Map Area Search এবং Location/Category Filter একসঙ্গে সঠিকভাবে কাজ করবে।
+8. একাধিক Provider/Shop/Worker থাকলে সব প্রাসঙ্গিক ফলাফল Map-এ দেখাতে হবে; একটি নির্বাচিত Provider-এর Location দেখিয়ে সম্পূর্ণ Map দাবি করা যাবে না।
+9. GPS Permission না থাকলে Manual Location Search এবং নির্বাচিত Location অনুযায়ী ফলাফল দেখাতে হবে।
+10. Map Provider/API ব্যর্থ হলে পরিষ্কার Error/Retry এবং কার্যকর List View দিতে হবে।
+11. Demo/Seed Location-কে বাস্তব যাচাইকৃত Location হিসেবে দেখানো যাবে না; Demo Data হলে স্পষ্টভাবে Demo হিসেবে চিহ্নিত করতে হবে।
+12. Map-এর Location, Address, Coordinates ও Service Area বাস্তব Database Record-এর সঙ্গে সম্পর্কিত হতে হবে; অনুমানভিত্তিক Marker নয়।
+
+### ২৯.২ Category, Subcategory, Service, Worker ও Shop Management
+13. Admin অনুমোদিত Role থেকে Category, Subcategory, Service, Worker, Provider ও Shop-এর সব প্রাসঙ্গিক Field Add/Edit করতে পারবেন।
+14. Category/Subcategory-এর বাংলা ও ইংরেজি নাম, Description, Icon, Image, Parent, Sort Order, Active/Inactive এবং Custom Field পরিচালনা করা যাবে।
+15. Worker/Provider-এর নাম, মোবাইল, ছবি, পেশা, দক্ষতা, অভিজ্ঞতা, Service Area, Location, Availability, Price/Quotation ও Verification Status সম্পাদনা করা যাবে।
+16. Shop-এর নাম, ধরন, Owner, যোগাযোগ, Address, Map Location, Opening Hours, Service, Branch, Staff এবং Gallery পরিচালনা করা যাবে।
+17. Category, Worker, Provider ও Shop-এর জন্য ছবি/Logo/Cover/Gallery Upload, Replace এবং Remove/Archive ব্যবস্থা থাকতে হবে।
+18. প্রতিটি Entity-তে Active/Inactive Status থাকবে; Inactive হলে Customer Search/Booking-এ নতুনভাবে দেখানো যাবে না, তবে পুরোনো Booking/History অক্ষত থাকবে।
+19. Hard Delete-এর পরিবর্তে সংশ্লিষ্ট Booking/Quotation/Review/History থাকলে Archive/Soft Delete ব্যবহার করতে হবে।
+20. Archive করা Record অনুমোদিত Admin পুনরায় Restore করতে পারবেন; Restore করলে আগের সম্পর্ক ও History অক্ষত থাকবে।
+21. একই মোবাইল নম্বর/একই ব্যক্তি/একই Shop-এর Duplicate Record প্রতিরোধ করতে হবে; বিদ্যমান Record-এর সঙ্গে নিরাপদ Link/Merge Workflow থাকতে হবে।
+22. Admin-created, Self-registered, Shop-linked এবং Independent Worker-এর পরিচয়/উৎস আলাদা করে সংরক্ষণ করতে হবে।
+23. Verification না হওয়া ব্যক্তি/Shop-কে Verified Badge দেওয়া যাবে না; Verification Actor, সময় ও Evidence Log রাখতে হবে।
+24. নতুন Category তৈরি/সম্পাদনা করলে সংশ্লিষ্ট Customer App, Search, Provider Profile, Shop Listing এবং Booking Form-এ তা সঠিকভাবে প্রতিফলিত হতে হবে।
+
+### ২৯.৩ Booking, Quotation ও Work Progress
+25. “আমার বুকিং” পেজে Booking, Quotation এবং Work Progress আলাদা Sub-page/Tab হিসেবে পাওয়া যাবে।
+26. Quotation তৈরির সময় একাধিক Item/Description/Line Row যোগ, Edit, Remove এবং Reorder করার Button/Control থাকতে হবে।
+27. Line Item Row বাড়ালে প্রতিটি Row-এর Description, Quantity, Unit, Unit Price, Labour/Material/Other Charge ও Line Total আলাদাভাবে সংরক্ষণ করতে হবে।
+28. Quotation-এ Subtotal, Labour, Materials/Parts, Travel/Home Visit Charge, Discount, Tax (প্রযোজ্য হলে), Advance এবং Grand Total দেখাতে হবে।
+29. প্রতিটি Line Item পরিবর্তনের সঙ্গে Total স্বয়ংক্রিয়ভাবে পুনর্গণনা হবে; Client পাঠানো Total Server-side-এ পুনরায় যাচাই করতে হবে।
+30. Quotation Draft Save, Edit, Preview, Send এবং Revision History থাকতে হবে।
+31. Sent Quotation নীরবে Overwrite/Delete করা যাবে না; সংশোধন করলে নতুন Revision তৈরি হবে এবং পুরোনো Version অক্ষত থাকবে।
+32. Customer In-App Quotation Inbox-এ Quotation Number, Provider/Shop, তারিখ, Total, Validity ও Status দেখতে পারবেন।
+33. Customer একই App-এ Quotation Details, সব Line Item, PDF View, Download এবং Print করতে পারবেন।
+34. PDF-এ বাংলা/ইংরেজি Font, সঠিক Table/Amount/Total/Terms/Validity/Provider Details থাকতে হবে; PDF URL Private ও Ownership-checked হতে হবে।
+35. Customer Accept/Reject করতে পারবেন; Reject-এর কারণ ঐচ্ছিকভাবে দেওয়া যাবে।
+36. Customer Accept/Reject, Provider Send, Customer View, PDF Download/Print, Revision এবং Status Change-এর Timestamp/Actor/Audit History রাখতে হবে।
+37. Booking/Quotation Status পরিবর্তন Server-side State Transition Rules দিয়ে নিয়ন্ত্রিত হবে।
+38. Quotation Accept হলেই Advance/Payment শর্ত পূরণ হয়েছে ধরে নেওয়া যাবে না; প্রয়োজনীয় শর্ত পূরণ না হলে কাজ শুরু হয়েছে বলে দেখানো যাবে না।
+39. Booking, Quotation এবং Work Progress-এর Customer/Provider/Shop/Worker View একই Server-side Record থেকে Sync হতে হবে।
+40. অন্য Customer, অন্য Shop বা অন্য Provider-এর Booking/Quotation/PDF অনুমতি ছাড়া দেখা বা পরিবর্তন করা যাবে না।
+
+### ২৯.৪ Provider, Shop, Worker, Admin ও Contact Management
+41. Admin Dashboard থেকে Worker/Provider/Shop/Category/Location/Booking/Quotation/Complaint পরিচালনার পূর্ণ CRUD/Archive/Restore Workflow থাকতে হবে।
+42. Admin যে কোনো Worker/Shop/Category/Location Record-এর প্রয়োজনীয় Field সম্পাদনা করতে পারবেন; প্রতিটি পরিবর্তন Audit Log-এ থাকবে।
+43. Shop Owner কেবল নিজের Shop/Branch এবং অনুমোদিত Staff পরিচালনা করবেন।
+44. Staff-এর Permission সীমিত ও Server-side-এ যাচাই করা হবে; Frontend Button লুকানো Authorization নয়।
+45. Creator/Admin Contact Page-এর Contact Person, Mobile, Email, Address ও অন্যান্য যোগাযোগের তথ্য Add/Edit/Reorder/Activate/Deactivate/Archive করতে পারবেন।
+46. Customer, Worker/Provider এবং Shop-এর Profile Photo/Logo/Cover/Gallery আলাদাভাবে Upload ও Update করতে হবে।
+47. Profile থেকে Direct Call বাটন সংশ্লিষ্ট Mobile Number দিয়ে Device Dialer খুলবে।
+48. Profile/Directory-তে শুধু বাস্তব Database Record দেখাতে হবে; Fake Rating, Fake Availability বা বানানো Provider নয়।
+
+### ২৯.৫ Customer Care, Complaint ও AI Escalation
+49. Customer Care Centre-কে সাধারণ Contact & Support পেজ থেকে পৃথক কার্যকর Module হিসেবে রাখতে হবে।
+50. Customer Login ছাড়াই Name ও Mobile Number দিয়ে Complaint/Message জমা দিতে পারবেন; OTP বাধ্যতামূলক নয়।
+51. Public Complaint Submission-এ Spam Protection, Rate Limit, Input Validation এবং নিরাপদ Ticket Access থাকতে হবে।
+52. প্রতিটি Ticket-এ Unique Ticket Number, Customer Name, Mobile, Complaint, Attachment, Created Date/Time, Assigned Responder, Reply History এবং Status History থাকবে।
+53. Customer নিজের Mobile/Ticket-এর মাধ্যমে নিরাপদে Complaint Status ও উত্তর দেখতে পারবেন; অন্যের Ticket দেখা যাবে না।
+54. Admin/Shop Owner অনুমোদিত Scope অনুযায়ী Ticket, Answer, History এবং Status দেখতে পারবেন।
+55. প্রতিটি উত্তর কে দিয়েছেন, কখন দিয়েছেন, কোন Role/Identity থেকে দিয়েছেন—তা সংরক্ষণ করতে হবে।
+56. AI কেবল নির্ভরযোগ্য Knowledge Base/FAQ/Manual/Policy/Support Ticket তথ্যের ভিত্তিতে উত্তর দেবে।
+57. AI নিশ্চিত না হলে অনুমান করে উত্তর না দিয়ে Human Support/Chief Product Intelligence Agent-এর কাছে Escalate করবে।
+58. Escalation-এর সময় Ticket Context, Customer-এর তথ্য, পূর্ববর্তী AI Reply এবং Escalation Reason সংরক্ষণ করতে হবে।
+59. AI উত্তর, Human Reply, Assignment, Escalation এবং Status Change-এর সম্পূর্ণ History রাখতে হবে।
+60. Customer Care-এ বাংলা/ইংরেজি/মিশ্র ভাষা বুঝতে হবে এবং Customer-এর ভাষা অনুযায়ী উত্তর দিতে হবে।
+
+### ২৯.৬ Authentication, Session, Refresh ও Logout
+61. Authentication হবে Mobile Number + Password; OTP, Mock OTP, SMS OTP, Email OTP, OTP Provider বা OTP API তৈরি/ব্যবহার করা যাবে না।
+62. Mobile Number Unique হতে হবে; Duplicate Registration প্রতিরোধ করতে হবে।
+63. Password secure hashing-এ রাখতে হবে; Plain Text Password কখনো নয়।
+64. Login, Refresh, Logout এবং Session Restore Browser Refresh, Tab Reload এবং স্বাভাবিক Navigation-এ নির্ভরযোগ্যভাবে কাজ করতে হবে।
+65. বৈধ Session থাকা অবস্থায় শুধু Browser Refresh করলে ব্যবহারকারীকে অকারণে Logout করা যাবে না।
+66. Refresh Token/Cookie-এর Secure, HttpOnly, SameSite, Path, Expiry এবং Rotation Policy সঠিক হতে হবে।
+67. Logout করলে Server-side Session/Refresh Token বাতিল হবে; Logout-এর পরে Protected API Access বন্ধ হবে।
+68. Expired/Invalid Session হলে পরিষ্কারভাবে Login-এ পাঠাতে হবে; Infinite Refresh Loop বা নীরব Failure নয়।
+69. Frontend Auth State এবং Server Session State-এর অসামঞ্জস্য হলে নিরাপদ Recovery Flow থাকতে হবে।
+70. OTP ছাড়া যাচাই না হওয়া নম্বরকে Unverified দেখাতে হবে; Verified হিসেবে দেখানো যাবে না।
+
+### ২৯.৭ File, Image, Gallery ও Upload Management
+71. Customer, Worker, Provider, Shop, Category এবং Complaint-এর জন্য প্রযোজ্য File/Image Upload কার্যকর করতে হবে।
+72. Upload-এর আগে File Type, MIME Type, Size, Extension এবং Content Validation করতে হবে।
+73. Unauthorized File Access, Path Traversal, Executable Upload এবং Public Guessable URL প্রতিরোধ করতে হবে।
+74. Upload ব্যর্থ হলে স্পষ্ট Error/Retry দেখাতে হবে; ভাঙা বা খালি File Success নয়।
+75. Image Preview, Replace, Remove/Archive এবং Gallery Ordering থাকতে হবে।
+76. Uploaded File-এর Owner/Entity, Storage Key, MIME Type, Size, Checksum, Created Time ও Access Policy সংরক্ষণ করতে হবে।
+77. Render-এর Ephemeral Local Filesystem-এ স্থায়ী Customer Upload রাখা যাবে না; Persistent Object Storage প্রয়োজন।
+78. Profile/Shop/Category/Complaint-এর ছবি সংশ্লিষ্ট Record-এর সঙ্গে নিরাপদভাবে Link থাকতে হবে।
+
+### ২৯.৮ Database, Persistence, Backup ও Data Integrity
+79. Preview-তে বাস্তব PostgreSQL Connection সক্রিয় না থাকলে সেটিকে Persistent Database Integration বলা যাবে না।
+80. DATABASE_URL অনুপস্থিত থাকলে Local JSON Fallback চালু আছে কি না স্পষ্টভাবে Report করতে হবে; ভুল করে JSON Mode-এ চলা ঠেকাতে Fail-safe Configuration থাকতে হবে।
+81. Database Read/Write Round-trip প্রমাণ করতে হবে—API Write, Database Row/State Read-back এবং Restart-এর পর পুনরায় Read।
+82. Render Restart/Redeploy-এর পর User, Profile, Shop, Worker, Booking, Quotation, Complaint, Contact এবং Audit Data অক্ষত থাকতে হবে।
+83. Whole-state JSONB overwrite বা Last-Writer-Wins-এর কারণে Concurrent Update হারানোর ঝুঁকি পরীক্ষা ও প্রতিরোধ করতে হবে।
+84. Concurrent Write-এ Lost Update/Overwrite/Partial State প্রতিরোধে Transaction, Locking বা উপযুক্ত Atomic Update ব্যবহার করতে হবে।
+85. Startup-এ Auto-seed/Auto-location write যেন Existing User Data overwrite বা Duplicate তৈরি না করে।
+86. Optional/Missing Field, Legacy Data এবং Schema Version পরিবর্তনে Backward Compatibility বজায় রাখতে হবে।
+87. Migration-এর আগে Backup, Migration Plan, Rollback Plan এবং Preview Verification আবশ্যক।
+88. Backup-এর Independent Copy এবং Restore Drill প্রমাণসহ পরীক্ষা করতে হবে।
+89. Database Failure হলে API Fail-closed করবে; Empty Seed দিয়ে Existing Data overwrite করা যাবে না।
+90. Data Mutation Success Response কেবল Database Commit সফল হওয়ার পরে দিতে হবে।
+91. Audit Log, Booking, Quotation, Payment/Complaint History এবং User Ownership Data অক্ষত ও Queryable থাকতে হবে।
+92. Database Migration Readiness শুধু Migration File থাকার ভিত্তিতে PASS নয়; বাস্তব Migration Execution ও Schema Verification প্রয়োজন।
+
+### ২৯.৯ API, Security ও Authorization
+93. সব Protected API-তে Authentication ও Server-side RBAC বাধ্যতামূলক।
+94. Customer কেবল নিজের Profile, Booking, Quotation, Complaint ও File দেখতে/পরিবর্তন করতে পারবেন।
+95. Provider/Worker কেবল নিজের বা অনুমোদিত Service Request/Booking/Quotation দেখতে পারবেন।
+96. Shop Owner/Staff কেবল নিজের Shop/Branch-এর অনুমোদিত Data পরিচালনা করবেন।
+97. Admin/Creator-এর Permission আলাদা ও সুস্পষ্ট হবে; সাধারণ User নিজে Role Escalate করতে পারবেন না।
+98. ID Guessing, URL পরিবর্তন, Request Body Role Injection, Cross-tenant Access এবং Insecure Direct Object Reference পরীক্ষা করতে হবে।
+99. সব Input Server-side Validate/Sanitize করতে হবে; Rate Limit ও Abuse Protection রাখতে হবে।
+100. Secret/API Key Source Code, GitHub Repository বা Frontend Bundle-এ রাখা যাবে না; Secret অনুমোদিত Environment Secret Store-এ থাকবে।
+101. CORS, Cookie, CSRF, Session, Security Headers, Error Handling এবং Logging নিরাপদভাবে কনফিগার করতে হবে।
+102. Sensitive Data Log/Client Response-এ প্রকাশ করা যাবে না।
+103. Admin/Creator-এর গুরুত্বপূর্ণ Action, Permission Change, Archive/Restore, Verification, Data Update এবং Login/Security Event Audit Log-এ রাখতে হবে।
+
+### ২৯.১০ UI, Mobile Responsiveness ও Accessibility
+104. Mobile-এ সব প্রধান Page/Panel Full-width এবং ব্যবহারযোগ্য হতে হবে; Horizontal Overflow বা কাটা Button/Text নয়।
+105. Mobile Homepage-এ Notice/Announcement Marquee বা সমমানের Notice Strip সম্পূর্ণ প্রস্থে সঠিকভাবে দেখাতে হবে।
+106. Booking, Quotation, Profile, Gallery, Map ও Admin Form ছোট স্ক্রিনে ব্যবহারযোগ্য হতে হবে।
+107. Quotation-এর বহু Line Item-এর জন্য Add Row, Remove Row, Reorder এবং Total Calculation Control স্পষ্টভাবে দৃশ্যমান হতে হবে।
+108. সব Form-এ Label, Required/Optional State, Validation Error এবং Save/Cancel/Retry Feedback থাকতে হবে।
+109. Loading, Empty, Error, Offline এবং Success State আলাদাভাবে ডিজাইন করতে হবে।
+110. বাংলা Font/Unicode, বাংলা ও ইংরেজি Search এবং দীর্ঘ Text/Address সঠিকভাবে প্রদর্শন করতে হবে।
+111. Buttons, Modal, Dropdown, Tab, Map Toggle এবং Navigation বাস্তবে কাজ করতে হবে; Decorative/Inert Control নয়।
+112. Keyboard Navigation, যথাযথ Contrast, Accessible Label এবং Touch Target বিবেচনা করতে হবে।
+
+### ২৯.১১ AI Assistant ও Service Search
+113. AI Assistant বাংলা, ইংরেজি ও Mixed Language বুঝবে এবং প্রয়োজন হলে একবারে একটি স্পষ্ট Clarifying Question করবে।
+114. AI Service Suggestion বাস্তব Category/Service/Provider/Shop/Worker Database-এর ওপর ভিত্তি করে হবে।
+115. AI Location অনুযায়ী Service Search করতে পারবে; GPS না থাকলে Manual Location ব্যবহার করবে।
+116. AI কোনো Fake Worker, Shop, Price, Rating, Availability বা Booking Confirmation তৈরি করতে পারবে না।
+117. AI-এর Confidence কম হলে অনুমান না করে Customer Care Ticket/Escalation তৈরি করবে।
+118. AI-এর ব্যবহার, Error, Escalation, Provider Call এবং গুরুত্বপূর্ণ Action Log/Monitoring-এ থাকবে।
+119. Gemini/অন্যান্য AI Provider-এর Secret Server-side থাকবে; Provider অনুপলব্ধ হলে graceful fallback ও স্পষ্ট Status দেখাতে হবে।
+120. AI Customer-এর অনুমতি ছাড়া Booking Finalize, Payment বা গুরুত্বপূর্ণ Action সম্পন্ন করবে না।
+
+### ২৯.১২ GitHub, Branch ও Source-of-Truth Management
+121. Repository হবে sayeeda3385/---SEBA-BONDHU-CHARU-; অন্য নামের/পুরোনো Repository-তে ভুল করে পরিবর্তন করা যাবে না।
+122. Render Preview-এর সংযুক্ত Branch phase-0-1-preview-foundation অক্ষত রাখতে হবে।
+123. Main Master Demand-এর পরিবর্তন প্রথমে Preview Branch-এ হবে; main-এ অনুমতি ছাড়া Push/Merge নয়।
+124. প্রতিটি Branch-এর Root README-তে একই Master Demand সংস্করণ রাখার লক্ষ্য থাকবে; Sync করার আগে Branch Difference ও Commit History পরীক্ষা করতে হবে।
+125. README-এর আলাদা সংস্করণ থাকলে Authoritative Version স্পষ্ট করতে হবে; নীরবে ভিন্ন README দিয়ে পুরোনো চাহিদা হারানো যাবে না।
+126. GitHub Update-এর আগে বর্তমান File SHA, Content Backup এবং Target Branch Head যাচাই করতে হবে।
+127. Patch/Branch/PR-এর Source Commit, Changed Files, Ahead/Behind এবং Conflict Review ছাড়া Merge/Cherry-pick নয়।
+128. Force Push, Branch Delete, Production Merge বা Unreviewed PR Merge নিষিদ্ধ; পৃথক স্পষ্ট অনুমতি প্রয়োজন।
+129. Commit Message-এ কাজের উদ্দেশ্য ও Scope পরিষ্কারভাবে লিখতে হবে।
+130. GitHub Sync-এর পরে File Content, Commit SHA, Branch Head এবং Render Auto Deploy Trigger যাচাই করতে হবে।
+
+### ২৯.১৩ Render Preview, Build, Deployment ও Operations
+131. এই পর্যায়ের সব বাস্তবায়ন seba-bondhu-charu-preview.onrender.com Preview Service-এ সীমাবদ্ধ থাকবে।
+132. Render Project/Service-এর বিদ্যমান নাম পরিবর্তন করা যাবে না।
+133. Render Preview Service-এর বর্তমান Repository/Branch/Auto Deploy Configuration অযথা পরিবর্তন করা যাবে না।
+134. Deploy-এর আগে Dependency Install, Type Check/Lint, Build, Unit Test, API/Integration Test এবং Migration Review চালাতে হবে।
+135. Deploy-এর পরে Health Check, Server Startup, Logs, Authentication, CRUD, Map, Booking, Quotation, Upload এবং Database Round-trip পরীক্ষা করতে হবে।
+136. Render Restart/Redeploy-এর পর Auth Restore এবং Persistent Data Read-back পরীক্ষা করতে হবে।
+137. Build/Deploy Failed হলে Error Log সংগ্রহ করে Root Cause ঠিক করতে হবে; সফল Deploy না হলে কাজ Complete নয়।
+138. Render Free Plan/Sleep/Cold Start/Resource Limit থাকলে বাস্তব সীমাবদ্ধতা জানাতে হবে; Availability নিশ্চিত বলে দাবি করা যাবে না।
+139. Render Ephemeral Filesystem-এ স্থায়ী Upload/Data রাখা যাবে না; Persistent Database ও Object Storage ব্যবহার করতে হবে।
+140. Production Database, Production Secrets, Production Deploy, DNS/Live Cutover বা অন্য Production Service পরিবর্তন করা যাবে না।
+
+### ২৯.১৪ Testing, Audit ও Acceptance Evidence
+141. প্রতিটি Requirement-এর জন্য Unique ID, Category, Priority, Current Status, Test Case এবং Evidence Reference রাখতে হবে।
+142. Status কেবল PASS, FAIL, PARTIAL অথবা NOT TESTED হবে; শুধু Code লেখা বা UI দেখা দিয়ে PASS নয়।
+143. Build, Type Check, Unit, API, Integration, Security, E2E এবং Mobile/Browser Test আলাদা করে Report করতে হবে।
+144. Map Test-এ Zoom/Pan, Marker Accuracy, Marker/List Sync, Category Filter, Manual Location ও Fallback পরীক্ষা করতে হবে।
+145. Booking/Quotation Test-এ একাধিক Line Item, Calculation, Revision, PDF, Download/Print, Accept/Reject ও Ownership Isolation পরীক্ষা করতে হবে।
+146. Authentication Test-এ Refresh, Session Restore, Logout, Expiry, Invalid Cookie, Duplicate Mobile এবং No-OTP Policy পরীক্ষা করতে হবে।
+147. Persistence Test-এ API Write/Read, Database Row Evidence, Concurrent Update এবং Restart/Redeploy Persistence পরীক্ষা করতে হবে।
+148. File Upload Test-এ Valid/Invalid Type, Size Limit, Unauthorized Access, Replace, Archive এবং Persistence পরীক্ষা করতে হবে।
+149. Customer Care Test-এ Public Complaint, Spam/Rate Limit, Ticket Lookup, AI Confidence, Escalation এবং Human Reply History পরীক্ষা করতে হবে।
+150. Security Test-এ Customer-to-Customer, Shop-to-Shop, Provider-to-Provider এবং Role Escalation/IDOR Access পরীক্ষা করতে হবে।
+151. প্রতিটি Test Report-এ Test Date, Environment, Branch, Commit SHA, Deploy ID, Steps, Expected/Actual Result এবং Evidence থাকতে হবে।
+152. অসম্পূর্ণ/ব্যর্থ Test লুকানো যাবে না; Known Issue ও Next Action লিখতে হবে।
+
+### ২৯.১৫ কাজের অগ্রাধিকার ও নিরাপদ Change Control
+153. প্রথমে Preview Source ও বর্তমান GitHub Branch-এর Backup/Commit SHA সংরক্ষণ করতে হবে।
+154. Existing Requirement মুছে না দিয়ে Addendum/Revision হিসেবে নতুন চাহিদা যুক্ত করতে হবে।
+155. একই বিষয়ের Duplicate Requirement একত্র করা যাবে, তবে কোনো শর্ত বা Acceptance Criteria বাদ দেওয়া যাবে না।
+156. Reported Bug, New Feature Request, Audit Finding এবং Unverified Concern আলাদা Label করতে হবে।
+157. প্রতিটি পরিবর্তনের আগে Scope, Affected Files, Database Impact, API Impact, Security Impact এবং Rollback Plan লিখতে হবে।
+158. Database Migration/Schema Change-এর আগে Backup ও Rollback Plan আবশ্যক।
+159. Preview Test সফল হওয়ার আগে Production-এ কোনো পরিবর্তন নয়।
+160. Production বা Main Branch-এ কোনো Merge/Deploy কেবল পৃথক স্পষ্ট অনুমতির পরে করা যাবে।
+161. User Data Delete/Reset/Overwrite করা যাবে না; Archive/Restore এবং Backup/Recovery Strategy থাকতে হবে।
+162. কোনো কাজ সম্পন্ন বলার আগে GitHub Commit, Build/Test, Render Deploy এবং বাস্তব Preview Evidence মিলিয়ে দেখতে হবে।
+163. একই কাজ একাধিক Branch-এ আলাদা করে প্রয়োগের আগে Branch Divergence/Conflict পরীক্ষা করতে হবে।
+164. README/Master Demand-এ Requirement লেখা মানে সেটি বাস্তবায়িত হয়েছে—এমন দাবি করা যাবে না।
+165. প্রতিটি কাজের শেষে কী পরিবর্তন হয়েছে, কোন Branch/Commit-এ হয়েছে, কী Test হয়েছে, কী বাকি এবং Production-এ কী অপরিবর্তিত আছে—বাংলায় রিপোর্ট দিতে হবে।
+
+### ২৯.১৬ পূর্ববর্তী ১৮০-আইটেম Audit Register-এর ব্যবহার ও শ্রেণিবিন্যাস
+২৮–৩০ নভেম্বরের কথোপকথনে প্রস্তুত ১৮০-আইটেম Register-কে এই Master Demand-এর Audit Baseline হিসেবে বিবেচনা করতে হবে। উপরের ১৬৫টি Consolidated Acceptance Requirement-এ পুনরাবৃত্ত বিষয় একত্র করা হয়েছে; এগুলো আগের ১৮০টি আইটেমের সঙ্গে এক-এক করে একই নম্বরের তালিকা নয়। পূর্ণ মূল ১৮০-আইটেম তালিকার প্রতিটি আইটেম পুনরুদ্ধার/ম্যাপ না হওয়া পর্যন্ত “১৮০/১৮০ README-তে হুবহু যুক্ত” দাবি করা যাবে না।
+
+প্রতিটি মূল Audit Item-কে নিম্নলিখিত শ্রেণিতে চিহ্নিত করতে হবে:
+- **BUG REPORTED:** ব্যবহারকারী বাস্তবে সমস্যা দেখেছেন/জানিয়েছেন; স্বাধীনভাবে Reproduce না হওয়া পর্যন্ত রিপোর্টেড Bug।
+- **FEATURE REQUEST:** নতুন আচরণ/সুবিধা তৈরির চাহিদা।
+- **AUDIT FINDING:** Source/Database/Deployment পরিদর্শনে পাওয়া কারিগরি ঝুঁকি বা ঘাটতি।
+- **NOT VERIFIED:** পর্যাপ্ত প্রমাণ ছাড়া নিশ্চিত করা যায়নি।
+- **PASS / FAIL / PARTIAL / NOT TESTED:** বাস্তব Test Evidence অনুযায়ী Implementation Status।
+
+### ২৯.১৭ বর্তমান পরিবর্তনের নিরাপত্তা সীমা
+- এই Master Demand Update শুধু phase-0-1-preview-foundation Branch-এর Documentation-এ প্রযোজ্য।
+- main, Production Database, Production Secrets, Production Render Service, DNS বা Live Deployment পরিবর্তন করা যাবে না।
+- OTP/Mock OTP/SMS OTP/Email OTP/OTP Provider/OTP API সম্পূর্ণ নিষিদ্ধই থাকবে।
+- Existing README Requirements মুছে ফেলা যাবে না; এই Addendum শুধু নতুন সংযোজন।
+- README পরিবর্তনের আগে মূল ফাইলের Backup রাখতে হবে।
+- Documentation Commit হলেই Application Build/Deploy/Feature Implementation সম্পন্ন হয়েছে—এমন দাবি করা যাবে না।

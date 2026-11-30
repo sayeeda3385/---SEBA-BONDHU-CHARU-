@@ -1705,6 +1705,9 @@ export function createApp() {
     }
 
     const db = getDb();
+    const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
+    if (locationId && !loc) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     let deduplicated = false;
     const now = new Date().toISOString();
@@ -1712,7 +1715,10 @@ export function createApp() {
     if (user) {
       deduplicated = true;
     } else {
-      const pw = String(initialPassword || 'Charu@2026');
+      if (typeof initialPassword !== 'string' || initialPassword.length < 6) {
+        return res.status(400).json({ error: 'নতুন কর্মী/দোকান অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+      }
+      const pw = initialPassword;
       user = {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
@@ -1729,8 +1735,6 @@ export function createApp() {
       db.users.push(user);
     }
 
-    const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
-    if (locationId && !loc) return res.status(400).json({error:'নির্বাচিত এলাকা পাওয়া যায়নি।'});
     const newProvider: ProviderProfile = {
       id: `prv-${crypto.randomUUID().slice(0, 8)}`,
       userId: user.id,

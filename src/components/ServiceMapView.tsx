@@ -152,8 +152,8 @@ export function ServiceMapView({
     [center, zoom, viewport.width, viewport.height]
   );
 
-  const markerPositions = useMemo(
-    () => providers.map((provider) => {
+  const markerPositions = useMemo(() => {
+    const raw = providers.map((provider) => {
       const coordinates = getCoordinates(provider);
       if (!coordinates) return null;
       const point = project(coordinates.lat, coordinates.lng, zoom);
@@ -162,12 +162,31 @@ export function ServiceMapView({
         left: point.x - center.x + viewport.width / 2,
         top: point.y - center.y + viewport.height / 2,
       };
-    }).filter((item): item is { provider: ProviderProfile; left: number; top: number } => Boolean(item))
-      .filter(({ left, top }) =>
-        left >= -48 && left <= viewport.width + 48 && top >= -56 && top <= viewport.height + 32
-      ),
-    [providers, center, zoom, viewport]
-  );
+    }).filter((item): item is { provider: ProviderProfile; left: number; top: number } => Boolean(item));
+
+    // Many providers can share one thana/union coordinate. Spread overlapping
+    // markers around their real point so every provider remains individually clickable.
+    const buckets = new Map<string, typeof raw>();
+    for (const marker of raw) {
+      const bucketKey = `${Math.floor(marker.left / 24)}:${Math.floor(marker.top / 24)}`;
+      const group = buckets.get(bucketKey) || [];
+      group.push(marker);
+      buckets.set(bucketKey, group);
+    }
+
+    return [...buckets.values()].flatMap((group) => group.map((marker, index) => {
+      if (group.length === 1) return marker;
+      const angle = (2 * Math.PI * index) / group.length - Math.PI / 2;
+      const radius = Math.min(52, 26 + group.length * 2);
+      return {
+        ...marker,
+        left: marker.left + Math.cos(angle) * radius,
+        top: marker.top + Math.sin(angle) * radius,
+      };
+    })).filter(({ left, top }) =>
+      left >= -56 && left <= viewport.width + 56 && top >= -64 && top <= viewport.height + 40
+    );
+  }, [providers, center, zoom, viewport]);
 
   function focusProvider(provider: ProviderProfile) {
     onSelectProviderId(provider.id);

@@ -461,3 +461,22 @@
 - [ ] একই কাজ একাধিক branch-এ প্রয়োগের আগে divergence/conflict review। [MR-163]
 - [ ] README-তে requirement লেখা মানেই implementation complete নয়। [MR-164]
 - [ ] প্রতিটি কাজ শেষে changed files, branch/commit, tests, remaining work ও Production safety report। [MR-165]
+
+
+---
+
+## 11. Implementation Progress Log
+
+এই অংশে Remaining Work backlog অনুযায়ী বাস্তব source পরিবর্তন ও verification evidence নথিভুক্ত হবে। কোনো partial code change-কে পূর্ণ requirement PASS হিসেবে গণ্য করা যাবে না।
+
+### 11.1 2026-12-01 — Map component প্রথম সংশোধন
+
+- **ফাইল:** `src/components/ServiceMapView.tsx`
+- **পরিবর্তন:** Map header-এ literal `${providers.length}` প্রদর্শনের bug ঠিক করে React expression ব্যবহার করা হয়েছে; provider list পরিবর্তনে পুরোনো selected ID stale হলে প্রথম উপলব্ধ provider select হয়; invalid/missing GPS coordinates-এর জন্য safe fallback এবং স্পষ্ট UI notice যোগ; provider row-তে valid distance থাকলে দেখানো; selected row-তে `aria-pressed` ও keyboard-visible focus outline যোগ।
+- **GitHub commit:** `7a9842eee88ac09fd67861b3cd4e0120d151d3cc`
+- **Blob SHA:** `215d24a1ae65403e1899e294cfdbdda0f394544e`
+- **Read-back:** PASS — updated file fetch করে result count expression, invalid-coordinate handling, stale-selection handling ও OTP অনুপস্থিতি যাচাই করা হয়েছে।
+- **সম্পর্কিত requirement:** MU-004, MU-005, MU-006, MU-008; MR-001–012-এর Map/Location অংশ।
+- **বর্তমান অবস্থা:** PARTIAL — এটি map UI-এর নির্ভরযোগ্যতা ও দৃশ্যমান bug সংশোধন; multi-marker interactive map, map marker ↔ list selection sync, full filter synchronization, live browser verification এখনও বাকি।
+- **পরীক্ষা:** Build/Lint/Unit/E2E/Live browser — NOT TESTED। এই ধাপে কোনো runtime test চালানো হয়নি।
+- **নিরাপত্তা:** শুধু Preview branch source file পরিবর্তিত; Supabase migration, OTP, Production/Main, database, Render configuration বা deployment পরিবর্তন করা হয়নি।

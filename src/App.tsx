@@ -238,14 +238,26 @@ function MarketplaceApp() {
     setGpsStatus('লোকেশন যাচাই হচ্ছে...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        loadNearbyAreas(pos.coords.latitude, pos.coords.longitude);
-        setGpsStatus('GPS লোকেশন যুক্ত হয়েছে');
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          setGpsStatus('GPS থেকে সঠিক স্থানাঙ্ক পাওয়া যায়নি — ম্যানুয়াল এলাকা নির্বাচন করুন।');
+          return;
+        }
+        setUserCoords({ lat, lng });
+        loadNearbyAreas(lat, lng);
+        setGpsStatus('GPS লোকেশন যুক্ত হয়েছে — কাছাকাছি সেবাদাতা ও দূরত্ব আপডেট হচ্ছে।');
       },
-      () => {
-        setGpsStatus('GPS অনুমতি দেওয়া হয়নি — ম্যানুয়াল সার্চ ব্যবহার করুন');
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          setGpsStatus('GPS অনুমতি দেওয়া হয়নি — ব্রাউজারের Site Settings থেকে Location Allow করুন অথবা ম্যানুয়াল সার্চ ব্যবহার করুন।');
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          setGpsStatus('বর্তমান GPS অবস্থান পাওয়া যাচ্ছে না — ম্যানুয়াল এলাকা নির্বাচন করুন।');
+        } else {
+          setGpsStatus('GPS অনুরোধের সময়সীমা শেষ হয়েছে — আবার চেষ্টা করুন অথবা ম্যানুয়াল সার্চ ব্যবহার করুন।');
+        }
       },
-      { timeout: 6000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   }
 

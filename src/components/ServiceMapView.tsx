@@ -11,6 +11,8 @@ interface ServiceMapViewProps {
   onRequestGps: () => void;
   gpsStatus: string;
   userCoords: { lat: number; lng: number } | null;
+  selectedProviderId: string;
+  onSelectProviderId: (providerId: string) => void;
 }
 
 type Point = { x: number; y: number };
@@ -21,17 +23,17 @@ const TILE_SIZE = 256;
 const MIN_ZOOM = 5;
 const MAX_ZOOM = 18;
 
+function getCoordinates(provider?: ProviderProfile | null): { lat: number; lng: number } | null {
+  if (!provider) return null;
+  const lat = typeof provider.lat === 'number' ? provider.lat : Number(String(provider.lat ?? '').trim());
+  const lng = typeof provider.lng === 'number' ? provider.lng : Number(String(provider.lng ?? '').trim());
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
+}
+
 function hasValidCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile {
-  return Boolean(
-    provider &&
-    Number.isFinite(provider.lat) &&
-    Number.isFinite(provider.lng) &&
-    provider.lat >= -90 &&
-    provider.lat <= 90 &&
-    provider.lng >= -180 &&
-    provider.lng <= 180 &&
-    !(provider.lat === 0 && provider.lng === 0)
-  );
+  return getCoordinates(provider) !== null;
 }
 
 function project(lat: number, lng: number, zoom: number): Point {
@@ -85,15 +87,16 @@ export function ServiceMapView({
   onRequestGps,
   gpsStatus,
   userCoords,
+  selectedProviderId,
+  onSelectProviderId,
 }: ServiceMapViewProps) {
-  const [focusId, setFocusId] = useState(providers[0]?.id || '');
   const [zoom, setZoom] = useState(12);
   const [center, setCenter] = useState<Point>(() => project(BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng, 12));
   const [viewport, setViewport] = useState({ width: 720, height: 440 });
   const mapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
 
-  const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
+  const focused = providers.find((provider) => provider.id === selectedProviderId) || providers[0] || null;
 
   useEffect(() => {
     const element = mapRef.current;
@@ -108,17 +111,10 @@ export function ServiceMapView({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!providers.some((provider) => provider.id === focusId)) {
-      setFocusId(providers[0]?.id || '');
-    }
-  }, [providers, focusId]);
-
   // Fit every geocoded result into the map whenever the shared discovery filters change.
   useEffect(() => {
-    const located = providers.filter(hasValidCoordinates);
     const fitPoints = [
-      ...located.map((provider) => ({ lat: provider.lat, lng: provider.lng })),
+      ...providers.map(getCoordinates).filter((point): point is { lat: number; lng: number } => point !== null),
       ...(userCoords ? [userCoords] : []),
     ];
     if (!fitPoints.length) return;
@@ -132,16 +128,24 @@ export function ServiceMapView({
     const spanY = Math.max(southEast.y - northWest.y, 0.002);
     const availableWidth = Math.max(160, viewport.width - 100);
     const availableHeight = Math.max(160, viewport.height - 100);
-    const fitZoom = Math.max(MIN_ZOOM, Math.min(15, Math.floor(Math.min(
-      Math.log2(availableWidth / (TILE_SIZE * spanX)),
-      Math.log2(availableHeight / (TILE_SIZE * spanY))
-    ))));
+    const fitZoom = fitPoints.length === 1
+      ? 14
+      : Math.max(MIN_ZOOM, Math.min(16, Math.floor(Math.min(
+          Math.log2(availableWidth / (TILE_SIZE * spanX)),
+          Math.log2(availableHeight / (TILE_SIZE * spanY))
+        ))));
     const topLeft = project(maxLat, minLng, fitZoom);
     const bottomRight = project(minLat, maxLng, fitZoom);
     setZoom(fitZoom);
     setCenter({ x: (topLeft.x + bottomRight.x) / 2, y: (topLeft.y + bottomRight.y) / 2 });
-    setFocusId(providers[0]?.id || '');
   }, [providers, userCoords, viewport.width, viewport.height]);
+
+  // Keep a selection made in List View when switching back to the map.
+  useEffect(() => {
+    const selected = providers.find((provider) => provider.id === selectedProviderId);
+    const coordinates = getCoordinates(selected);
+    if (coordinates) setCenter(project(coordinates.lat, coordinates.lng, zoom));
+  }, [selectedProviderId]);
 
   const tiles = useMemo(
     () => createTiles(center, zoom, viewport.width, viewport.height),
@@ -149,22 +153,26 @@ export function ServiceMapView({
   );
 
   const markerPositions = useMemo(
-    () => providers.filter(hasValidCoordinates).map((provider) => {
-      const point = project(provider.lat, provider.lng, zoom);
+    () => providers.map((provider) => {
+      const coordinates = getCoordinates(provider);
+      if (!coordinates) return null;
+      const point = project(coordinates.lat, coordinates.lng, zoom);
       return {
         provider,
         left: point.x - center.x + viewport.width / 2,
         top: point.y - center.y + viewport.height / 2,
       };
-    }).filter(({ left, top }) =>
-      left >= -24 && left <= viewport.width + 24 && top >= -48 && top <= viewport.height + 24
-    ),
+    }).filter((item): item is { provider: ProviderProfile; left: number; top: number } => Boolean(item))
+      .filter(({ left, top }) =>
+        left >= -48 && left <= viewport.width + 48 && top >= -56 && top <= viewport.height + 32
+      ),
     [providers, center, zoom, viewport]
   );
 
   function focusProvider(provider: ProviderProfile) {
-    setFocusId(provider.id);
-    if (hasValidCoordinates(provider)) setCenter(project(provider.lat, provider.lng, zoom));
+    onSelectProviderId(provider.id);
+    const coordinates = getCoordinates(provider);
+    if (coordinates) setCenter(project(coordinates.lat, coordinates.lng, zoom));
   }
 
   function changeZoom(nextZoom: number) {
@@ -202,8 +210,9 @@ export function ServiceMapView({
   const focusedCategory = focused
     ? categories.find((item) => focused.categoryIds.includes(item.id))
     : undefined;
-  const externalMapUrl = focused && hasValidCoordinates(focused)
-    ? `https://www.openstreetmap.org/?mlat=${focused.lat}&mlon=${focused.lng}#map=${zoom}/${focused.lat}/${focused.lng}`
+  const focusedCoordinates = getCoordinates(focused);
+  const externalMapUrl = focused && focusedCoordinates
+    ? `https://www.openstreetmap.org/?mlat=${focusedCoordinates.lat}&mlon=${focusedCoordinates.lng}#map=${zoom}/${focusedCoordinates.lat}/${focusedCoordinates.lng}`
     : 'https://www.openstreetmap.org/#map=7/23.685/90.356';
 
   return (
@@ -296,7 +305,7 @@ export function ServiceMapView({
             <div className="absolute right-3 top-3 z-20 flex flex-col gap-1">
               <button type="button" aria-label="ম্যাপ বড় করুন" onClick={() => changeZoom(zoom + 1)} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><Plus className="w-5 h-5" /></button>
               <button type="button" aria-label="ম্যাপ ছোট করুন" onClick={() => changeZoom(zoom - 1)} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><Minus className="w-5 h-5" /></button>
-              <button type="button" aria-label="বাংলাদেশের মানচিত্রে ফিরুন" onClick={() => { setFocusId(''); setZoom(7); setCenter(project(BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng, 7)); }} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><LocateFixed className="w-5 h-5" /></button>
+              <button type="button" aria-label="বাংলাদেশের মানচিত্রে ফিরুন" onClick={() => { onSelectProviderId(''); setZoom(7); setCenter(project(BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng, 7)); }} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><LocateFixed className="w-5 h-5" /></button>
             </div>
 
             <div className="absolute bottom-2 left-2 z-10 rounded bg-white/95 px-2 py-1 text-[10px] text-slate-700 shadow">

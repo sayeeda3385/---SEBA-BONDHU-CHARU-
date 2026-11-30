@@ -249,9 +249,9 @@ function MarketplaceApp() {
         setGpsStatus('GPS লোকেশন যুক্ত হয়েছে — কাছাকাছি সেবাদাতা ও দূরত্ব আপডেট হচ্ছে।');
       },
       (error) => {
-        if (error.code === error.PERMISSION_DENIED) {
+        if (error.code === 1) {
           setGpsStatus('GPS অনুমতি দেওয়া হয়নি — ব্রাউজারের Site Settings থেকে Location Allow করুন অথবা ম্যানুয়াল সার্চ ব্যবহার করুন।');
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
+        } else if (error.code === 2) {
           setGpsStatus('বর্তমান GPS অবস্থান পাওয়া যাচ্ছে না — ম্যানুয়াল এলাকা নির্বাচন করুন।');
         } else {
           setGpsStatus('GPS অনুরোধের সময়সীমা শেষ হয়েছে — আবার চেষ্টা করুন অথবা ম্যানুয়াল সার্চ ব্যবহার করুন।');

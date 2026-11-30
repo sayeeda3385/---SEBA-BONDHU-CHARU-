@@ -195,6 +195,7 @@ let cachedState: DatabaseState | null = null;
 const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
 let neonSql: ReturnType<typeof neon> | null = null;
 let persistenceQueue: Promise<void> = Promise.resolve();
+let persistenceFailure: unknown = null;
 let persistenceRevision = 0;
 
 function getNeonSql() {
@@ -240,7 +241,14 @@ export async function initializePersistentStore(): Promise<void> {
   console.log(`Neon PostgreSQL initialized (revision ${persistenceRevision}).`);
 }
 
-export async function flushPersistentStore(): Promise<void> { await persistenceQueue; }
+export async function flushPersistentStore(): Promise<void> {
+  await persistenceQueue;
+  if (persistenceFailure) {
+    const failure = persistenceFailure;
+    persistenceFailure = null;
+    throw failure;
+  }
+}
 
 export function getDb(): DatabaseState {
   if (cachedState) return cachedState;
@@ -278,12 +286,24 @@ export function persistDb(): void {
     fs.renameSync(tmpPath, DB_PATH);
     if (databaseUrl) {
       const snapshot = JSON.stringify(cachedState);
-      persistenceQueue = persistenceQueue.then(async () => {
-        const sql = getNeonSql();
-        const nextRevision = persistenceRevision + 1;
-        await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
-        persistenceRevision = nextRevision;
-      });
+      // Recover the queue after a failed write so one transient DB error does not
+      // permanently block every later save. The newest full-state snapshot heals
+      // an earlier failed snapshot when its write succeeds.
+      persistenceQueue = persistenceQueue
+        .catch((error) => {
+          persistenceFailure = error;
+        })
+        .then(async () => {
+          const sql = getNeonSql();
+          const nextRevision = persistenceRevision + 1;
+          await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
+          persistenceRevision = nextRevision;
+          persistenceFailure = null;
+        })
+        .catch((error) => {
+          persistenceFailure = error;
+          throw error;
+        });
     }
   } catch (err) {
     console.error('CRITICAL: Failed to persist DB file:', err);

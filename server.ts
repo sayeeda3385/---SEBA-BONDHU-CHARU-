@@ -1112,7 +1112,6 @@ export function createApp() {
     }
 
     const currentVersion = Number(booking.version || 1);
-    const expectedVersion = Number(req.body?.expectedVersion);
     if (!isBookingVersionCurrent(currentVersion, req.body?.expectedVersion)) {
       return res.status(409).json({
         error: 'এই বুকিংটি অন্য ব্যবহারকারী পরিবর্তন করেছেন। সর্বশেষ তথ্য রিফ্রেশ করে আবার চেষ্টা করুন।',

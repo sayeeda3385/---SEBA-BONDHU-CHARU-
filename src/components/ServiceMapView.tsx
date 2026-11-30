@@ -32,7 +32,7 @@ function getCoordinates(provider?: ProviderProfile | null): { lat: number; lng: 
   return { lat, lng };
 }
 
-function hasValidCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile {
+function hasValidCoordinates(provider?: ProviderProfile | null): boolean {
   return getCoordinates(provider) !== null;
 }
 

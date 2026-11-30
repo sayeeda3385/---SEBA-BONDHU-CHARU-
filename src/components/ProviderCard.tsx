@@ -5,6 +5,7 @@ interface ProviderCardProps {
   provider: ProviderProfile & { distanceKm?: number | null };
   categories: ServiceCategory[];
   onSelect: (provider: ProviderProfile) => void;
+  isSelected?: boolean;
   isSaved?: boolean;
   onToggleSave?: (providerId: string) => void;
 }
@@ -13,6 +14,7 @@ export function ProviderCard({
   provider,
   categories,
   onSelect,
+  isSelected = false,
   isSaved = false,
   onToggleSave,
 }: ProviderCardProps) {
@@ -36,7 +38,7 @@ export function ProviderCard({
     .join('');
 
   return (
-    <article className="bg-[#0D261D] border border-[#1B4636] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#34D399]/60 transition-colors">
+    <article className={`bg-[#0D261D] border rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors ${isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-[#1B4636] hover:border-[#34D399]/60'}`}>
       <div className="space-y-3">
         {/* Top Row: Avatar + Name + Verified + Bookmark */}
         <div className="flex items-start gap-3.5">

@@ -10,6 +10,7 @@ import {
   computeAdminAnalytics,
   formatLocationResult,
   isAdminRole,
+  isBookingVersionCurrent,
   isProviderInLocationScope,
   matchesServiceLocationFilter,
   normalizeBdPhone,
@@ -1112,7 +1113,7 @@ export function createApp() {
 
     const currentVersion = Number(booking.version || 1);
     const expectedVersion = Number(req.body?.expectedVersion);
-    if (!Number.isInteger(expectedVersion) || expectedVersion !== currentVersion) {
+    if (!isBookingVersionCurrent(currentVersion, req.body?.expectedVersion)) {
       return res.status(409).json({
         error: 'এই বুকিংটি অন্য ব্যবহারকারী পরিবর্তন করেছেন। সর্বশেষ তথ্য রিফ্রেশ করে আবার চেষ্টা করুন।',
         currentVersion,
@@ -1225,7 +1226,7 @@ export function createApp() {
     if (!isParty) return res.status(403).json({ error: 'Access denied.' });
 
     const currentVersion = Number(booking.version || 1);
-    if (!Number.isInteger(Number(expectedVersion)) || Number(expectedVersion) !== currentVersion) {
+    if (!isBookingVersionCurrent(currentVersion, expectedVersion)) {
       return res.status(409).json({
         error: 'এই বুকিংটি অন্য ব্যবহারকারী পরিবর্তন করেছেন। সর্বশেষ তথ্য রিফ্রেশ করে আবার চেষ্টা করুন।',
         currentVersion,

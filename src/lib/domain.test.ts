@@ -6,6 +6,7 @@ import {
   calculateProviderRatingStats,
   calculateQuotationTotal,
   canTransitionBookingStatus,
+  isBookingVersionCurrent,
   computeAdminAnalytics,
   matchesServiceLocationFilter,
   normalizeBdPhone,
@@ -80,6 +81,15 @@ test('matchesServiceLocationFilter handles Home, Shop, and Both modes accurately
 test('calculateQuotationTotal computes itemized total and clamps floor at zero', () => {
   assert.equal(calculateQuotationTotal({ labour: 500, materials: 350, travelFee: 100, discount: 50 }), 900);
   assert.equal(calculateQuotationTotal({ labour: 200, materials: 0, travelFee: 50, discount: 500 }), 0);
+});
+
+test('isBookingVersionCurrent rejects stale or missing booking versions and supports legacy version 1', () => {
+  assert.equal(isBookingVersionCurrent(undefined, 1), true);
+  assert.equal(isBookingVersionCurrent(1, 1), true);
+  assert.equal(isBookingVersionCurrent(4, 4), true);
+  assert.equal(isBookingVersionCurrent(4, 3), false);
+  assert.equal(isBookingVersionCurrent(4, undefined), false);
+  assert.equal(isBookingVersionCurrent(4, 'not-a-version'), false);
 });
 
 test('canTransitionBookingStatus enforces server-side state machine and role constraints', () => {

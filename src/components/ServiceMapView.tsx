@@ -24,7 +24,7 @@ const MIN_ZOOM = 5;
 const MAX_ZOOM = 18;
 
 function getCoordinates(provider?: ProviderProfile | null): { lat: number; lng: number } | null {
-  if (!provider) return null;
+  if (!provider || (provider.coordinateAccuracy !== 'gps' && provider.coordinateAccuracy !== 'area')) return null;
   const lat = typeof provider.lat === 'number' ? provider.lat : Number(String(provider.lat ?? '').trim());
   const lng = typeof provider.lng === 'number' ? provider.lng : Number(String(provider.lng ?? '').trim());
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
@@ -355,7 +355,8 @@ export function ServiceMapView({
                   {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
                 </div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">GPS অবস্থান পাওয়া যায়নি — Marker দেখানো সম্ভব নয়</div>}
+                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">সঠিক GPS পিন নেই — ঠিকানা অনুযায়ী আনুমানিক এলাকা মাত্র</div>}
+                {provider.coordinateAccuracy === 'area' && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
                   <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>
                 )}

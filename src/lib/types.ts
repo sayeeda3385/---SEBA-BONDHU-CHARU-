@@ -181,6 +181,15 @@ export type BookingStatus =
   | 'cancelled'
   | 'disputed';
 
+export interface QuotationLineItem {
+  id: string;
+  kind: 'labour' | 'material' | 'travel' | 'other';
+  label: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
 export interface Quotation {
   id: string;
   bookingId: string;
@@ -189,6 +198,8 @@ export interface Quotation {
   travelFee: number;
   discount: number;
   total: number;
+  lineItems?: QuotationLineItem[];
+  revision?: number;
   validityHours: number;
   terms: string;
   status: 'sent' | 'accepted' | 'rejected' | 'superseded';
@@ -222,6 +233,7 @@ export interface Booking {
   customFieldValues: Record<string, string | boolean | string[]>;
   travelFeeEstimate: number;
   status: BookingStatus;
+  version?: number;
   quotation: Quotation | null;
   statusHistory: BookingStatusHistoryEntry[];
   reviewSubmitted?: boolean;

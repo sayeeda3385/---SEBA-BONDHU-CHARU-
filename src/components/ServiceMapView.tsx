@@ -96,7 +96,7 @@ export function ServiceMapView({
   const mapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
 
-  const [addressCoords, setAddressCoords] = useState<Record<string, {lat:number;lng:number}>>({});
+  const [addressCoords, setAddressCoords] = useState<Record<string, {lat:number;lng:number} | null>>({});
   const [geocodeStatus, setGeocodeStatus] = useState('');
   const coordinatesFor = (provider?: ProviderProfile | null) => getCoordinates(provider) || (provider ? addressCoords[provider.id] || null : null);
   const focused = providers.find((provider) => provider.id === selectedProviderId) || providers[0] || null;
@@ -105,11 +105,11 @@ export function ServiceMapView({
   // Results are approximate address matches, never labelled as exact GPS.
   useEffect(() => {
     let cancelled = false;
-    const missing = providers.filter(p => !getCoordinates(p) && p.addressBn?.trim() && !addressCoords[p.id]);
+    const missing = providers.filter(p => !getCoordinates(p) && p.addressBn?.trim() && !(p.id in addressCoords));
     if (!missing.length) { setGeocodeStatus(''); return; }
     setGeocodeStatus('ঠিকানা দিয়ে মানচিত্রের অবস্থান খোঁজা হচ্ছে…');
     (async () => {
-      const found: Record<string, {lat:number;lng:number}> = {};
+      const found: Record<string, {lat:number;lng:number} | null> = {};
       for (const p of missing) {
         if (cancelled) return;
         try {
@@ -120,10 +120,10 @@ export function ServiceMapView({
             const results = await response.json();
             if (Array.isArray(results) && results[0]) {
               const lat = Number(results[0].lat), lng = Number(results[0].lon);
-              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng};
+              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng}; else found[p.id] = null;\n            } else found[p.id] = null;
             }
           }
-        } catch { /* leave marker unavailable if geocoder fails */ }
+        } catch { found[p.id] = null; /* unavailable if geocoder fails */ }
         // Public Nominatim usage is rate limited; request addresses sequentially.
         await new Promise(resolve => setTimeout(resolve, 1100));
       }
@@ -173,7 +173,7 @@ export function ServiceMapView({
     const bottomRight = project(minLat, maxLng, fitZoom);
     setZoom(fitZoom);
     setCenter({ x: (topLeft.x + bottomRight.x) / 2, y: (topLeft.y + bottomRight.y) / 2 });
-  }, [providers, userCoords, viewport.width, viewport.height]);
+  }, [providers, userCoords, addressCoords, viewport.width, viewport.height]);
 
   // Keep a selection made in List View when switching back to the map.
   useEffect(() => {

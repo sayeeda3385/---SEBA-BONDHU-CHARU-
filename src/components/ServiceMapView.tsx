@@ -120,7 +120,8 @@ export function ServiceMapView({
             const results = await response.json();
             if (Array.isArray(results) && results[0]) {
               const lat = Number(results[0].lat), lng = Number(results[0].lon);
-              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng}; else found[p.id] = null;\n            } else found[p.id] = null;
+              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng}; else found[p.id] = null;
+            } else found[p.id] = null;
             }
           }
         } catch { found[p.id] = null; /* unavailable if geocoder fails */ }

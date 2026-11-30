@@ -153,39 +153,22 @@ export function ServiceMapView({
   );
 
   const markerPositions = useMemo(() => {
-    const raw = providers.map((provider) => {
+    const groups = new Map<string, { providers: ProviderProfile[]; left: number; top: number }>();
+    for (const provider of providers) {
       const coordinates = getCoordinates(provider);
-      if (!coordinates) return null;
+      if (!coordinates) continue;
       const point = project(coordinates.lat, coordinates.lng, zoom);
-      return {
-        provider,
-        left: point.x - center.x + viewport.width / 2,
-        top: point.y - center.y + viewport.height / 2,
-      };
-    }).filter((item): item is { provider: ProviderProfile; left: number; top: number } => Boolean(item));
-
-    // Many providers can share one thana/union coordinate. Spread overlapping
-    // markers around their real point so every provider remains individually clickable.
-    const buckets = new Map<string, typeof raw>();
-    for (const marker of raw) {
-      const bucketKey = `${Math.floor(marker.left / 24)}:${Math.floor(marker.top / 24)}`;
-      const group = buckets.get(bucketKey) || [];
-      group.push(marker);
-      buckets.set(bucketKey, group);
+      const left = point.x - center.x + viewport.width / 2;
+      const top = point.y - center.y + viewport.height / 2;
+      if (left < -48 || left > viewport.width + 48 || top < -56 || top > viewport.height + 32) continue;
+      // Providers at the same stored point share one cluster marker at the exact
+      // geographic coordinate; selecting it cycles through the providers.
+      const key = `${coordinates.lat.toFixed(5)},${coordinates.lng.toFixed(5)}`;
+      const existing = groups.get(key);
+      if (existing) existing.providers.push(provider);
+      else groups.set(key, { providers: [provider], left, top });
     }
-
-    return [...buckets.values()].flatMap((group) => group.map((marker, index) => {
-      if (group.length === 1) return marker;
-      const angle = (2 * Math.PI * index) / group.length - Math.PI / 2;
-      const radius = Math.min(52, 26 + group.length * 2);
-      return {
-        ...marker,
-        left: marker.left + Math.cos(angle) * radius,
-        top: marker.top + Math.sin(angle) * radius,
-      };
-    })).filter(({ left, top }) =>
-      left >= -56 && left <= viewport.width + 56 && top >= -64 && top <= viewport.height + 40
-    );
+    return [...groups.values()];
   }, [providers, center, zoom, viewport]);
 
   function focusProvider(provider: ProviderProfile) {
@@ -297,20 +280,25 @@ export function ServiceMapView({
               );
             })()}
 
-            {markerPositions.map(({ provider, left, top }, index) => {
-              const active = provider.id === focused?.id;
+            {markerPositions.map(({ providers: cluster, left, top }, index) => {
+              const activeProvider = cluster.find((provider) => provider.id === focused?.id) || cluster[0];
+              const active = cluster.some((provider) => provider.id === focused?.id);
+              const nextProvider = cluster.length > 1 && active
+                ? cluster[(cluster.findIndex((provider) => provider.id === focused?.id) + 1) % cluster.length]
+                : activeProvider;
+              const exactGps = cluster.every((provider) => provider.coordinateAccuracy === 'gps');
               return (
                 <button
-                  key={provider.id}
+                  key={cluster.map((provider) => provider.id).join('-')}
                   type="button"
-                  title={`${provider.displayName} · ${provider.coordinateAccuracy === 'gps' ? 'সঠিক GPS' : 'আনুমানিক এলাকা'}`}
-                  aria-label={`ম্যাপে ${provider.displayName} নির্বাচন করুন`}
+                  title={cluster.length > 1 ? `${cluster.length}টি Provider একই স্থানে · ক্লিক করে নির্বাচন করুন` : `${activeProvider.displayName} · ${exactGps ? 'সঠিক GPS' : 'আনুমানিক এলাকা'}`}
+                  aria-label={`${cluster.length}টি Provider-এর ম্যাপ Marker নির্বাচন করুন`}
                   aria-pressed={active}
-                  onClick={() => focusProvider(provider)}
-                  className={`absolute z-10 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 ${active ? 'w-10 h-10 bg-[#B45309] ring-4 ring-amber-300/50' : provider.coordinateAccuracy === 'gps' ? 'w-8 h-8 bg-[#087A58]' : 'w-8 h-8 bg-[#A16207]'}`}
+                  onClick={() => focusProvider(nextProvider)}
+                  className={`absolute z-10 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 ${active ? 'w-10 h-10 bg-[#B45309] ring-4 ring-amber-300/50' : exactGps ? 'w-8 h-8 bg-[#087A58]' : 'w-8 h-8 bg-[#A16207]'}`}
                   style={{ left, top }}
                 >
-                  {index + 1}
+                  {cluster.length > 1 ? cluster.length : index + 1}
                 </button>
               );
             })}
@@ -338,7 +326,7 @@ export function ServiceMapView({
             const category = categories.find((item) => provider.categoryIds.includes(item.id));
             const isFocused = focused?.id === provider.id;
             const coordinatesAvailable = hasValidCoordinates(provider);
-            const markerNumber = markerPositions.findIndex((item) => item.provider.id === provider.id) + 1;
+            const markerNumber = markerPositions.findIndex((item) => item.providers.some((entry) => entry.id === provider.id)) + 1;
             return (
               <button
                 key={provider.id}

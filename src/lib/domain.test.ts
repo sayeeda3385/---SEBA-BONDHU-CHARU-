@@ -5,6 +5,7 @@ import {
   calculateDistanceKm,
   calculateProviderRatingStats,
   calculateQuotationTotal,
+  hasBookingSlotConflict,
   canTransitionBookingStatus,
   isBookingVersionCurrent,
   computeAdminAnalytics,
@@ -81,6 +82,30 @@ test('matchesServiceLocationFilter handles Home, Shop, and Both modes accurately
 test('calculateQuotationTotal computes itemized total and clamps floor at zero', () => {
   assert.equal(calculateQuotationTotal({ labour: 500, materials: 350, travelFee: 100, discount: 50 }), 900);
   assert.equal(calculateQuotationTotal({ labour: 200, materials: 0, travelFee: 50, discount: 500 }), 0);
+});
+
+test('hasBookingSlotConflict blocks duplicate active provider slots but allows cancelled/completed and separate explicit shop branches', () => {
+  const existing = {
+    providerId: 'provider-1',
+    scheduledDate: '2026-12-02',
+    scheduledTime: '10:00',
+    serviceMode: 'home' as const,
+    selectedBranchId: undefined,
+    status: 'confirmed' as const,
+  };
+  const candidate = {
+    providerId: 'provider-1',
+    scheduledDate: '2026-12-02',
+    scheduledTime: '10:00',
+    serviceMode: 'home' as const,
+    selectedBranchId: undefined,
+  };
+  assert.equal(hasBookingSlotConflict([existing], candidate), true);
+  assert.equal(hasBookingSlotConflict([{ ...existing, status: 'cancelled' }], candidate), false);
+  assert.equal(hasBookingSlotConflict([{ ...existing, status: 'completed' }], candidate), false);
+  assert.equal(hasBookingSlotConflict([
+    { ...existing, serviceMode: 'shop', selectedBranchId: 'branch-a' },
+  ], { ...candidate, serviceMode: 'shop', selectedBranchId: 'branch-b' }), false);
 });
 
 test('isBookingVersionCurrent rejects stale or missing booking versions and supports legacy version 1', () => {

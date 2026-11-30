@@ -257,6 +257,33 @@ export function calculateQuotationTotal(params: {
   return Math.max(0, Math.round((labour + materials + travelFee - discount) * 100) / 100);
 }
 
+/** Detect an exact active booking-slot collision for the same provider/resource. */
+export function hasBookingSlotConflict(
+  bookings: Pick<Booking, 'providerId' | 'scheduledDate' | 'scheduledTime' | 'serviceMode' | 'selectedBranchId' | 'status'>[],
+  candidate: Pick<Booking, 'providerId' | 'scheduledDate' | 'scheduledTime' | 'serviceMode' | 'selectedBranchId'>
+): boolean {
+  return bookings.some((existing) => {
+    if (
+      existing.providerId !== candidate.providerId ||
+      existing.scheduledDate !== candidate.scheduledDate ||
+      existing.scheduledTime !== candidate.scheduledTime ||
+      existing.status === 'cancelled' ||
+      existing.status === 'completed'
+    ) return false;
+
+    // Separate shop branches are separate resources only when both branch IDs are explicit.
+    if (
+      candidate.serviceMode === 'shop' &&
+      existing.serviceMode === 'shop' &&
+      candidate.selectedBranchId &&
+      existing.selectedBranchId &&
+      candidate.selectedBranchId !== existing.selectedBranchId
+    ) return false;
+
+    return true;
+  });
+}
+
 /** Compare a client's booking version with the latest server version. Legacy records start at version 1. */
 export function isBookingVersionCurrent(currentVersion: number | undefined, expectedVersion: unknown): boolean {
   const current = Number(currentVersion || 1);

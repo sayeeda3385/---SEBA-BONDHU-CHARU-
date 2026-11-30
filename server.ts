@@ -11,6 +11,7 @@ import {
   formatLocationResult,
   isAdminRole,
   isBookingVersionCurrent,
+  hasBookingSlotConflict,
   isProviderInLocationScope,
   matchesServiceLocationFilter,
   normalizeBdPhone,
@@ -1073,6 +1074,16 @@ export function createApp() {
     }
     if (!scheduledDate || !scheduledTime) {
       return res.status(400).json({ error: 'তারিখ ও সময় নির্ধারণ করুন।' });
+    }
+
+    if (hasBookingSlotConflict(db.bookings, {
+      providerId: provider.id,
+      scheduledDate: String(scheduledDate),
+      scheduledTime: String(scheduledTime),
+      serviceMode,
+      selectedBranchId: typeof selectedBranchId === 'string' ? selectedBranchId : undefined,
+    })) {
+      return res.status(409).json({ error: 'এই প্রোভাইডারের নির্বাচিত সময়টি ইতোমধ্যে বুকিংয়ের জন্য সংরক্ষিত। অনুগ্রহ করে অন্য সময় নির্বাচন করুন।' });
     }
     if (!description || String(description).trim().length < 5) {
       return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });

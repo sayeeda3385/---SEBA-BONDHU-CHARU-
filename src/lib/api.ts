@@ -290,7 +290,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  updateBookingStatus: (bookingId: string, status: BookingStatus, note?: string, expectedVersion?: number) =>
+  updateBookingStatus: (bookingId: string, status: BookingStatus, expectedVersion: number, note?: string) =>
     requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/status`, {
       method: 'POST',
       body: JSON.stringify({ status, note, expectedVersion }),

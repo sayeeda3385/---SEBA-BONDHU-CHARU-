@@ -706,14 +706,13 @@ export function createApp() {
         return true;
       })
       .map((p) => {
+        const hasCoordinates = (p.coordinateAccuracy === 'gps' || p.coordinateAccuracy === 'area') && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0);
         const distanceKm =
-          refLat !== null && refLng !== null ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
+          refLat !== null && refLng !== null && hasCoordinates ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
         return { ...p, distanceKm };
       })
       .filter((p) => {
-        if (radiusKm && p.distanceKm !== null) {
-          return p.distanceKm <= radiusKm;
-        }
+        if (radiusKm) return p.distanceKm !== null && p.distanceKm <= radiusKm;
         return true;
       })
       .sort((a, b) => {
@@ -1712,7 +1711,8 @@ export function createApp() {
       db.users.push(user);
     }
 
-    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
+    if (locationId && !loc) return res.status(400).json({error:'নির্বাচিত এলাকা পাওয়া যায়নি।'});
     const newProvider: ProviderProfile = {
       id: `prv-${crypto.randomUUID().slice(0, 8)}`,
       userId: user.id,
@@ -1726,15 +1726,16 @@ export function createApp() {
       skills: [],
       experienceYears: 3,
       serviceMode: serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both',
-      divisionId: loc?.divisionId || 'div-ctg',
-      districtId: loc?.districtId || 'dist-ctg',
+      divisionId: loc?.divisionId || '',
+      districtId: loc?.districtId || '',
       upazilaId: loc?.upazilaId || null,
       policeStationId: loc?.type === 'police_station' ? loc.id : null,
       unionOrAreaId: loc?.type === 'union' ? loc.id : null,
       addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc?.lat || 22.3569,
-      lng: loc?.lng || 91.7832,
+      lat: loc?.lat ?? 0,
+      lng: loc?.lng ?? 0,
+      coordinateAccuracy: loc ? 'area' : 'unknown',
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
       travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,

@@ -165,7 +165,7 @@ function MarketplaceApp() {
         serviceMode: serviceModeFilter,
         verifiedOnly,
         availableNow,
-        radiusKm,
+        radiusKm: radiusKm ?? (userCoords ? 25 : undefined),
         lat: userCoords?.lat,
         lng: userCoords?.lng,
       });

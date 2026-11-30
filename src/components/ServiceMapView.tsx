@@ -96,7 +96,42 @@ export function ServiceMapView({
   const mapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
 
+  const [addressCoords, setAddressCoords] = useState<Record<string, {lat:number;lng:number}>>({});
+  const [geocodeStatus, setGeocodeStatus] = useState('');
+  const coordinatesFor = (provider?: ProviderProfile | null) => getCoordinates(provider) || (provider ? addressCoords[provider.id] || null : null);
   const focused = providers.find((provider) => provider.id === selectedProviderId) || providers[0] || null;
+
+  // GPS is optional: use OpenStreetMap address geocoding for providers without coordinates.
+  // Results are approximate address matches, never labelled as exact GPS.
+  useEffect(() => {
+    let cancelled = false;
+    const missing = providers.filter(p => !getCoordinates(p) && p.addressBn?.trim() && !addressCoords[p.id]);
+    if (!missing.length) { setGeocodeStatus(''); return; }
+    setGeocodeStatus('ঠিকানা দিয়ে মানচিত্রের অবস্থান খোঁজা হচ্ছে…');
+    (async () => {
+      const found: Record<string, {lat:number;lng:number}> = {};
+      for (const p of missing) {
+        if (cancelled) return;
+        try {
+          const query = [p.addressBn, p.addressEn, p.upazilaId, p.districtId, 'Bangladesh'].filter(Boolean).join(', ');
+          const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(query);
+          const response = await fetch(url, { headers: { Accept: 'application/json' } });
+          if (response.ok) {
+            const results = await response.json();
+            if (Array.isArray(results) && results[0]) {
+              const lat = Number(results[0].lat), lng = Number(results[0].lon);
+              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng};
+            }
+          }
+        } catch { /* leave marker unavailable if geocoder fails */ }
+        // Public Nominatim usage is rate limited; request addresses sequentially.
+        await new Promise(resolve => setTimeout(resolve, 1100));
+      }
+      if (!cancelled && Object.keys(found).length) setAddressCoords(prev => ({...prev,...found}));
+      if (!cancelled) setGeocodeStatus('ঠিকানা-ভিত্তিক অবস্থান আনুমানিক; GPS দিয়ে নিশ্চিত করা হয়নি।');
+    })();
+    return () => { cancelled = true; };
+  }, [providers, addressCoords]);
 
   useEffect(() => {
     const element = mapRef.current;
@@ -114,7 +149,7 @@ export function ServiceMapView({
   // Fit every geocoded result into the map whenever the shared discovery filters change.
   useEffect(() => {
     const fitPoints = [
-      ...providers.map(getCoordinates).filter((point): point is { lat: number; lng: number } => point !== null),
+      ...providers.map(coordinatesFor).filter((point): point is { lat: number; lng: number } => point !== null),
       ...(userCoords ? [userCoords] : []),
     ];
     if (!fitPoints.length) return;
@@ -143,7 +178,7 @@ export function ServiceMapView({
   // Keep a selection made in List View when switching back to the map.
   useEffect(() => {
     const selected = providers.find((provider) => provider.id === selectedProviderId);
-    const coordinates = getCoordinates(selected);
+    const coordinates = coordinatesFor(selected);
     if (coordinates) setCenter(project(coordinates.lat, coordinates.lng, zoom));
   }, [selectedProviderId]);
 
@@ -155,7 +190,7 @@ export function ServiceMapView({
   const markerPositions = useMemo(() => {
     const groups = new Map<string, { providers: ProviderProfile[]; left: number; top: number }>();
     for (const provider of providers) {
-      const coordinates = getCoordinates(provider);
+      const coordinates = coordinatesFor(provider);
       if (!coordinates) continue;
       const point = project(coordinates.lat, coordinates.lng, zoom);
       const left = point.x - center.x + viewport.width / 2;
@@ -212,7 +247,7 @@ export function ServiceMapView({
   const focusedCategory = focused
     ? categories.find((item) => focused.categoryIds.includes(item.id))
     : undefined;
-  const focusedCoordinates = getCoordinates(focused);
+  const focusedCoordinates = coordinatesFor(focused);
   const externalMapUrl = focused && focusedCoordinates
     ? `https://www.openstreetmap.org/?mlat=${focusedCoordinates.lat}&mlon=${focusedCoordinates.lng}#map=${zoom}/${focusedCoordinates.lat}/${focusedCoordinates.lng}`
     : 'https://www.openstreetmap.org/#map=7/23.685/90.356';
@@ -235,7 +270,7 @@ export function ServiceMapView({
         </button>
       </header>
 
-      {gpsStatus && (
+      {(gpsStatus || geocodeStatus) && (
         <p role="status" aria-live="polite" className="p-2 text-xs text-emerald-300">
           {gpsStatus}
         </p>
@@ -287,11 +322,12 @@ export function ServiceMapView({
                 ? cluster[(cluster.findIndex((provider) => provider.id === focused?.id) + 1) % cluster.length]
                 : activeProvider;
               const exactGps = cluster.every((provider) => provider.coordinateAccuracy === 'gps');
+              const allAddressApprox = cluster.every((provider) => !getCoordinates(provider) && Boolean(addressCoords[provider.id]));
               return (
                 <button
                   key={cluster.map((provider) => provider.id).join('-')}
                   type="button"
-                  title={cluster.length > 1 ? `${cluster.length}টি Provider একই স্থানে · ক্লিক করে নির্বাচন করুন` : `${activeProvider.displayName} · ${exactGps ? 'সঠিক GPS' : 'আনুমানিক এলাকা'}`}
+                  title={cluster.length > 1 ? `${cluster.length}টি Provider একই স্থানে · ক্লিক করে নির্বাচন করুন` : `${activeProvider.displayName} · ${exactGps ? 'সঠিক GPS' : allAddressApprox ? 'ঠিকানা-ভিত্তিক আনুমানিক' : 'আনুমানিক এলাকা'}`}
                   aria-label={`${cluster.length}টি Provider-এর ম্যাপ Marker নির্বাচন করুন`}
                   aria-pressed={active}
                   onClick={() => focusProvider(nextProvider)}
@@ -305,7 +341,7 @@ export function ServiceMapView({
 
             {providers.length > 0 && markerPositions.length === 0 && (
               <div className="absolute inset-x-4 top-4 rounded-xl bg-[#081D16]/95 p-3 text-xs text-white">
-                এই ফিল্টারকৃত ফলাফলে কোনো Provider-এর বৈধ GPS স্থানাঙ্ক নেই। তালিকা থেকে Provider নির্বাচন করলে তার ঠিকানা ও প্রোফাইল দেখা যাবে।
+                GPS নেই—ঠিকানা দিয়ে অবস্থান খোঁজা হচ্ছে/পাওয়া যায়নি। তালিকা থেকে ঠিকানা দেখুন।
               </div>
             )}
 
@@ -343,7 +379,7 @@ export function ServiceMapView({
                   {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
                 </div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">সঠিক GPS পিন নেই — ঠিকানা অনুযায়ী আনুমানিক এলাকা মাত্র</div>}
+                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>\n                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>}
                 {provider.coordinateAccuracy === 'area' && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
                   <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>

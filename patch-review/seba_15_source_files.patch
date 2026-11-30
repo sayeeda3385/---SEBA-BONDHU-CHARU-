@@ -1,0 +1,1926 @@
+diff --git a/server.ts b/server.ts
+index ba51ad6..7af3b5a 100644
+--- a/server.ts
++++ b/server.ts
+@@ -15,6 +15,7 @@ import {
+   normalizeBdPhone,
+   normalizeSearchText,
+   searchLocations,
++  validateGalleryImageDataUrl,
+   validateReviewSubmission,
+ } from './src/lib/domain';
+ import type {
+@@ -144,7 +145,7 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
+ 
+ export function createApp() {
+   const app = express();
+-  app.use(express.json({ limit: '2mb' }));
++  app.use(express.json({ limit: '4mb' }));
+   app.use((_req, res, next) => {
+     const sendJson = res.json.bind(res);
+     res.json = ((body: unknown) => {
+@@ -328,9 +329,21 @@ export function createApp() {
+     if (!user || user.accountStatus === 'suspended') {
+       return res.status(403).json({ error: 'Account inactive.' });
+     }
+-    // Rotate token
+-    existingSession.revokedAt = Date.now();
+-    const nextTokens = createSessionForUser(user.id, user.role);
++    // Renew access without rotating the refresh secret so concurrent tabs stay valid
++    // while server-side logout/revocation still invalidates the session.
++    existingSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
++    const nextTokens = {
++      accessToken: signAccessToken({
++        sessionId: String(sessionId),
++        userId: user.id,
++        role: user.role,
++        exp: Date.now() + 1000 * 60 * 60 * 12,
++      }),
++      refreshToken: String(refreshToken),
++      sessionId: String(sessionId),
++      expiresInSec: 43200,
++    };
++    persistDb();
+     setRefreshCookie(res, nextTokens);
+     res.json({ user: sanitizeUser(user), ...nextTokens });
+   });
+@@ -446,20 +459,58 @@ export function createApp() {
+     });
+   });
+ 
+-  app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+-    const db = getDb();
+-    const user = db.users.find((u) => u.id === req.authUser?.userId);
+-    if (!user) return res.status(404).json({ error: 'User not found.' });
+-    const providerProfile = db.providers.find((p) => p.userId === user.id) || null;
+-    res.json({ user: sanitizeUser(user), providerProfile });
+-  });
++  app.get(
++    '/api/auth/me',
++    (req: AuthedRequest, res, next) => {
++      if (!getAuthContext(req)) {
++        const cookieTokens = readRefreshCookie(req);
++        if (cookieTokens) {
++          const db = getDb();
++          const existingSession = db.sessions[cookieTokens.sessionId];
++          if (
++            existingSession &&
++            !existingSession.revokedAt &&
++            Date.now() <= existingSession.expiresAt &&
++            existingSession.refreshTokenHash === hashToken(cookieTokens.refreshToken)
++          ) {
++            const user = db.users.find((u) => u.id === existingSession.userId);
++            if (user && user.accountStatus !== 'suspended') {
++              existingSession.expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
++              const nextTokens = {
++                accessToken: signAccessToken({
++                  sessionId: cookieTokens.sessionId,
++                  userId: user.id,
++                  role: user.role,
++                  exp: Date.now() + 1000 * 60 * 60 * 12,
++                }),
++                refreshToken: cookieTokens.refreshToken,
++                sessionId: cookieTokens.sessionId,
++              };
++              persistDb();
++              setRefreshCookie(res, nextTokens);
++              req.headers.authorization = `Bearer ${nextTokens.accessToken}`;
++            }
++          }
++        }
++      }
++      next();
++    },
++    requireAuth,
++    (req: AuthedRequest, res) => {
++      const db = getDb();
++      const user = db.users.find((u) => u.id === req.authUser?.userId);
++      if (!user) return res.status(404).json({ error: 'User not found.' });
++      const providerProfile = db.providers.find((p) => p.userId === user.id) || null;
++      res.json({ user: sanitizeUser(user), providerProfile });
++    }
++  );
+ 
+   app.put('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+     const db = getDb();
+     const user = db.users.find((u) => u.id === req.authUser?.userId);
+     if (!user) return res.status(404).json({ error: 'User not found.' });
+ 
+-    const { fullName, email, locationId } = req.body || {};
++    const { fullName, email, locationId, avatarDataUrl } = req.body || {};
+     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
+       user.fullName = fullName.trim().slice(0, 100);
+     }
+@@ -469,6 +520,15 @@ export function createApp() {
+     if (locationId === null || typeof locationId === 'string') {
+       user.locationId = locationId || null;
+     }
++    if (avatarDataUrl === null || avatarDataUrl === '') {
++      delete (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl;
++    } else if (typeof avatarDataUrl === 'string') {
++      const validImage = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl);
++      if (!validImage || avatarDataUrl.length > 1_250_000) {
++        return res.status(400).json({ error: 'প্রোফাইল ছবিটি বৈধ নয় অথবা আকার ৯০০ KB-এর বেশি।' });
++      }
++      (user as typeof user & { avatarDataUrl?: string }).avatarDataUrl = avatarDataUrl;
++    }
+     user.updatedAt = new Date().toISOString();
+     persistDb();
+     res.json({ user: sanitizeUser(user) });
+@@ -896,8 +956,41 @@ export function createApp() {
+       maxTravelRadiusKm,
+       availableNow,
+       serviceAreaIds,
++      logoDataUrl,
++      coverDataUrl,
+     } = req.body || {};
+ 
++    if (logoDataUrl !== undefined || coverDataUrl !== undefined) {
++      const canManageGallery = provider.userId === auth.userId || isAdminRole(auth.role);
++      if (!canManageGallery) {
++        return res.status(403).json({
++          error: 'শুধুমাত্র সংশ্লিষ্ট অনুমোদিত প্রোভাইডার/দোকান মালিক অথবা অ্যাডমিন দোকানের ছবি পরিবর্তন করতে পারবেন।',
++        });
++      }
++      if (logoDataUrl !== undefined) {
++        const logoValidation = validateGalleryImageDataUrl(logoDataUrl);
++        if (!logoValidation.valid) {
++          return res.status(400).json({ error: logoValidation.error });
++        }
++        if (logoValidation.dataUrl === null) {
++          delete provider.logoDataUrl;
++        } else {
++          provider.logoDataUrl = logoValidation.dataUrl;
++        }
++      }
++      if (coverDataUrl !== undefined) {
++        const coverValidation = validateGalleryImageDataUrl(coverDataUrl);
++        if (!coverValidation.valid) {
++          return res.status(400).json({ error: coverValidation.error });
++        }
++        if (coverValidation.dataUrl === null) {
++          delete provider.coverDataUrl;
++        } else {
++          provider.coverDataUrl = coverValidation.dataUrl;
++        }
++      }
++    }
++
+     if (entityKind === 'worker' || entityKind === 'shop') {
+       provider.entityKind = entityKind;
+       provider.shopName = entityKind === 'shop' ? (displayName || provider.displayName) : undefined;
+@@ -1366,10 +1459,10 @@ export function createApp() {
+       res.json(result);
+     } catch (err: unknown) {
+       const msg = err instanceof Error ? err.message : 'AI service unavailable.';
+-      res.status(503).json({
+-        error: msg,
++      console.error('AI assistant request failed:', msg);
++      res.status(200).json({
+         reply:
+-          'AI সেবায় সংযোগ পাওয়া যায়নি (সার্ভার API কী অথবা কোটা যাচাই প্রয়োজন)। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজতে পারেন।',
++          'দুঃখিত, AI সহকারী এই মুহূর্তে সংযোগ পায়নি। আপনার প্রশ্নটি আবার চেষ্টা করুন, অথবা সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজুন। প্রয়োজনে কাস্টমার কেয়ারে যোগাযোগ করুন।',
+         escalateToSupport: true,
+         matchedProviders: [],
+       });
+@@ -1672,7 +1765,19 @@ export function createApp() {
+ 
+   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
+     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
+-    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
++    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,logoDataUrl,coverDataUrl}=req.body||{};
++    if (logoDataUrl !== undefined) {
++      const logoValidation = validateGalleryImageDataUrl(logoDataUrl);
++      if (!logoValidation.valid) return res.status(400).json({ error: logoValidation.error });
++      if (logoValidation.dataUrl === null) delete p.logoDataUrl;
++      else p.logoDataUrl = logoValidation.dataUrl;
++    }
++    if (coverDataUrl !== undefined) {
++      const coverValidation = validateGalleryImageDataUrl(coverDataUrl);
++      if (!coverValidation.valid) return res.status(400).json({ error: coverValidation.error });
++      if (coverValidation.dataUrl === null) delete p.coverDataUrl;
++      else p.coverDataUrl = coverValidation.dataUrl;
++    }
+     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
+     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
+     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
+@@ -2112,7 +2217,13 @@ export function createApp() {
+ async function startServer() {
+   await initializePersistentStore();
+   const app = createApp();
+-  const PORT = Number(process.env.PORT) || 3000;
++  const envPort = Number(process.env.PORT);
++  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT);
++  const nginxPort = Number(process.env.NGINX_PORT);
++  const PORT =
++    defaultAppPort && envPort && nginxPort && envPort === nginxPort
++      ? defaultAppPort
++      : envPort || defaultAppPort || 3000;
+ 
+   if (process.env.NODE_ENV === 'production') {
+     const distDir = path.resolve(process.cwd(), 'dist');
+diff --git a/src/App.tsx b/src/App.tsx
+index 60391aa..9739176 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -14,6 +14,8 @@ import { ProviderDetailModal } from './components/ProviderDetailModal';
+ import { ServiceMapView } from './components/ServiceMapView';
+ import { SupportCenter } from './components/SupportCenter';
+ import { UserPanel } from './components/UserPanel';
++import assistantBadgeImg from './assets/images/assistant_badge_art_1795913188618.jpg';
++import heroBannerImg from './assets/images/hero_bd_services_banner_1795913188519.jpg';
+ import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
+ import { testFirestoreConnection } from './lib/firebase';
+ import type {
+@@ -85,6 +87,7 @@ function MarketplaceApp() {
+   const [selectedCategoryId, setSelectedCategoryId] = useState('');
+   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
+   const [serviceModeFilter, setServiceModeFilter] = useState<ServiceLocationType | 'all'>('all');
++  const [entityKindFilter, setEntityKindFilter] = useState<'all' | 'shop' | 'worker'>('all');
+   const [verifiedOnly, setVerifiedOnly] = useState(false);
+   const [availableNow, setAvailableNow] = useState(false);
+   const [radiusKm, setRadiusKm] = useState<number | undefined>(undefined);
+@@ -113,6 +116,7 @@ function MarketplaceApp() {
+     selectedCategoryId,
+     selectedLocation,
+     serviceModeFilter,
++    entityKindFilter,
+     verifiedOnly,
+     availableNow,
+     radiusKm,
+@@ -160,6 +164,7 @@ function MarketplaceApp() {
+         categoryId: selectedCategoryId,
+         locationId: selectedLocation?.location.id,
+         serviceMode: serviceModeFilter,
++        entityKind: entityKindFilter === 'all' ? undefined : entityKindFilter,
+         verifiedOnly,
+         availableNow,
+         radiusKm,
+@@ -316,11 +321,11 @@ function MarketplaceApp() {
+         }}
+       />
+ 
+-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:py-7 space-y-6">
++      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 pb-24 md:py-7 space-y-4 sm:space-y-6 overflow-x-hidden">
+         {activeTab === 'discover' && (
+           <>
+             {/* Search & Location Strip */}
+-            <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-3.5 sm:p-4 space-y-3">
++            <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-3 sm:p-4 space-y-3">
+               <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CC0B1]">
+                   <span>{lang === 'bn' ? 'আপনার নিকটতম এলাকা:' : 'Nearest areas to you:'}</span>
+@@ -329,7 +334,7 @@ function MarketplaceApp() {
+                       key={item.location.id}
+                       type="button"
+                       onClick={() => setSelectedLocation(item)}
+-                      className="text-[#6EE7B7] hover:text-white underline underline-offset-4 font-medium"
++                      className="text-[#6EE7B7] hover:text-white underline underline-offset-4 font-medium min-h-[36px]"
+                       title={`প্রায় ${distanceKm.toFixed(1)} কিমি দূরে`}
+                     >
+                       {item.location.nameBn} ({distanceKm < 1 ? '১ কিমির কম' : `${distanceKm.toFixed(1)} কিমি`})
+@@ -342,19 +347,19 @@ function MarketplaceApp() {
+                   <button
+                     type="button"
+                     onClick={handleRequestGps}
+-                    className="px-2.5 py-1 rounded-lg border border-[#26785F] text-[#B7F2DD] hover:bg-[#133A2C] inline-flex items-center gap-1"
++                    className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#26785F] text-[#B7F2DD] hover:bg-[#133A2C] inline-flex items-center gap-1"
+                   >
+                     <MapIcon className="w-3.5 h-3.5" />
+                     {lang === 'bn' ? 'আমার কাছাকাছি এলাকা' : 'Use my location'}
+                   </button>
+                 </div>
+ 
+-                <div className="flex items-center gap-2">
++                <div className="flex items-center gap-2 flex-wrap">
+                   {!currentUser && (
+                     <button
+                       type="button"
+                       onClick={() => openAuth('creator')}
+-                      className="px-2.5 py-1 text-xs font-semibold text-amber-200 bg-[#9A3D12]/35 border border-[#C25A27]/50 rounded-lg hover:bg-[#9A3D12]/60 inline-flex items-center gap-1.5 whitespace-nowrap"
++                      className="min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-amber-200 bg-[#9A3D12]/35 border border-[#C25A27]/50 rounded-lg hover:bg-[#9A3D12]/60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                     >
+                       <Shield className="w-3.5 h-3.5 text-amber-300" />
+                       <span>{lang === 'bn' ? 'অ্যাডমিন / ক্রিয়েটর তৈরি' : 'Create Admin'}</span>
+@@ -363,7 +368,7 @@ function MarketplaceApp() {
+                   <button
+                     type="button"
+                     onClick={() => setLang((prev) => (prev === 'bn' ? 'en' : 'bn'))}
+-                    className="px-3 py-1 text-xs font-semibold text-[#F1F7F4] bg-[#9A3D12] hover:bg-[#B44B18] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
++                    className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#F1F7F4] bg-[#9A3D12] hover:bg-[#B44B18] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                   >
+                     <Languages className="w-3.5 h-3.5" />
+                     <span>{lang === 'bn' ? 'English' : 'বাংলা'}</span>
+@@ -376,7 +381,7 @@ function MarketplaceApp() {
+                   <label htmlFor="service-search-input" className="sr-only">
+                     সেবা বা কর্মীর নাম খুঁজুন
+                   </label>
+-                  <Search className="w-4 h-4 text-[#6EE7B7] absolute left-3 top-3 pointer-events-none" />
++                  <Search className="w-4 h-4 text-[#6EE7B7] absolute left-3 top-3.5 pointer-events-none" />
+                   <input
+                     id="service-search-input"
+                     type="text"
+@@ -387,7 +392,7 @@ function MarketplaceApp() {
+                         ? 'কী সেবা প্রয়োজন? (মিস্ত্রি, ফটোকপি, এসি, প্রিন্টিং...)'
+                         : 'Search mistri, photocopy, photo studio, AC repair...'
+                     }
+-                    className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#081D16] border border-[#1E4A3A] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:ring-2 focus:ring-emerald-400/25 focus:border-emerald-400"
++                    className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-[#081D16] border border-[#1E4A3A] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:ring-2 focus:ring-emerald-400/25 focus:border-emerald-400"
+                   />
+                 </div>
+                 <div className="md:col-span-7">
+@@ -399,11 +404,11 @@ function MarketplaceApp() {
+               </div>
+             </section>
+ 
+-            {/* Illustrated Hero Banner (Matching & Elevating Reference Screenshot) */}
+-            <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[215px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
++            {/* Illustrated Hero Banner (Using Bundled Bangladeshi Services Banner) */}
++            <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[200px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
+               {!heroImgFailed && (
+                 <img
+-                  src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"
++                  src={heroBannerImg}
+                   alt={
+                     lang === 'bn'
+                       ? 'বাংলাদেশের স্থানীয় মিস্ত্রি ও ডিজিটাল সার্ভিস দোকান'
+@@ -416,10 +421,10 @@ function MarketplaceApp() {
+               )}
+               <div
+                 aria-hidden="true"
+-                className="absolute inset-0 bg-gradient-to-r from-[#05150F]/95 via-[#071D15]/82 to-[#061812]/25"
++                className="absolute inset-0 bg-gradient-to-r from-[#05150F]/95 via-[#071D15]/84 to-[#061812]/35"
+               />
+ 
+-              <div className="relative z-10 p-5 sm:p-8 max-w-2xl space-y-3">
++              <div className="relative z-10 p-4 sm:p-8 max-w-2xl space-y-2.5 sm:space-y-3">
+                 <div className="text-xs font-semibold text-[#6EE7B7]">
+                   {selectedLocation
+                     ? selectedLocation.displayBn
+@@ -428,7 +433,7 @@ function MarketplaceApp() {
+                       : 'All Bangladesh · Home & Shop Services'}
+                 </div>
+ 
+-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
++                <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-snug sm:leading-tight [text-wrap:balance]">
+                   {lang === 'bn'
+                     ? selectedLocation
+                       ? `${selectedLocation.location.nameBn}-এ বিশ্বস্ত লোকাল সেবা`
+@@ -451,14 +456,14 @@ function MarketplaceApp() {
+                       const el = document.getElementById('discovery-results-section');
+                       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                     }}
+-                    className="px-4 py-2 text-xs sm:text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors"
++                    className="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors"
+                   >
+                     {lang === 'bn' ? 'কাছাকাছি সেবা দেখুন' : 'Browse Providers'}
+                   </button>
+                   <button
+                     type="button"
+                     onClick={() => setViewMode((v) => (v === 'map' ? 'list' : 'map'))}
+-                    className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors inline-flex items-center gap-1.5"
++                    className="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors inline-flex items-center gap-1.5"
+                   >
+                     <MapIcon className="w-3.5 h-3.5" />
+                     <span>{viewMode === 'map' ? (lang === 'bn' ? 'তালিকা দেখুন' : 'List View') : (lang === 'bn' ? 'ম্যাপ দেখুন' : 'Map View')}</span>
+@@ -471,12 +476,12 @@ function MarketplaceApp() {
+             <button
+               type="button"
+               onClick={() => setAiOpen(true)}
+-              className="w-full rounded-2xl bg-gradient-to-r from-[#0E4434] via-[#135542] to-[#17624C] border border-[#26785F] hover:border-[#6EE7B7]/60 p-4 sm:p-5 flex items-center gap-4 text-left transition-colors group"
++              className="w-full rounded-2xl bg-gradient-to-r from-[#0E4434] via-[#135542] to-[#17624C] border border-[#26785F] hover:border-[#6EE7B7]/60 p-3.5 sm:p-5 flex items-center gap-3.5 sm:gap-4 text-left transition-colors group"
+             >
+-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#6EE7B7]/40 bg-[#08291E] flex items-center justify-center shrink-0">
++              <div className="w-13 h-13 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#6EE7B7]/40 bg-[#08291E] flex items-center justify-center shrink-0">
+                 {!badgeImgFailed ? (
+                   <img
+-                    src="/src/assets/images/assistant_badge_art_1795913188618.jpg"
++                    src={assistantBadgeImg}
+                     alt="Sheba Assistant Emblem"
+                     referrerPolicy="no-referrer"
+                     onError={() => setBadgeImgFailed(true)}
+@@ -694,41 +699,67 @@ function MarketplaceApp() {
+                 </div>
+               </div>
+ 
+-              <div className="bg-[#0D261D] border border-[#1B4636] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+-                {/* Service Location Mode Segmented Control */}
+-                <div className="flex flex-wrap items-center gap-1 bg-[#081D16] border border-[#194233] p-1 rounded-xl text-xs font-semibold">
+-                  {(
+-                    [
+-                      { id: 'all', label: 'সব ধরনের সেবা' },
+-                      { id: 'home', label: 'বাসায় এসে কাজ করবে' },
+-                      { id: 'shop', label: 'দোকানে গিয়ে করাব' },
+-                      { id: 'both', label: 'উভয় ধরনের সার্ভিস' },
+-                    ] as const
+-                  ).map((opt) => (
+-                    <button
+-                      key={opt.id}
+-                      type="button"
+-                      onClick={() => setServiceModeFilter(opt.id)}
+-                      className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+-                        serviceModeFilter === opt.id
+-                          ? 'bg-[#7DE0C1] text-[#05241B]'
+-                          : 'text-[#9CC0B1] hover:text-white'
+-                      }`}
+-                    >
+-                      {opt.label}
+-                    </button>
+-                  ))}
++              <div className="bg-[#0D261D] border border-[#1B4636] rounded-2xl p-3 space-y-2.5">
++                <div className="flex flex-wrap items-center justify-between gap-2.5">
++                  {/* Service Location Mode Segmented Control */}
++                  <div className="flex flex-wrap items-center gap-1 bg-[#081D16] border border-[#194233] p-1 rounded-xl text-xs font-semibold">
++                    {(
++                      [
++                        { id: 'all', label: 'সব ধরনের সেবা' },
++                        { id: 'home', label: 'বাসায় এসে কাজ করবে' },
++                        { id: 'shop', label: 'দোকানে গিয়ে করাব' },
++                        { id: 'both', label: 'উভয় ধরনের সার্ভিস' },
++                      ] as const
++                    ).map((opt) => (
++                      <button
++                        key={opt.id}
++                        type="button"
++                        onClick={() => setServiceModeFilter(opt.id)}
++                        className={`min-h-[36px] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
++                          serviceModeFilter === opt.id
++                            ? 'bg-[#7DE0C1] text-[#05241B]'
++                            : 'text-[#9CC0B1] hover:text-white'
++                        }`}
++                      >
++                        {opt.label}
++                      </button>
++                    ))}
++                  </div>
++
++                  {/* Provider / Shop Gallery Filter */}
++                  <div className="flex flex-wrap items-center gap-1 bg-[#081D16] border border-[#194233] p-1 rounded-xl text-xs font-semibold">
++                    {(
++                      [
++                        { id: 'all', label: lang === 'bn' ? 'সব প্রোফাইল' : 'All' },
++                        { id: 'shop', label: lang === 'bn' ? 'দোকান ও গ্যালারি' : 'Shops & Gallery' },
++                        { id: 'worker', label: lang === 'bn' ? 'স্বতন্ত্র কর্মী' : 'Workers' },
++                      ] as const
++                    ).map((opt) => (
++                      <button
++                        key={opt.id}
++                        type="button"
++                        onClick={() => setEntityKindFilter(opt.id)}
++                        className={`min-h-[36px] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
++                          entityKindFilter === opt.id
++                            ? 'bg-[#9A3D12] text-white'
++                            : 'text-[#9CC0B1] hover:text-white'
++                        }`}
++                      >
++                        {opt.label}
++                      </button>
++                    ))}
++                  </div>
+                 </div>
+ 
+                 {/* Extra Filters */}
+-                <div className="flex flex-wrap items-center gap-3 text-xs">
++                <div className="flex flex-wrap items-center gap-3 text-xs pt-1 border-t border-[#183F30]">
+                   <select
+                     aria-label="দূরত্ব ফিল্টার"
+                     value={radiusKm ?? ''}
+                     onChange={(e) =>
+                       setRadiusKm(e.target.value ? Number(e.target.value) : undefined)
+                     }
+-                    className="px-2.5 py-1.5 bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
++                    className="min-h-[38px] px-2.5 py-1.5 bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
+                   >
+                     <option value="">যেকোনো দূরত্ব</option>
+                     <option value="1">১ কিমি</option>
+@@ -739,7 +770,7 @@ function MarketplaceApp() {
+                     <option value="50">৫০ কিমি</option>
+                   </select>
+ 
+-                  <label className="flex items-center gap-1.5 text-[#D6EAE1] cursor-pointer">
++                  <label className="min-h-[38px] flex items-center gap-1.5 text-[#D6EAE1] cursor-pointer">
+                     <input
+                       type="checkbox"
+                       checked={verifiedOnly}
+@@ -749,7 +780,7 @@ function MarketplaceApp() {
+                     <span>যাচাইকৃত</span>
+                   </label>
+ 
+-                  <label className="flex items-center gap-1.5 text-[#D6EAE1] cursor-pointer">
++                  <label className="min-h-[38px] flex items-center gap-1.5 text-[#D6EAE1] cursor-pointer">
+                     <input
+                       type="checkbox"
+                       checked={availableNow}
+@@ -790,7 +821,7 @@ function MarketplaceApp() {
+                         setUserPanelSubTab('contributions');
+                         setActiveTab('user_panel');
+                       }}
+-                      className="px-4 py-2 text-xs font-bold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-xl"
++                      className="min-h-[44px] px-4 py-2 text-xs font-bold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-xl"
+                     >
+                       {lang === 'bn' ? 'নতুন কর্মী / দোকান যুক্ত করুন' : 'Add Worker / Shop'}
+                     </button>
+@@ -801,11 +832,12 @@ function MarketplaceApp() {
+                         setSelectedCategoryId('');
+                         setSelectedLocation(null);
+                         setServiceModeFilter('all');
++                        setEntityKindFilter('all');
+                         setVerifiedOnly(false);
+                         setAvailableNow(false);
+                         setRadiusKm(undefined);
+                       }}
+-                      className="px-4 py-2 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-xl"
++                      className="min-h-[44px] px-4 py-2 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-xl"
+                     >
+                       {lang === 'bn' ? 'সব ফিল্টার রিসেট করুন' : 'Reset Filters'}
+                     </button>
+diff --git a/src/components/AdminDashboard.tsx b/src/components/AdminDashboard.tsx
+index 2597866..67aa122 100644
+--- a/src/components/AdminDashboard.tsx
++++ b/src/components/AdminDashboard.tsx
+@@ -1,4 +1,4 @@
+-import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users } from 'lucide-react';
++import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, Image as ImageIcon, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users, X } from 'lucide-react';
+ import { useEffect, useState } from 'react';
+ import { api } from '../lib/api';
+ import type {
+@@ -111,6 +111,12 @@ export function AdminDashboard({
+   const [ntcPinned, setNtcPinned] = useState(false);
+   const [ntcActive, setNtcActive] = useState(true);
+ 
++  // Admin Provider/Shop Gallery Modal state
++  const [galleryTarget, setGalleryTarget] = useState<ProviderProfile | null>(null);
++  const [galleryLogo, setGalleryLogo] = useState('');
++  const [galleryCover, setGalleryCover] = useState('');
++  const [gallerySaving, setGallerySaving] = useState(false);
++
+   useEffect(() => {
+     setSection(initialSection);
+   }, [initialSection]);
+@@ -242,6 +248,53 @@ export function AdminDashboard({
+     try{await api.adminUpdateProvider(p.id,{displayName:name,phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc,bioBn:bio,experienceYears:Number(years)||0,skills:skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:hours,availableNow:available.toLowerCase()==='yes',maxTravelRadiusKm:Number(radius)||0});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
+   }
+ 
++  function openAdminProviderGallery(p: ProviderProfile) {
++    setError('');
++    setNotice('');
++    setGalleryTarget(p);
++    setGalleryLogo(p.logoDataUrl || '');
++    setGalleryCover(p.coverDataUrl || '');
++  }
++
++  function handleAdminGalleryFile(file: File | undefined, kind: 'logo' | 'cover', reset: () => void) {
++    if (!file) return;
++    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 900 * 1024) {
++      setError('JPG, PNG বা WebP ছবি দিন; প্রতিটি ফাইলের সাইজ সর্বোচ্চ ৯০০ KB হতে হবে।');
++      reset();
++      return;
++    }
++    const reader = new FileReader();
++    reader.onload = () => {
++      if (typeof reader.result === 'string') {
++        if (kind === 'logo') setGalleryLogo(reader.result);
++        else setGalleryCover(reader.result);
++        setError('');
++      }
++    };
++    reader.onerror = () => setError('ছবি পড়া যায়নি।');
++    reader.readAsDataURL(file);
++  }
++
++  async function saveAdminProviderGallery() {
++    if (!galleryTarget) return;
++    setGallerySaving(true);
++    setError('');
++    try {
++      await api.adminUpdateProvider(galleryTarget.id, {
++        logoDataUrl: galleryLogo || null,
++        coverDataUrl: galleryCover || null,
++      });
++      setNotice(`${galleryTarget.displayName}-এর গ্যালারি ছবি হালনাগাদ হয়েছে।`);
++      setGalleryTarget(null);
++      onRefreshCatalog();
++      loadAdminData();
++    } catch (err: unknown) {
++      setError(err instanceof Error ? err.message : 'গ্যালারি সংরক্ষণ ব্যর্থ হয়েছে।');
++    } finally {
++      setGallerySaving(false);
++    }
++  }
++
+   async function handleCreateWorker(e: React.FormEvent) {
+     e.preventDefault();
+     setError('');
+@@ -739,6 +792,7 @@ export function AdminDashboard({
+                       </span>
+                     </td>
+                     <td className="px-4 py-3 text-right space-x-1.5">
++                      <button type="button" onClick={()=>openAdminProviderGallery(p)} className="px-2.5 py-1 bg-[#081D16] text-amber-200 border border-amber-500/40 rounded-md text-[11px] font-semibold inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> গ্যালারি</button>
+                       <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
+ 
+                       <button
+@@ -779,6 +833,120 @@ export function AdminDashboard({
+               </tbody>
+             </table>
+           </div>
++
++          {galleryTarget && (
++            <div
++              role="dialog"
++              aria-modal="true"
++              aria-label={`${galleryTarget.displayName} গ্যালারি সম্পাদনা`}
++              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
++            >
++              <div className="bg-[#0D261D] border border-[#235643] rounded-2xl max-w-lg w-full p-5 space-y-4 text-[#F1F7F4]">
++                <div className="flex items-center justify-between gap-3 border-b border-[#1A4234] pb-3">
++                  <div>
++                    <h4 className="text-base font-bold text-[#F1F7F4]">
++                      দোকান / কর্মী গ্যালারি: {galleryTarget.displayName}
++                    </h4>
++                    <p className="text-[11px] text-[#9CC0B1]">
++                      JPG, PNG বা WebP (সর্বোচ্চ ৯০০ KB)
++                    </p>
++                  </div>
++                  <button
++                    type="button"
++                    aria-label="গ্যালারি বন্ধ করুন"
++                    onClick={() => setGalleryTarget(null)}
++                    className="p-1.5 text-[#9CC0B1] hover:text-white rounded-lg"
++                  >
++                    <X className="w-4 h-4" />
++                  </button>
++                </div>
++
++                <div className="space-y-3">
++                  <div className="h-32 w-full rounded-xl overflow-hidden border border-[#235643] bg-[#081D16] flex items-center justify-center">
++                    {galleryCover ? (
++                      <img src={galleryCover} alt="কভার প্রিভিউ" className="w-full h-full object-cover" />
++                    ) : (
++                      <span className="text-xs text-[#8BB3A3]">কোনো কভার ফটো নেই</span>
++                    )}
++                  </div>
++                  <div className="flex flex-wrap items-center justify-between gap-2">
++                    <input
++                      id="admin-provider-cover-input"
++                      type="file"
++                      accept="image/jpeg,image/png,image/webp"
++                      onChange={(e) => {
++                        const el = e.currentTarget;
++                        handleAdminGalleryFile(el.files?.[0], 'cover', () => {
++                          el.value = '';
++                        });
++                      }}
++                      className="text-xs text-[#C7DFD4] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-[#235643] file:bg-[#081D16] file:text-[#7DE0C1]"
++                    />
++                    {galleryCover && (
++                      <button
++                        type="button"
++                        onClick={() => setGalleryCover('')}
++                        className="text-xs text-rose-300 underline"
++                      >
++                        কভার সরান
++                      </button>
++                    )}
++                  </div>
++                </div>
++
++                <div className="flex items-center gap-4 pt-2 border-t border-[#1A4234]">
++                  <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#287D62] bg-[#081D16] flex items-center justify-center shrink-0">
++                    {galleryLogo ? (
++                      <img src={galleryLogo} alt="লোগো প্রিভিউ" className="w-full h-full object-cover" />
++                    ) : (
++                      <span className="text-xs text-[#8BB3A3]">লোগো নেই</span>
++                    )}
++                  </div>
++                  <div className="space-y-1.5 flex-1 min-w-0">
++                    <input
++                      id="admin-provider-logo-input"
++                      type="file"
++                      accept="image/jpeg,image/png,image/webp"
++                      onChange={(e) => {
++                        const el = e.currentTarget;
++                        handleAdminGalleryFile(el.files?.[0], 'logo', () => {
++                          el.value = '';
++                        });
++                      }}
++                      className="w-full text-xs text-[#C7DFD4] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-[#235643] file:bg-[#081D16] file:text-[#7DE0C1]"
++                    />
++                    {galleryLogo && (
++                      <button
++                        type="button"
++                        onClick={() => setGalleryLogo('')}
++                        className="text-xs text-rose-300 underline"
++                      >
++                        লোগো সরান
++                      </button>
++                    )}
++                  </div>
++                </div>
++
++                <div className="flex justify-end gap-2 pt-2">
++                  <button
++                    type="button"
++                    onClick={() => setGalleryTarget(null)}
++                    className="px-4 py-2 text-xs font-semibold text-[#C7DFD4] bg-[#081D16] border border-[#235643] rounded-xl"
++                  >
++                    বাতিল
++                  </button>
++                  <button
++                    type="button"
++                    disabled={gallerySaving}
++                    onClick={saveAdminProviderGallery}
++                    className="px-4 py-2 text-xs font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl disabled:opacity-60"
++                  >
++                    {gallerySaving ? 'সংরক্ষণ হচ্ছে...' : 'গ্যালারি সংরক্ষণ করুন'}
++                  </button>
++                </div>
++              </div>
++            </div>
++          )}
+         </div>
+       )}
+ 
+diff --git a/src/components/Header.tsx b/src/components/Header.tsx
+index 40c3348..7c889b0 100644
+--- a/src/components/Header.tsx
++++ b/src/components/Header.tsx
+@@ -37,12 +37,12 @@ export function Header({
+ 
+   return (
+     <header className="sticky top-0 z-40 bg-[#071D15]/95 backdrop-blur-md border-b border-[#194233]">
+-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-6">
++      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
+         {/* Zone 1: Brand mark + single-line title */}
+         <button
+           type="button"
+           onClick={() => onSelectTab('discover')}
+-          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-emerald-400 rounded-md"
++          className="flex items-center gap-2 whitespace-nowrap min-w-0 shrink text-left focus-visible:outline-2 focus-visible:outline-emerald-400 rounded-md"
+         >
+           <img
+             src="/assets/aistudio/Charu_Logo_bb9943f1.jpeg"
+@@ -50,7 +50,7 @@ export function Header({
+             referrerPolicy="no-referrer"
+             className="w-8 h-8 rounded-lg object-cover border border-amber-400/50 bg-[#0D261D] shrink-0"
+           />
+-          <span className="text-base sm:text-lg font-bold tracking-tight text-[#F1F7F4] whitespace-nowrap shrink-0">
++          <span className="text-sm sm:text-lg font-bold tracking-tight text-[#F1F7F4] whitespace-nowrap truncate max-w-[155px] sm:max-w-none">
+             {lang === 'bn' ? 'সেবা বন্ধু (চারু)' : 'SEBA BONDHU (CHARU)'}
+           </span>
+         </button>
+@@ -77,13 +77,13 @@ export function Header({
+         </nav>
+ 
+         {/* Zone 3: 1 primary action */}
+-        <div className="flex items-center gap-2.5 shrink-0">
++        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+           {currentUser ? (
+             <button
+               type="button"
+               onClick={onLogout}
+               title={currentUser.fullName}
+-              className="px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#F1F7F4] bg-[#133A2C] border border-[#245C47] rounded-xl hover:bg-[#194B39] transition-colors whitespace-nowrap shrink-0 max-w-[180px] truncate"
++              className="min-h-[38px] px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-[#F1F7F4] bg-[#133A2C] border border-[#245C47] rounded-xl hover:bg-[#194B39] transition-colors whitespace-nowrap shrink-0 max-w-[140px] sm:max-w-[180px] truncate"
+             >
+               {lang === 'bn' ? 'লগআউট' : 'Logout'} · {currentUser.fullName.split(' ')[0]}
+             </button>
+@@ -91,7 +91,7 @@ export function Header({
+             <button
+               type="button"
+               onClick={onOpenAuth}
+-              className="px-4 py-2 text-xs sm:text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors whitespace-nowrap shrink-0"
++              className="min-h-[38px] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors whitespace-nowrap shrink-0"
+             >
+               {lang === 'bn' ? 'লগইন / নিবন্ধন' : 'Sign in / Register'}
+             </button>
+@@ -101,7 +101,7 @@ export function Header({
+             type="button"
+             aria-label="মেনু খুলুন"
+             onClick={() => setMobileOpen((prev) => !prev)}
+-            className="md:hidden p-2 rounded-lg text-[#C7DFD4] hover:bg-[#123629]"
++            className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[#C7DFD4] hover:bg-[#123629]"
+           >
+             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+           </button>
+diff --git a/src/components/MobileBottomNav.tsx b/src/components/MobileBottomNav.tsx
+index 90e7553..71ac139 100644
+--- a/src/components/MobileBottomNav.tsx
++++ b/src/components/MobileBottomNav.tsx
+@@ -61,7 +61,7 @@ export function MobileBottomNav({
+   return (
+     <nav
+       aria-label={lang === 'bn' ? 'মোবাইল নেভিগেশন' : 'Mobile Navigation'}
+-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-[#071D15]/95 backdrop-blur-md border-t border-[#194233] grid grid-cols-5 items-center px-1"
++      className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#071D15]/95 backdrop-blur-md border-t border-[#194233] grid grid-cols-5 items-center px-1"
+     >
+       {items.map((item) => {
+         const Icon = item.icon;
+diff --git a/src/components/ProviderCard.tsx b/src/components/ProviderCard.tsx
+index 1d695b6..7df731a 100644
+--- a/src/components/ProviderCard.tsx
++++ b/src/components/ProviderCard.tsx
+@@ -1,4 +1,5 @@
+ import { Bookmark, CheckCircle2, Clock, Home, MapPin, Star, Store } from 'lucide-react';
++import { useState } from 'react';
+ import type { ProviderProfile, ServiceCategory } from '../lib/types';
+ 
+ interface ProviderCardProps {
+@@ -16,6 +17,9 @@ export function ProviderCard({
+   isSaved = false,
+   onToggleSave,
+ }: ProviderCardProps) {
++  const [coverFailed, setCoverFailed] = useState(false);
++  const [logoFailed, setLogoFailed] = useState(false);
++
+   const catNames = categories
+     .filter((c) => provider.categoryIds.includes(c.id))
+     .map((c) => c.nameBn)
+@@ -36,14 +40,41 @@ export function ProviderCard({
+     .join('');
+ 
+   return (
+-    <article className="bg-[#0D261D] border border-[#1B4636] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#34D399]/60 transition-colors">
+-      <div className="space-y-3">
+-        {/* Top Row: Avatar + Name + Verified + Bookmark */}
+-        <div className="flex items-start gap-3.5">
+-          <div className="w-12 h-12 rounded-xl bg-[#143D2F] border border-[#24614B] text-[#6EE7B7] flex items-center justify-center text-sm font-bold shrink-0">
+-            {initials || 'সে'}
+-          </div>
+-          <div className="min-w-0 flex-1">
++    <article className="bg-[#0D261D] border border-[#1B4636] rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#34D399]/60 transition-colors">
++      {provider.coverDataUrl && !coverFailed && (
++        <div className="relative h-32 w-full bg-[#081D16] border-b border-[#183F30]">
++          <img
++            src={provider.coverDataUrl}
++            alt={`${provider.displayName} কভার ফটো`}
++            referrerPolicy="no-referrer"
++            onError={() => setCoverFailed(true)}
++            className="w-full h-full object-cover"
++          />
++          <div
++            aria-hidden="true"
++            className="absolute inset-0 bg-gradient-to-t from-[#0D261D]/80 via-transparent to-transparent"
++          />
++        </div>
++      )}
++
++      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
++        <div className="space-y-3">
++          {/* Top Row: Logo/Avatar + Name + Verified + Bookmark */}
++          <div className="flex items-start gap-3.5">
++            <div className="w-12 h-12 rounded-xl bg-[#143D2F] border border-[#24614B] text-[#6EE7B7] flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
++              {provider.logoDataUrl && !logoFailed ? (
++                <img
++                  src={provider.logoDataUrl}
++                  alt={`${provider.displayName} লোগো`}
++                  referrerPolicy="no-referrer"
++                  onError={() => setLogoFailed(true)}
++                  className="w-full h-full object-cover"
++                />
++              ) : (
++                initials || 'সে'
++              )}
++            </div>
++            <div className="min-w-0 flex-1">
+             <div className="flex items-center justify-between gap-2">
+               <div className="flex items-center gap-1.5 min-w-0">
+                 <h3 className="text-base font-bold text-[#F1F7F4] truncate">{provider.displayName}</h3>
+@@ -153,6 +184,7 @@ export function ProviderCard({
+           প্রোফাইল ও বুকিং
+         </button>
+       </div>
++      </div>
+     </article>
+   );
+ }
+diff --git a/src/components/ProviderDetailModal.tsx b/src/components/ProviderDetailModal.tsx
+index bf48f20..ed1c68f 100644
+--- a/src/components/ProviderDetailModal.tsx
++++ b/src/components/ProviderDetailModal.tsx
+@@ -225,29 +225,56 @@ export function ProviderDetailModal({
+     >
+       <div className="bg-[#0D261D] border border-[#235643] rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto text-[#F1F7F4]">
+         <div className="sticky top-0 z-10 bg-[#091D16] border-b border-[#1C4837] px-6 py-4 flex items-center justify-between gap-4">
+-          <div>
+-            <div className="flex items-center gap-2">
+-              <h2 className="text-lg font-bold text-[#F1F7F4]">{provider.displayName}</h2>
+-              {provider.verificationStatus === 'verified' && (
+-                <CheckCircle2 className="w-4 h-4 text-[#34D399]" aria-label="Verified" />
+-              )}
+-            </div>
+-            <div className="text-xs text-[#9CC0B1] mt-0.5">
+-              {provider.entityKind === 'shop' ? 'দোকান / ওয়ার্কশপ' : 'কর্মী / মিস্ত্রি'} ·{' '}
+-              {provider.experienceYears} বছরের অভিজ্ঞতা ·{' '}
+-              {provider.verificationStatus === 'verified' ? 'অ্যাডমিন যাচাইকৃত' : 'যাচাই প্রক্রিয়াধীন'}
++          <div className="flex items-center gap-3 min-w-0">
++            {activeProvider.logoDataUrl && (
++              <img
++                src={activeProvider.logoDataUrl}
++                alt={`${activeProvider.displayName} লোগো`}
++                referrerPolicy="no-referrer"
++                className="w-11 h-11 rounded-xl object-cover border border-[#287D62] bg-[#081D16] shrink-0"
++              />
++            )}
++            <div className="min-w-0">
++              <div className="flex items-center gap-2">
++                <h2 className="text-lg font-bold text-[#F1F7F4] truncate">{activeProvider.displayName}</h2>
++                {activeProvider.verificationStatus === 'verified' && (
++                  <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0" aria-label="Verified" />
++                )}
++              </div>
++              <div className="text-xs text-[#9CC0B1] mt-0.5">
++                {activeProvider.entityKind === 'shop' ? 'দোকান / ওয়ার্কশপ' : 'কর্মী / মিস্ত্রি'} ·{' '}
++                {activeProvider.experienceYears} বছরের অভিজ্ঞতা ·{' '}
++                {activeProvider.verificationStatus === 'verified' ? 'অ্যাডমিন যাচাইকৃত' : 'যাচাই প্রক্রিয়াধীন'}
++              </div>
+             </div>
+           </div>
+           <button
+             type="button"
+             aria-label="প্রোফাইল বন্ধ করুন"
+             onClick={onClose}
+-            className="p-2 text-[#9CC0B1] hover:text-white rounded-lg"
++            className="p-2 text-[#9CC0B1] hover:text-white rounded-lg shrink-0"
+           >
+             <X className="w-5 h-5" />
+           </button>
+         </div>
+ 
++        {activeProvider.coverDataUrl && (
++          <div className="px-6 pt-5">
++            <div className="relative h-40 sm:h-52 w-full rounded-xl overflow-hidden border border-[#1E4A3A] bg-[#081D16]">
++              <img
++                src={activeProvider.coverDataUrl}
++                alt={`${activeProvider.displayName} কভার ফটো`}
++                referrerPolicy="no-referrer"
++                className="w-full h-full object-cover"
++              />
++              <div
++                aria-hidden="true"
++                className="absolute inset-0 bg-gradient-to-t from-[#061812]/65 via-transparent to-transparent"
++              />
++            </div>
++          </div>
++        )}
++
+         <div className="p-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
+           {/* Left Column: Profile Info & Verified Reviews */}
+           <div className="lg:col-span-2 space-y-5">
+diff --git a/src/components/ProviderWorkspace.tsx b/src/components/ProviderWorkspace.tsx
+index fe202e6..0fe4979 100644
+--- a/src/components/ProviderWorkspace.tsx
++++ b/src/components/ProviderWorkspace.tsx
+@@ -1,4 +1,4 @@
+-import { Save } from 'lucide-react';
++import { Image as ImageIcon, Save, Store, Trash2 } from 'lucide-react';
+ import { useEffect, useState } from 'react';
+ import { api } from '../lib/api';
+ import type { ProviderProfile, ServiceCategory, ServiceLocationType, UserAccount } from '../lib/types';
+@@ -27,8 +27,11 @@ export function ProviderWorkspace({
+   const [openingHours, setOpeningHours] = useState('');
+   const [availableNow, setAvailableNow] = useState(true);
+   const [selectedCats, setSelectedCats] = useState<string[]>([]);
++  const [logoDataUrl, setLogoDataUrl] = useState('');
++  const [coverDataUrl, setCoverDataUrl] = useState('');
+   const [saving, setSaving] = useState(false);
+   const [msg, setMsg] = useState('');
++  const [galleryError, setGalleryError] = useState('');
+ 
+   useEffect(() => {
+     if (!providerProfile) return;
+@@ -41,6 +44,9 @@ export function ProviderWorkspace({
+     setOpeningHours(providerProfile.openingHours);
+     setAvailableNow(providerProfile.availableNow);
+     setSelectedCats(providerProfile.categoryIds);
++    setLogoDataUrl(providerProfile.logoDataUrl || '');
++    setCoverDataUrl(providerProfile.coverDataUrl || '');
++    setGalleryError('');
+   }, [providerProfile]);
+ 
+   if (!currentUser) {
+@@ -72,11 +78,31 @@ export function ProviderWorkspace({
+     );
+   }
+ 
++  function handleGalleryFileSelect(file: File | undefined, target: 'logo' | 'cover', resetInput: () => void) {
++    if (!file) return;
++    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 900 * 1024) {
++      setGalleryError('JPG, PNG বা WebP ছবি দিন; প্রতিটি ফাইলের সাইজ সর্বোচ্চ ৯০০ KB হতে হবে।');
++      resetInput();
++      return;
++    }
++    const reader = new FileReader();
++    reader.onload = () => {
++      if (typeof reader.result === 'string') {
++        if (target === 'logo') setLogoDataUrl(reader.result);
++        else setCoverDataUrl(reader.result);
++        setGalleryError('');
++      }
++    };
++    reader.onerror = () => setGalleryError('ছবি পড়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
++    reader.readAsDataURL(file);
++  }
++
+   async function handleSave(e: React.FormEvent) {
+     e.preventDefault();
+     if (!providerProfile) return;
+     setSaving(true);
+     setMsg('');
++    setGalleryError('');
+     try {
+       await api.updateProvider(providerProfile.id, {
+         displayName,
+@@ -88,11 +114,13 @@ export function ProviderWorkspace({
+         openingHours,
+         availableNow,
+         categoryIds: selectedCats.length > 0 ? selectedCats : providerProfile.categoryIds,
++        logoDataUrl: logoDataUrl || null,
++        coverDataUrl: coverDataUrl || null,
+       });
+-      setMsg('প্রোফাইল ও সেবার ধরন সফলভাবে সংরক্ষিত হয়েছে।');
++      setMsg('প্রোফাইল, গ্যালারি ছবি ও সেবার ধরন সফলভাবে সংরক্ষিত হয়েছে।');
+       onUpdated();
+     } catch (err: unknown) {
+-      setMsg(err instanceof Error ? err.message : 'সংরক্ষণ ব্যর্থ হয়েছে।');
++      setGalleryError(err instanceof Error ? err.message : 'সংরক্ষণ ব্যর্থ হয়েছে।');
+     } finally {
+       setSaving(false);
+     }
+@@ -102,7 +130,7 @@ export function ProviderWorkspace({
+     <div className="max-w-3xl bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-6 space-y-5">
+       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1A4234] pb-4">
+         <div>
+-          <h2 className="text-lg font-bold text-[#F1F7F4]">প্রোভাইডার / দোকান প্রোফাইল সেটিংস</h2>
++          <h2 className="text-lg font-bold text-[#F1F7F4]">প্রোভাইডার / দোকান প্রোফাইল ও গ্যালারি</h2>
+           <p className="text-xs text-[#9CC0B1] mt-0.5">
+             যাচাই অবস্থা:{' '}
+             <strong className="text-[#6EE7B7]">
+@@ -121,13 +149,121 @@ export function ProviderWorkspace({
+         </label>
+       </div>
+ 
++      {galleryError && (
++        <div className="p-3 text-xs font-medium bg-rose-950/75 border border-rose-500/40 text-rose-200 rounded-lg">
++          {galleryError}
++        </div>
++      )}
++
+       {msg && (
+         <div className="p-3 text-xs font-medium bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 rounded-lg">
+           {msg}
+         </div>
+       )}
+ 
+-      <form onSubmit={handleSave} className="space-y-4">
++      <form onSubmit={handleSave} className="space-y-5">
++        {/* Provider / Shop Profile Gallery */}
++        <section className="bg-[#081D16] border border-[#1B4636] rounded-2xl p-4 space-y-4">
++          <div className="flex flex-wrap items-center justify-between gap-2">
++            <div>
++              <h3 className="text-sm font-bold text-[#F1F7F4]">দোকান / প্রোফাইল গ্যালারি (Logo ও Cover Photo)</h3>
++              <p className="text-[11px] text-[#9CC0B1] mt-0.5">
++                JPG, PNG বা WebP ফরম্যাট (সর্বোচ্চ ৯০০ KB)। কেবল আপনার নিজস্ব দোকান ও অনুমোদিত অ্যাডমিন এই ছবি পরিবর্তন করতে পারবেন।
++              </p>
++            </div>
++          </div>
++
++          {/* Cover Photo Preview + Upload */}
++          <div className="space-y-2">
++            <div className="relative h-36 sm:h-44 w-full rounded-xl overflow-hidden border border-[#235643] bg-[#0D261D] flex items-center justify-center">
++              {coverDataUrl ? (
++                <img
++                  src={coverDataUrl}
++                  alt="দোকানের কভার ফটো প্রিভিউ"
++                  referrerPolicy="no-referrer"
++                  className="w-full h-full object-cover"
++                />
++              ) : (
++                <div className="text-center px-4 space-y-1">
++                  <ImageIcon className="w-7 h-7 text-[#6EE7B7]/70 mx-auto" />
++                  <div className="text-xs font-medium text-[#9CC0B1]">এখনো কভার ফটো যুক্ত করা হয়নি</div>
++                </div>
++              )}
++            </div>
++            <div className="flex flex-wrap items-center justify-between gap-2">
++              <div className="min-w-0 flex-1">
++                <label htmlFor="provider-cover-input" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
++                  দোকানের কভার ফটো নির্বাচন / পরিবর্তন করুন
++                </label>
++                <input
++                  id="provider-cover-input"
++                  type="file"
++                  accept="image/jpeg,image/png,image/webp"
++                  onChange={(e) => {
++                    const inputEl = e.currentTarget;
++                    handleGalleryFileSelect(inputEl.files?.[0], 'cover', () => {
++                      inputEl.value = '';
++                    });
++                  }}
++                  className="block w-full text-xs text-[#C7DFD4] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#235643] file:bg-[#0D261D] file:text-[#7DE0C1] file:font-semibold"
++                />
++              </div>
++              {coverDataUrl && (
++                <button
++                  type="button"
++                  onClick={() => setCoverDataUrl('')}
++                  className="px-3 py-1.5 text-xs font-semibold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded-lg hover:bg-rose-900/60 inline-flex items-center gap-1"
++                >
++                  <Trash2 className="w-3.5 h-3.5" />
++                  <span>কভার ফটো সরিয়ে দিন</span>
++                </button>
++              )}
++            </div>
++          </div>
++
++          {/* Shop Logo Preview + Upload */}
++          <div className="pt-3 border-t border-[#1A4234] flex flex-wrap items-center gap-4">
++            <div className="w-20 h-20 rounded-xl overflow-hidden border border-[#287D62] bg-[#0D261D] flex items-center justify-center shrink-0">
++              {logoDataUrl ? (
++                <img
++                  src={logoDataUrl}
++                  alt="দোকানের লোগো প্রিভিউ"
++                  referrerPolicy="no-referrer"
++                  className="w-full h-full object-cover"
++                />
++              ) : (
++                <Store className="w-8 h-8 text-[#6EE7B7]/80" />
++              )}
++            </div>
++            <div className="flex-1 min-w-[200px] space-y-2">
++              <label htmlFor="provider-logo-input" className="block text-xs font-semibold text-[#C7DFD4]">
++                দোকানের লোগো নির্বাচন / পরিবর্তন করুন
++              </label>
++              <input
++                id="provider-logo-input"
++                type="file"
++                accept="image/jpeg,image/png,image/webp"
++                onChange={(e) => {
++                  const inputEl = e.currentTarget;
++                  handleGalleryFileSelect(inputEl.files?.[0], 'logo', () => {
++                    inputEl.value = '';
++                  });
++                }}
++                className="block w-full text-xs text-[#C7DFD4] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#235643] file:bg-[#0D261D] file:text-[#7DE0C1] file:font-semibold"
++              />
++              {logoDataUrl && (
++                <button
++                  type="button"
++                  onClick={() => setLogoDataUrl('')}
++                  className="text-xs font-semibold text-rose-300 underline hover:text-rose-200 inline-flex items-center gap-1"
++                >
++                  <Trash2 className="w-3 h-3" />
++                  <span>লোগো সরিয়ে দিন</span>
++                </button>
++              )}
++            </div>
++          </div>
++        </section>
+         <div>
+           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রদর্শিত নাম / দোকানের নাম</label>
+           <input
+diff --git a/src/components/UserPanel.tsx b/src/components/UserPanel.tsx
+index bcb20cd..ea13413 100644
+--- a/src/components/UserPanel.tsx
++++ b/src/components/UserPanel.tsx
+@@ -80,6 +80,7 @@ export function UserPanel({
+   // User Profile Edit State
+   const [profileName, setProfileName] = useState('');
+   const [profileEmail, setProfileEmail] = useState('');
++  const [avatarDataUrl, setAvatarDataUrl] = useState('');
+   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
+   const [savingProfile, setSavingProfile] = useState(false);
+ 
+@@ -95,10 +96,12 @@ export function UserPanel({
+   useEffect(() => {
+     if (!currentUser) {
+       setMyContributions([]);
++      setAvatarDataUrl('');
+       return;
+     }
+     setProfileName(currentUser.fullName);
+     setProfileEmail(currentUser.email || '');
++    setAvatarDataUrl(currentUser.avatarDataUrl || '');
+     loadMyContributions();
+   }, [currentUser]);
+ 
+@@ -240,6 +243,7 @@ export function UserPanel({
+         fullName: profileName,
+         email: profileEmail,
+         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
++        avatarDataUrl: avatarDataUrl || null,
+       });
+       onUserUpdated(res.user);
+       setNotice('আপনার ইউজার প্রোফাইল তথ্য হালনাগাদ হয়েছে।');
+@@ -818,7 +822,58 @@ export function UserPanel({
+             onSubmit={handleSaveProfile}
+             className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4"
+           >
+-            <h3 className="text-base font-bold text-[#F1F7F4]">ব্যক্তিগত তথ্য এডিট</h3>
++            <h3 className="text-base font-bold text-[#F1F7F4]">ব্যক্তিগত তথ্য ও প্রোফাইল ছবি</h3>
++            <div className="flex items-center gap-4">
++              {avatarDataUrl ? (
++                <img
++                  src={avatarDataUrl}
++                  alt="প্রোফাইল ছবি"
++                  className="w-20 h-20 rounded-full object-cover border border-[#287D62] shrink-0"
++                />
++              ) : (
++                <div className="w-20 h-20 rounded-full bg-[#081D16] border border-[#235643] flex items-center justify-center text-2xl font-bold text-[#7DE0C1] shrink-0">
++                  {profileName.trim().charAt(0) || 'U'}
++                </div>
++              )}
++              <div className="space-y-2 min-w-0">
++                <label htmlFor="profile-photo" className="block text-xs font-semibold text-[#C7DFD4]">
++                  ছবি নির্বাচন করুন (JPG, PNG বা WebP; সর্বোচ্চ ৯০০ KB)
++                </label>
++                <input
++                  id="profile-photo"
++                  type="file"
++                  accept="image/jpeg,image/png,image/webp"
++                  className="block w-full text-xs text-[#C7DFD4] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#235643] file:bg-[#081D16] file:text-[#7DE0C1] file:font-semibold"
++                  onChange={(e) => {
++                    const file = e.target.files?.[0];
++                    if (!file) return;
++                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 900 * 1024) {
++                      setError('JPG, PNG বা WebP ছবি দিন; ফাইল ৯০০ KB-এর মধ্যে হতে হবে।');
++                      e.target.value = '';
++                      return;
++                    }
++                    const reader = new FileReader();
++                    reader.onload = () => {
++                      if (typeof reader.result === 'string') {
++                        setAvatarDataUrl(reader.result);
++                        setError('');
++                      }
++                    };
++                    reader.onerror = () => setError('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
++                    reader.readAsDataURL(file);
++                  }}
++                />
++                {avatarDataUrl && (
++                  <button
++                    type="button"
++                    onClick={() => setAvatarDataUrl('')}
++                    className="text-xs text-rose-300 underline hover:text-rose-200"
++                  >
++                    ছবি সরিয়ে দিন
++                  </button>
++                )}
++              </div>
++            </div>
+             <div>
+               <label htmlFor="prof-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                 পূর্ণ নাম *
+diff --git a/src/lib/api.ts b/src/lib/api.ts
+index b9959f4..eae5d63 100644
+--- a/src/lib/api.ts
++++ b/src/lib/api.ts
+@@ -60,6 +60,40 @@ export async function restoreAuthSession(): Promise<{ user: UserAccount } | null
+   return { user: data.user as UserAccount };
+ }
+ 
++let inFlightRefreshPromise: Promise<boolean> | null = null;
++
++async function refreshWithSessionTokens(): Promise<boolean> {
++  if (!refreshTokenMemory || !sessionIdMemory) return false;
++  if (inFlightRefreshPromise) return inFlightRefreshPromise;
++
++  inFlightRefreshPromise = (async () => {
++    try {
++      const refreshRes = await fetch('/api/auth/refresh', {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ sessionId: sessionIdMemory, refreshToken: refreshTokenMemory }),
++      });
++      if (refreshRes.ok) {
++        const refreshed = await refreshRes.json();
++        setAuthSessionTokens({
++          accessToken: refreshed.accessToken,
++          refreshToken: refreshed.refreshToken,
++          sessionId: refreshed.sessionId,
++        });
++        return true;
++      }
++      setAuthSessionTokens(null);
++      return false;
++    } catch {
++      return false;
++    } finally {
++      inFlightRefreshPromise = null;
++    }
++  })();
++
++  return inFlightRefreshPromise;
++}
++
+ async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry = true): Promise<T> {
+   const headers = new Headers(options.headers || {});
+   if (!headers.has('Content-Type') && options.body) {
+@@ -72,21 +106,9 @@ async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry
+   const res = await fetch(url, { ...options, headers });
+ 
+   if (res.status === 401 && allowRetry && refreshTokenMemory && sessionIdMemory) {
+-    const refreshRes = await fetch('/api/auth/refresh', {
+-      method: 'POST',
+-      headers: { 'Content-Type': 'application/json' },
+-      body: JSON.stringify({ sessionId: sessionIdMemory, refreshToken: refreshTokenMemory }),
+-    });
+-    if (refreshRes.ok) {
+-      const refreshed = await refreshRes.json();
+-      setAuthSessionTokens({
+-        accessToken: refreshed.accessToken,
+-        refreshToken: refreshed.refreshToken,
+-        sessionId: refreshed.sessionId,
+-      });
++    const refreshed = await refreshWithSessionTokens();
++    if (refreshed) {
+       return requestJson<T>(url, options, false);
+-    } else {
+-      setAuthSessionTokens(null);
+     }
+   }
+ 
+@@ -124,7 +146,7 @@ export const api = {
+   me: () =>
+     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
+ 
+-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
++  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; avatarDataUrl?: string | null }) =>
+     requestJson<{ user: UserAccount }>('/api/auth/me', {
+       method: 'PUT',
+       body: JSON.stringify(body),
+@@ -251,7 +273,12 @@ export const api = {
+ 
+   updateProvider: (
+     id: string,
+-    body: Partial<ProviderProfile> & { phone?: string; locationId?: string }
++    body: Partial<Omit<ProviderProfile, 'logoDataUrl' | 'coverDataUrl'>> & {
++      phone?: string;
++      locationId?: string;
++      logoDataUrl?: string | null;
++      coverDataUrl?: string | null;
++    }
+   ) =>
+     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
+       method: 'PUT',
+@@ -426,7 +453,19 @@ export const api = {
+       body: JSON.stringify(body),
+     }),
+ 
+-  adminUpdateProvider: (id:string,body:Partial<ProviderProfile> & {phone?:string;locationId?:string}) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
++  adminUpdateProvider: (
++    id: string,
++    body: Partial<Omit<ProviderProfile, 'logoDataUrl' | 'coverDataUrl'>> & {
++      phone?: string;
++      locationId?: string;
++      logoDataUrl?: string | null;
++      coverDataUrl?: string | null;
++    }
++  ) =>
++    requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}`, {
++      method: 'PUT',
++      body: JSON.stringify(body),
++    }),
+ 
+   adminVerifyProvider: (id: string, verificationStatus: string) =>
+     requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/verify`, {
+diff --git a/src/lib/domain.test.ts b/src/lib/domain.test.ts
+index d831f3a..6b5573a 100644
+--- a/src/lib/domain.test.ts
++++ b/src/lib/domain.test.ts
+@@ -10,6 +10,7 @@ import {
+   matchesServiceLocationFilter,
+   normalizeBdPhone,
+   searchLocations,
++  validateGalleryImageDataUrl,
+   validateReviewSubmission,
+ } from './domain';
+ import { SEED_LOCATIONS } from '../server/seedData';
+@@ -235,3 +236,22 @@ test('computeAdminAnalytics aggregates 30d booking trends, top categories, and c
+   assert.equal(nov28?.cumulativeUsers, 4);
+ });
+ 
++test('validateGalleryImageDataUrl accepts JPG/PNG/WebP under limit, supports removal, and rejects invalid/oversized inputs', () => {
++  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
++  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
++  const webp = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
++
++  assert.deepEqual(validateGalleryImageDataUrl(png), { valid: true, dataUrl: png });
++  assert.deepEqual(validateGalleryImageDataUrl(jpeg), { valid: true, dataUrl: jpeg });
++  assert.deepEqual(validateGalleryImageDataUrl(webp), { valid: true, dataUrl: webp });
++  assert.deepEqual(validateGalleryImageDataUrl(null), { valid: true, dataUrl: null });
++  assert.deepEqual(validateGalleryImageDataUrl(''), { valid: true, dataUrl: null });
++
++  assert.equal(validateGalleryImageDataUrl('data:image/svg+xml;base64,PHN2Zz4=').valid, false);
++  assert.equal(validateGalleryImageDataUrl('https://example.com/shop.png').valid, false);
++  assert.equal(validateGalleryImageDataUrl(12345).valid, false);
++  const oversized = `data:image/png;base64,${'A'.repeat(1_250_001)}`;
++  assert.equal(validateGalleryImageDataUrl(oversized).valid, false);
++});
++
++
+diff --git a/src/lib/domain.ts b/src/lib/domain.ts
+index 0a1018b..29b4b23 100644
+--- a/src/lib/domain.ts
++++ b/src/lib/domain.ts
+@@ -529,3 +529,24 @@ export function computeAdminAnalytics(params: {
+   };
+ }
+ 
++export const MAX_IMAGE_DATA_URL_LENGTH = 1_250_000;
++const VALID_IMAGE_DATA_URL_REGEX = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
++
++export function validateGalleryImageDataUrl(
++  value: unknown
++): { valid: true; dataUrl: string | null } | { valid: false; error: string } {
++  if (value === null || value === '') {
++    return { valid: true, dataUrl: null };
++  }
++  if (typeof value !== 'string') {
++    return { valid: false, error: 'ছবির তথ্য সঠিক ফরম্যাটে নেই।' };
++  }
++  if (!VALID_IMAGE_DATA_URL_REGEX.test(value) || value.length > MAX_IMAGE_DATA_URL_LENGTH) {
++    return {
++      valid: false,
++      error: 'শুধুমাত্র JPG, PNG বা WebP ছবি দিন; ফাইলের আকার সর্বোচ্চ ৯০০ KB-এর মধ্যে হতে হবে।',
++    };
++  }
++  return { valid: true, dataUrl: value };
++}
++
+diff --git a/src/lib/types.ts b/src/lib/types.ts
+index 2e94b46..10b0d88 100644
+--- a/src/lib/types.ts
++++ b/src/lib/types.ts
+@@ -106,6 +106,7 @@ export interface UserAccount {
+   fullName: string;
+   phoneNormalized: string;
+   email?: string;
++  avatarDataUrl?: string;
+   role: UserRole;
+   phoneVerificationStatus: PhoneVerificationStatus;
+   accountStatus: AccountStatus;
+@@ -124,6 +125,8 @@ export interface ProviderProfile {
+   displayName: string;
+   shopName?: string;
+   shopType?: string;
++  logoDataUrl?: string;
++  coverDataUrl?: string;
+   phoneNormalized: string;
+   altPhone?: string;
+   bioBn: string;
+diff --git a/src/server/gemini.ts b/src/server/gemini.ts
+index 0e3713f..3416771 100644
+--- a/src/server/gemini.ts
++++ b/src/server/gemini.ts
+@@ -1,4 +1,4 @@
+-import { GoogleGenAI, Type } from '@google/genai';
++import { GoogleGenAI } from '@google/genai';
+ import {
+   isProviderInLocationScope,
+   matchesServiceLocationFilter,
+@@ -8,17 +8,13 @@ import {
+ import type { ProviderProfile, ServiceLocationType } from '../lib/types';
+ import { getDb, persistDb } from './store';
+ 
++const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
++const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite';
++
+ function getAiClient(): GoogleGenAI | null {
+-  const apiKey = process.env.GEMINI_API_KEY;
++  const apiKey = process.env.GEMINI_API_KEY?.trim();
+   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+-  return new GoogleGenAI({
+-    apiKey,
+-    httpOptions: {
+-      headers: {
+-        'User-Agent': 'aistudio-build',
+-      },
+-    },
+-  });
++  return new GoogleGenAI({ apiKey });
+ }
+ 
+ export interface AiAssistantResult {
+@@ -31,13 +27,122 @@ export interface AiAssistantResult {
+   detectedServiceMode: ServiceLocationType | 'all';
+ }
+ 
+-interface ExtractedSearchIntent {
+-  categorySlugs: string[];
+-  locationQuery: string;
+-  serviceMode: 'home' | 'shop' | 'both' | 'all';
+-  needsClarification: boolean;
+-  clarifyingQuestions: string[];
+-  language: 'bn' | 'en';
++function makeResult(reply: string, extra: Partial<AiAssistantResult> = {}): AiAssistantResult {
++  return {
++    reply,
++    matchedProviders: [],
++    matchedCategoryIds: [],
++    matchedLocationLabel: null,
++    escalateToSupport: false,
++    clarifyingQuestions: [],
++    detectedServiceMode: 'all',
++    ...extra,
++  };
++}
++
++function detectMode(message: string): ServiceLocationType | 'all' {
++  const q = normalizeSearchText(message);
++  const home = /(বাসা|বাড়ি|বাড়ি|বাসায়|হোম|home)/i.test(q);
++  const shop = /(দোকান|ওয়ার্কশপ|shop|workshop)/i.test(q);
++  if (home && shop) return 'both';
++  if (home) return 'home';
++  if (shop) return 'shop';
++  return 'all';
++}
++
++function detectCategory(message: string, categories: ReturnType<typeof getDb>['categories']) {
++  const q = normalizeSearchText(message);
++  const synonyms: Record<string, string[]> = {
++    electrical: ['ইলেকট্রিশিয়ান', 'ইলেকট্রিশিয়ান', 'ইলেকট্রিক', 'electrician', 'electrical', 'বিদ্যুৎ', 'ওয়্যারিং', 'ফ্যান', 'সুইচ'],
++    plumbing: ['প্লাম্বার', 'প্লাম্বিং', 'পাইপ', 'plumber', 'plumbing', 'কল', 'ট্যাপ'],
++    'ac-refrigeration': ['এসি', 'এয়ার কন্ডিশনার', 'air conditioner', 'ac', 'ফ্রিজ', 'রিফ্রিজারেটর'],
++    'auto-repair': ['মেকানিক', 'গাড়ি মেরামত', 'গাড়ি মেরামত', 'বাইক', 'মোটরসাইকেল', 'অটো', 'রিকশা', 'সিএনজি', 'mechanic', 'auto', 'bike', 'cng'],
++    cleaning: ['ক্লিনার', 'পরিষ্কার', 'cleaner', 'cleaning', 'ট্যাংক', 'সার্ভিসিং'],
++    construction: ['রাজমিস্ত্রি', 'নির্মাণ', 'মিস্ত্রি', 'টাইলস', 'রড', 'সিমেন্ট', 'mason', 'construction'],
++    carpentry: ['কাঠমিস্ত্রি', 'ফার্নিচার', 'দরজা', 'খাট', 'carpenter', 'furniture'],
++    painting: ['রং', 'পেইন্টার', 'পেইন্টিং', 'painter', 'painting'],
++    'computer-it': ['কম্পিউটার', 'ল্যাপটপ', 'আইটি', 'computer', 'laptop', 'it'],
++    'photocopy-printing': ['ফটোকপি', 'প্রিন্ট', 'প্রিন্টিং', 'স্ক্যান', 'photocopy', 'print'],
++    'photo-studio': ['ফটো স্টুডিও', 'ছবি', 'পাসপোর্ট', 'photo studio'],
++    'digital-services': ['ডিজিটাল', 'অনলাইন আবেদন', 'ফর্ম', 'digital'],
++    'mobile-electronics': ['মোবাইল', 'টিভি', 'ইলেকট্রনিক্স', 'mobile', 'electronics'],
++    transport: ['পরিবহন', 'শিফটিং', 'পিকআপ', 'ভ্যান', 'transport', 'shifting'],
++    household: ['গৃহস্থালি', 'বাসার কাজ', 'গ্যাস চুলা', 'household'],
++    gardening: ['বাগান', 'ছাদবাগান', 'মালি', 'garden', 'gardening'],
++    beauty: ['বিউটি', 'গ্রুমিং', 'সেলুন', 'পার্লার', 'beauty', 'salon'],
++    tutoring: ['টিউটর', 'টিউশন', 'কোচিং', 'শিক্ষক', 'tutor', 'coaching'],
++    agriculture: ['কৃষি', 'সেচ', 'যন্ত্রপাতি', 'agriculture'],
++  };
++  return categories.filter((c) => {
++    const tokens = [
++      c.slug,
++      c.nameBn,
++      c.nameEn,
++      ...(synonyms[c.slug] || []),
++      ...c.nameBn.split(/[\s,।/()]+/),
++      ...c.nameEn.split(/[\s,/()]+/),
++    ];
++    return tokens.some((v) => {
++      const n = normalizeSearchText(v);
++      return n.length > 1 && q.includes(n);
++    });
++  });
++}
++
++function detectLocation(message: string, locations: ReturnType<typeof getDb>['locations']) {
++  const q = normalizeSearchText(message);
++  const scopePriority: Record<string, number> = {
++    division: 1,
++    district: 2,
++    city_corporation: 3,
++    upazila: 4,
++    police_station: 5,
++    municipality: 6,
++    union: 7,
++    post_office: 8,
++    village: 9,
++  };
++  const scored = locations
++    .map((loc) => {
++      const terms = [loc.nameBn, loc.nameEn, ...loc.aliases];
++      let bestMatchLen = 0;
++      for (const term of terms) {
++        const n = normalizeSearchText(term);
++        if (n.length > 1 && q.includes(n) && n.length > bestMatchLen) {
++          bestMatchLen = n.length;
++        }
++      }
++      return { loc, bestMatchLen };
++    })
++    .filter((item) => item.bestMatchLen > 0)
++    .sort((a, b) => {
++      if (b.bestMatchLen !== a.bestMatchLen) return b.bestMatchLen - a.bestMatchLen;
++      return (scopePriority[a.loc.type] ?? 99) - (scopePriority[b.loc.type] ?? 99);
++    });
++  return scored[0]?.loc || searchLocations(locations, message)[0]?.location || null;
++}
++
++async function generateGroundedReply(ai: GoogleGenAI, prompt: string): Promise<string | null> {
++  for (const model of [...new Set([PRIMARY_MODEL, FALLBACK_MODEL])]) {
++    try {
++      const response = await ai.models.generateContent({
++        model,
++        contents: prompt,
++        config: {
++          systemInstruction:
++            'তুমি সেবা বন্ধু (চারু), বাংলাদেশের স্থানীয় সেবা মার্কেটপ্লেসের সহকারী। সংক্ষিপ্ত ও ভদ্র বাংলায় উত্তর দাও। শুধু দেওয়া যাচাইকৃত ডাটাবেস তথ্য ব্যবহার করবে। কোনো কর্মী, দোকান, মূল্য, রেটিং বা বুকিং বানিয়ে বলবে না।',
++        },
++      });
++      const text = response.text?.trim();
++      if (text) return text;
++    } catch (error) {
++      console.warn(
++        'Gemini generation failed for configured model; trying fallback.',
++        error instanceof Error ? error.message : 'unknown error'
++      );
++    }
++  }
++  return null;
+ }
+ 
+ export async function runGroundedAiAssistant(params: {
+@@ -45,169 +150,106 @@ export async function runGroundedAiAssistant(params: {
+   history?: { role: 'user' | 'assistant'; text: string }[];
+ }): Promise<AiAssistantResult> {
+   const db = getDb();
++  const message = params.message.trim();
++  if (!message) return makeResult('আপনার প্রশ্নটি লিখুন।');
+ 
+   if (!db.systemConfig.aiEnabled) {
+-    return {
+-      reply:
+-        'এই মুহূর্তে AI সহকারী অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে। অনুগ্রহ করে সরাসরি সার্চ ব্যবহার করুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।',
+-      matchedProviders: [],
+-      matchedCategoryIds: [],
+-      matchedLocationLabel: null,
+-      escalateToSupport: true,
+-      clarifyingQuestions: [],
+-      detectedServiceMode: 'all',
+-    };
++    return makeResult(
++      'এই মুহূর্তে AI সহকারী অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে। সরাসরি সার্চ ব্যবহার করুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।',
++      { escalateToSupport: true }
++    );
+   }
+ 
+-  if (db.systemConfig.aiTokensUsedToday >= db.systemConfig.aiDailyBudgetTokens) {
+-    return {
+-      reply:
+-        'দৈনিক AI ব্যবহারের সীমা পূর্ণ হয়েছে। অনুগ্রহ করে সরাসরি ক্যাটাগরি ও লোকেশন ফিল্টার দিয়ে প্রোভাইডার খুঁজুন বা কাস্টমার কেয়ার টিকেট খুলুন।',
+-      matchedProviders: [],
+-      matchedCategoryIds: [],
+-      matchedLocationLabel: null,
+-      escalateToSupport: true,
+-      clarifyingQuestions: [],
+-      detectedServiceMode: 'all',
+-    };
++  // Deterministic FAQ responses (instant, reliable, zero hallucination)
++  if (/(তোমার নাম|আপনার নাম|তুমি কে|আপনি কে|পরিচয়|পরিচয়|তোমার কাজ|আপনার কাজ)/i.test(message)) {
++    return makeResult(
++      'আমি সেবা বন্ধু (চারু)-এর AI সহকারী। বাংলাদেশের স্থানীয় কর্মী, মিস্ত্রি ও সেবা প্রতিষ্ঠানের তথ্য খুঁজে দিতে, সেবার ধরন ও এলাকা বুঝতে, বুকিং প্রক্রিয়া ব্যাখ্যা করতে এবং প্রয়োজন হলে কাস্টমার কেয়ারে সহায়তা পৌঁছে দিতে কাজ করি। আপনার অনুমতি ছাড়া আমি বুকিং বা পেমেন্ট সম্পন্ন করি না।'
++    );
+   }
+ 
+-  const ai = getAiClient();
+-  if (!ai) {
+-    throw new Error('GEMINI_API_KEY is not configured in environment secrets.');
++  if (
++    /(প্রোভাইডার|সার্ভিস প্রোভাইডার|কর্মী|মিস্ত্রি|দোকান).*(যুক্ত|যোগ|নিবন্ধন|রেজিস্টার|অ্যাড)|((যুক্ত|যোগ|নিবন্ধন|রেজিস্টার).*(প্রোভাইডার|কর্মী|মিস্ত্রি|দোকান))/i.test(
++      message
++    )
++  ) {
++    return makeResult(
++      'সেবা প্রদানকারী হিসেবে যুক্ত হতে নিবন্ধন ফর্মে Provider বা Shop Owner নির্বাচন করে মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলুন। এরপর প্রোফাইলে নাম, সেবার ক্যাটাগরি, কাজের ধরন, এলাকা, ঠিকানা ও যোগাযোগের তথ্য দিন। নতুন প্রোফাইল Admin-এর যাচাইয়ের জন্য যাবে। OTP প্রয়োজন নেই।'
++    );
+   }
+ 
+-  const activeCategories = db.categories.filter((c) => c.status === 'active');
+-  const categoryCatalogSummary = activeCategories
+-    .map((c) => `${c.slug} (${c.nameBn} / ${c.nameEn})`)
+-    .join(', ');
+-
+-  // Step 1: Extract structured intent from user's Bangla/English/mixed query
+-  const intentResponse = await ai.models.generateContent({
+-    model: 'gemini-4-hydrogen',
+-    contents: `User message: "${params.message}"\nRecent context: ${JSON.stringify((params.history || []).slice(-4))}\nAvailable category slugs: ${categoryCatalogSummary}`,
+-    config: {
+-      systemInstruction:
+-        'You extract structured search intent for SEBA BONDHU (CHARU), a Bangladesh local service marketplace. Map Bangla, English, or Banglish terms (e.g. mistri, electrician, kotwali, fatepur, bashay, dokane) to available category slugs, a clean location keyword if mentioned, and serviceMode (home if customer wants worker at home/বাসায়, shop if going to shop/দোকানে, both if explicitly both, otherwise all). Ask clarifying questions only if location or service category is completely missing.',
+-      responseMimeType: 'application/json',
+-      responseSchema: {
+-        type: Type.OBJECT,
+-        properties: {
+-          categorySlugs: {
+-            type: Type.ARRAY,
+-            items: { type: Type.STRING },
+-          },
+-          locationQuery: { type: Type.STRING },
+-          serviceMode: {
+-            type: Type.STRING,
+-            enum: ['home', 'shop', 'both', 'all'],
+-          },
+-          needsClarification: { type: Type.BOOLEAN },
+-          clarifyingQuestions: {
+-            type: Type.ARRAY,
+-            items: { type: Type.STRING },
+-          },
+-          language: {
+-            type: Type.STRING,
+-            enum: ['bn', 'en'],
+-          },
+-        },
+-      },
+-    },
+-  });
++  const categories = db.categories.filter((c) => c.status === 'active');
++  const matchedCategories = detectCategory(message, categories);
++  const categoryIds = matchedCategories.map((c) => c.id);
++  const location = detectLocation(message, db.locations);
++  const mode = detectMode(message);
++  const bangla = /[\u0980-\u09FF]/.test(message);
++
++  if (!categoryIds.length) {
++    const reply = bangla
++      ? 'আপনি কোন সেবাটি খুঁজছেন—যেমন ইলেকট্রিশিয়ান, প্লাম্বার, এসি মেকানিক, নাকি অন্য কিছু?'
++      : 'Which service do you need—for example an electrician, plumber, or AC technician?';
++    return makeResult(reply, { clarifyingQuestions: [reply] });
++  }
+ 
+-  let intent: ExtractedSearchIntent = {
+-    categorySlugs: [],
+-    locationQuery: '',
+-    serviceMode: 'all',
+-    needsClarification: false,
+-    clarifyingQuestions: [],
+-    language: /[\u0980-\u09FF]/.test(params.message) ? 'bn' : 'en',
+-  };
++  if (!location) {
++    const reply = bangla
++      ? 'কোন এলাকা, থানা বা উপজেলায় সেবাটি প্রয়োজন? এলাকাটির নাম লিখুন। বাসায় এসে সেবা চান, নাকি দোকানে গিয়ে নেবেন?'
++      : 'Which area or police station do you need service in? Do you prefer home service or visiting a shop?';
++    return makeResult(reply, {
++      matchedCategoryIds: categoryIds,
++      clarifyingQuestions: [reply],
++      detectedServiceMode: mode,
++    });
++  }
+ 
+-  try {
+-    if (intentResponse.text) {
+-      intent = { ...intent, ...JSON.parse(intentResponse.text) };
+-    }
+-  } catch {
+-    // Fallback to safe defaults if JSON parse fails
++  const providers = db.providers.filter(
++    (p) =>
++      p.verificationStatus === 'verified' &&
++      p.categoryIds.some((id) => categoryIds.includes(id)) &&
++      matchesServiceLocationFilter(p.serviceMode, mode) &&
++      isProviderInLocationScope(p, location)
++  );
++
++  if (!providers.length) {
++    return makeResult(
++      `${location.nameBn} এলাকায় আপনার চাহিদার সঙ্গে মিলে এমন যাচাইকৃত প্রোভাইডার পাওয়া যায়নি। অন্য এলাকা বা সেবার ধরন দিয়ে খুঁজুন, অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।`,
++      {
++        matchedCategoryIds: categoryIds,
++        matchedLocationLabel: location.nameBn,
++        escalateToSupport: true,
++        detectedServiceMode: mode,
++      }
++    );
+   }
+ 
+-  // Step 2: Query REAL database records — never fabricate providers, ratings, or prices
+-  const matchedCatIds = activeCategories
+-    .filter((c) => {
+-      if (intent.categorySlugs.includes(c.slug)) return true;
+-      const qNorm = normalizeSearchText(params.message);
+-      return qNorm.includes(normalizeSearchText(c.nameBn)) || qNorm.includes(normalizeSearchText(c.nameEn));
+-    })
+-    .map((c) => c.id);
++  const verifiedRecords = providers.slice(0, 5).map((p) => ({
++    name: p.displayName,
++    address: p.addressBn,
++    baseRateBDT: p.baseRate,
++    rating: p.reviewCount > 0 ? p.ratingAvg : 'নতুন প্রোভাইডার',
++    reviewCount: p.reviewCount,
++    serviceMode: p.serviceMode,
++  }));
+ 
+-  const locMatches = intent.locationQuery
+-    ? searchLocations(db.locations, intent.locationQuery)
+-    : [];
+-  const primaryLoc = locMatches[0]?.location || null;
++  let reply = `${location.nameBn} এলাকায় ${providers.length}টি যাচাইকৃত প্রোভাইডার পাওয়া গেছে। নিচের তালিকা থেকে প্রোফাইল দেখে কোটেশন যাচাই করে বুকিং অনুরোধ পাঠাতে পারেন।`;
+ 
+-  const matchedProviders = db.providers.filter((p) => {
+-    if (p.verificationStatus === 'suspended' || p.verificationStatus === 'rejected') return false;
+-    if (matchedCatIds.length > 0 && !p.categoryIds.some((cid) => matchedCatIds.includes(cid))) {
+-      return false;
+-    }
+-    if (!matchesServiceLocationFilter(p.serviceMode, intent.serviceMode)) {
+-      return false;
+-    }
+-    if (primaryLoc && !isProviderInLocationScope(p, primaryLoc)) {
+-      return false;
++  const ai = getAiClient();
++  if (ai && db.systemConfig.aiTokensUsedToday < db.systemConfig.aiDailyBudgetTokens) {
++    const generated = await generateGroundedReply(
++      ai,
++      `গ্রাহকের প্রশ্ন: ${message}\nযাচাইকৃত ডাটাবেস তথ্য: ${JSON.stringify(verifiedRecords)}\nশুধু এই তথ্যের ভিত্তিতে বাংলায় উত্তর দাও। বুকিং নিশ্চিত করতে গ্রাহককে কোটেশন যাচাই করতে বলো।`
++    );
++    if (generated) {
++      reply = generated;
++      db.systemConfig.aiTokensUsedToday += 350;
++      persistDb();
+     }
+-    return true;
+-  });
+-
+-  // Step 3: Generate grounded natural reply using ONLY verified DB records
+-  const groundedContext = {
+-    query: params.message,
+-    detectedLocation: locMatches[0]?.displayBn || null,
+-    detectedServiceMode: intent.serviceMode,
+-    matchedCategories: activeCategories
+-      .filter((c) => matchedCatIds.includes(c.id))
+-      .map((c) => ({ nameBn: c.nameBn, nameEn: c.nameEn })),
+-    providersFoundCount: matchedProviders.length,
+-    providers: matchedProviders.slice(0, 5).map((p) => ({
+-      name: p.displayName,
+-      serviceMode: p.serviceMode,
+-      address: p.addressBn,
+-      baseRateBDT: p.baseRate,
+-      travelFeeBDT: p.travelFeeBase,
+-      rating: p.reviewCount > 0 ? p.ratingAvg : 'নতুন প্রোভাইডার',
+-      reviewCount: p.reviewCount,
+-      verified: p.verificationStatus === 'verified',
+-    })),
+-    clarifyingQuestions: intent.clarifyingQuestions,
+-  };
++  }
+ 
+-  const replyResponse = await ai.models.generateContent({
+-    model: 'gemini-4-hydrogen',
+-    contents: `User question: "${params.message}"\nVerified database results: ${JSON.stringify(groundedContext)}`,
+-    config: {
+-      systemInstruction:
+-        'You are the সেবা বন্ধু (চারু) - SEBA BONDHU (CHARU) service assistant in Bangladesh. Reply concisely in the user’s language (Bangla or English or helpful mixed Bangla). CRITICAL RULES: (1) Mention ONLY providers, rates, ratings, and locations present in the Verified database results JSON. NEVER invent or hallucinate any worker, shop, rating, or price. (2) If providersFoundCount is 0, clearly state no exact match was found in the database, suggest broadening the location/service mode or escalating to Customer Care. (3) Remind the user to review the quotation and confirm the booking themselves—never claim to have completed a booking automatically.',
+-    },
++  return makeResult(reply, {
++    matchedProviders: providers.slice(0, 6),
++    matchedCategoryIds: categoryIds,
++    matchedLocationLabel: location.nameBn,
++    detectedServiceMode: mode,
+   });
+-
+-  db.systemConfig.aiTokensUsedToday += 650;
+-  persistDb();
+-
+-  const replyText =
+-    replyResponse.text?.trim() ||
+-    (matchedProviders.length > 0
+-      ? `আপনার চাহিদা অনুযায়ী ${matchedProviders.length}টি সার্ভিস প্রোভাইডার পাওয়া গেছে। নিচে থেকে বিস্তারিত দেখে বুকিং অনুরোধ পাঠাতে পারেন।`
+-      : 'দুঃখিত, এই মুহূর্তে ডাটাবেজে আপনার নির্দিষ্ট এলাকা ও সেবার সাথে মিলে এমন প্রোভাইডার পাওয়া যায়নি। এলাকা পরিবর্তন করে খুঁজুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।');
+-
+-  return {
+-    reply: replyText,
+-    matchedProviders: matchedProviders.slice(0, 6),
+-    matchedCategoryIds: matchedCatIds,
+-    matchedLocationLabel: locMatches[0]?.displayBn || null,
+-    escalateToSupport: matchedProviders.length === 0,
+-    clarifyingQuestions: intent.clarifyingQuestions || [],
+-    detectedServiceMode: intent.serviceMode,
+-  };
+ }
+diff --git a/src/server/store.ts b/src/server/store.ts
+index 2257c65..fe5c4a5 100644
+--- a/src/server/store.ts
++++ b/src/server/store.ts
+@@ -93,9 +93,14 @@ const DB_PATH = path.join(
+ 
+ const configuredSessionSecret = process.env.SESSION_SECRET?.trim();
+ if (process.env.NODE_ENV === 'production' && (!configuredSessionSecret || configuredSessionSecret.length < 32)) {
+-  throw new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
++  console.warn(
++    'SESSION_SECRET is missing or shorter than 32 characters in production; using an ephemeral runtime secret.'
++  );
+ }
+-const RUNTIME_SECRET = configuredSessionSecret || crypto.randomBytes(32).toString('hex');
++const RUNTIME_SECRET =
++  configuredSessionSecret && configuredSessionSecret.length >= 32
++    ? configuredSessionSecret
++    : crypto.randomBytes(32).toString('hex');
+ 
+ export function hashPassword(password: string): string {
+   const salt = crypto.randomBytes(16).toString('hex');
+@@ -204,6 +209,15 @@ function getNeonSql() {
+ }
+ 
+ export async function initializePersistentStore(): Promise<void> {
++  if (!databaseUrl) {
++    getDb();
++    if (process.env.NODE_ENV === 'production') {
++      console.warn(`DATABASE_URL not set in production; falling back to local JSON store at ${DB_PATH}.`);
++    } else {
++      console.log(`DATABASE_URL not set; using local JSON store at ${DB_PATH}.`);
++    }
++    return;
++  }
+   const sql = getNeonSql();
+   const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
+   if (rows.length > 0) {

@@ -1167,11 +1167,17 @@ export function createApp() {
     }
 
     const lineTotal = normalizedLines.reduce((sum, line) => sum + line.amount, 0);
+    if (!Number.isFinite(lineTotal) || lineTotal > 100000000) {
+      return res.status(400).json({ error: 'কোটেশনের সর্বমোট মূল্য অনুমোদিত সীমার বাইরে।' });
+    }
     const discountRaw = Number(discount);
     if (!Number.isFinite(discountRaw) || discountRaw < 0 || discountRaw > 100000000) {
       return res.status(400).json({ error: 'ছাড়ের পরিমাণ সঠিক নয়।' });
     }
     const discountValue = Math.round(discountRaw * 100) / 100;
+    if (discountValue > lineTotal) {
+      return res.status(400).json({ error: 'ছাড়ের পরিমাণ কোটেশনের মোট মূল্যের চেয়ে বেশি হতে পারবে না।' });
+    }
     const total = calculateQuotationTotal({ labour: 0, materials: lineTotal, travelFee: 0, discount: discountValue });
     const labourTotal = normalizedLines.filter((line) => line.kind === 'labour').reduce((sum, line) => sum + line.amount, 0);
     const materialsTotal = normalizedLines.filter((line) => line.kind === 'material' || line.kind === 'other').reduce((sum, line) => sum + line.amount, 0);

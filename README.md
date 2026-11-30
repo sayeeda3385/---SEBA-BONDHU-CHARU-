@@ -1,5 +1,18 @@
-
 # সেবা বন্ধু চারু | SEBA BONDHU CHARU
+
+> **Canonical Consolidated Master README — 2026-12-01**
+>
+> এই ফাইলটি Repository-এর ছয়টি Branch-এর Root README.md তুলনা করে প্রস্তুত করা একক Master Demand/README। তুলনায় পাওয়া ছয়টি সংস্করণের সব স্বতন্ত্র Requirement/বিষয়বস্তু এই Preview Branch-এর Canonical README-তে অন্তর্ভুক্ত আছে; পুনরাবৃত্ত বিষয় একাধিকবার না রেখে একত্র করা হয়েছে।
+>
+> **তুলনা করা Branch:** `main`, `feature/neon-persistent-storage-preview`, `phase-0-1-preview-foundation`, `fix/session-cookie-preview-2026-11-29`, `fix/preview-map-category-booking-security-audit-2026-12-01`, `sayeeda3385-patch-1`.
+>
+> **Source of Truth (এই পর্যায়ে):** `phase-0-1-preview-foundation/README.md`. অন্য পাঁচটি Branch-এর README এই মুহূর্তে পরিবর্তন করা হয়নি। এই Consolidation Commit শুধু Preview Branch-এ; এটি কোনো Application Feature Implementation বা Production Deployment নয়।
+>
+> **Preservation Note:** আগের Requirements, Marketplace Profile/Direct Call/Quotation, Persistent Database/Backup, In-App Quotation PDF/Print, Preview Status, 28–30 November Addendum এবং 165টি Consolidated Acceptance Requirement অক্ষত রাখা হয়েছে। 29 November-এর Deployment/Database Status অংশটি তারিখযুক্ত ঐতিহাসিক যাচাই; বর্তমান অবস্থা হিসেবে ধরে নেওয়া যাবে না। 180-item Audit Register-এর প্রতিটি মূল আইটেমের এক-এক করে Mapping এখনও আলাদা যাচাইসাপেক্ষ।
+>
+> **Safety:** OTP সম্পূর্ণ নিষিদ্ধ। Preview-first workflow বজায় থাকবে। Main Branch, Production Database, Production Secrets, Production Render Service, DNS বা Live Deployment এই পরিবর্তনে স্পর্শ করা হয়নি।
+
+---
 
 **বাংলাদেশের স্থানীয় সেবা, কাজের লোক, মিস্ত্রি, সার্ভিস প্রোভাইডার ও দোকান খুঁজে পাওয়ার ডিজিটাল মার্কেটপ্লেস।**
 

@@ -706,10 +706,17 @@ export function createApp() {
         return true;
       })
       .map((p) => {
-        const hasCoordinates = (p.coordinateAccuracy === 'gps' || p.coordinateAccuracy === 'area') && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0);
+        const legacyAreaMatch = !p.coordinateAccuracy && Array.isArray(p.serviceAreaIds)
+          ? p.serviceAreaIds.map((id) => db.locations.find((location) => location.id === id)).find((location) =>
+              Boolean(location && Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
+                Math.abs(location.lat - p.lat) < 0.00001 && Math.abs(location.lng - p.lng) < 0.00001)
+            )
+          : null;
+        const coordinateAccuracy = p.coordinateAccuracy || (legacyAreaMatch ? 'area' : 'unknown');
+        const hasCoordinates = (coordinateAccuracy === 'gps' || coordinateAccuracy === 'area') && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0);
         const distanceKm =
           refLat !== null && refLng !== null && hasCoordinates ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
-        return { ...p, distanceKm };
+        return { ...p, coordinateAccuracy, distanceKm };
       })
       .filter((p) => {
         if (radiusKm && refLat !== null && refLng !== null) return p.distanceKm !== null && p.distanceKm <= radiusKm;

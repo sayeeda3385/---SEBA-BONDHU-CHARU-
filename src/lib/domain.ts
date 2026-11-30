@@ -257,6 +257,13 @@ export function calculateQuotationTotal(params: {
   return Math.max(0, Math.round((labour + materials + travelFee - discount) * 100) / 100);
 }
 
+/** Compare a client's booking version with the latest server version. Legacy records start at version 1. */
+export function isBookingVersionCurrent(currentVersion: number | undefined, expectedVersion: unknown): boolean {
+  const current = Number(currentVersion || 1);
+  const expected = Number(expectedVersion);
+  return Number.isInteger(expected) && expected === current;
+}
+
 const VALID_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   draft: ['pending_provider_response', 'cancelled'],
   pending_provider_response: ['quotation_sent', 'accepted', 'cancelled', 'disputed'],

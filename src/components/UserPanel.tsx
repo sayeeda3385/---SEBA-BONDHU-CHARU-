@@ -74,6 +74,8 @@ export function UserPanel({
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
   const [skillsText, setSkillsText] = useState('');
   const [bioBn, setBioBn] = useState('');
+  const [providerCoords, setProviderCoords] = useState<{lat:number;lng:number} | null>(null);
+  const [providerGpsStatus, setProviderGpsStatus] = useState('');
   const [submittingProvider, setSubmittingProvider] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -132,6 +134,28 @@ export function UserPanel({
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
     setSkillsText('');
     setBioBn('');
+    setProviderCoords(null);
+    setProviderGpsStatus('');
+  }
+
+  function captureProviderGps() {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setProviderGpsStatus('সঠিক GPS নিতে HTTPS-সমর্থিত ব্রাউজার প্রয়োজন।');
+      return;
+    }
+    setProviderGpsStatus('দোকান/কর্মস্থলের বর্তমান GPS নেওয়া হচ্ছে...');
+    navigator.geolocation.getCurrentPosition((position) => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        setProviderGpsStatus('বৈধ GPS স্থানাঙ্ক পাওয়া যায়নি।');
+        return;
+      }
+      setProviderCoords({lat,lng});
+      setProviderGpsStatus('সঠিক GPS পিন সংরক্ষণের জন্য প্রস্তুত।');
+    }, (error) => {
+      setProviderGpsStatus(error.code === 1 ? 'GPS অনুমতি বন্ধ। Browser Site Settings থেকে Location Allow করুন।' : error.code === 2 ? 'এই স্থানে GPS পাওয়া যায়নি।' : 'GPS নিতে সময় শেষ। আবার চেষ্টা করুন।');
+    }, {enableHighAccuracy:true,timeout:20000,maximumAge:0});
   }
 
   function startEditContribution(item: ProviderProfile) {
@@ -148,6 +172,8 @@ export function UserPanel({
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
     setBioBn(item.bioBn);
+    setProviderCoords(item.coordinateAccuracy === 'gps' ? {lat:item.lat,lng:item.lng} : null);
+    setProviderGpsStatus(item.coordinateAccuracy === 'gps' ? 'আগে সংরক্ষিত GPS পিন লোড হয়েছে।' : 'সঠিক GPS পিন এখনো সংরক্ষিত নেই।');
     setError('');
     setNotice('');
   }
@@ -181,6 +207,7 @@ export function UserPanel({
           serviceMode,
           locationId: selectedLocation?.location.id,
           addressBn: fullAddressBn,
+          ...(providerCoords ? {lat:providerCoords.lat,lng:providerCoords.lng} : {}),
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
           openingHours,
@@ -195,8 +222,9 @@ export function UserPanel({
           phone,
           categoryIds: selectedCatIds,
           serviceMode,
-          locationId: selectedLocation?.location.id || 'thn-kotwali-ctg',
+          locationId: selectedLocation?.location.id,
           addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
+          ...(providerCoords ? {lat:providerCoords.lat,lng:providerCoords.lng} : {}),
           baseRate: Number(baseRate) || 350,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
           openingHours,
@@ -627,6 +655,14 @@ export function UserPanel({
                 placeholder="যেমন: দক্ষিণ হুলাইন"
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
+            </div>
+
+            <div className="rounded-xl border border-[#26785F] bg-[#081D16] p-3 space-y-2">
+              <div className="text-xs font-semibold text-[#C7DFD4]">দোকান / কর্মস্থলের সঠিক GPS অবস্থান</div>
+              <button type="button" onClick={captureProviderGps} className="w-full min-h-11 rounded-lg bg-[#14533D] border border-[#2B8A67] text-sm font-semibold text-white">বর্তমান জায়গার GPS পিন নিন</button>
+              {providerGpsStatus && <p role="status" className="text-xs text-emerald-200">{providerGpsStatus}</p>}
+              {providerCoords && <p className="text-xs text-[#BBD6CB]">Lat: {providerCoords.lat.toFixed(6)} · Lng: {providerCoords.lng.toFixed(6)}</p>}
+              <p className="text-[11px] text-[#9CC0B1]">GPS নেওয়ার সময় দোকান/কর্মস্থলে উপস্থিত থাকুন। শুধু এলাকা নির্বাচন করলে মানচিত্রে আনুমানিক এলাকা দেখানো হবে, নির্দিষ্ট দোকানের অবস্থান নয়।</p>
             </div>
 
             <div>

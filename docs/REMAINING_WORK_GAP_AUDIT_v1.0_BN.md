@@ -480,3 +480,70 @@
 - **বর্তমান অবস্থা:** PARTIAL — এটি map UI-এর নির্ভরযোগ্যতা ও দৃশ্যমান bug সংশোধন; multi-marker interactive map, map marker ↔ list selection sync, full filter synchronization, live browser verification এখনও বাকি।
 - **পরীক্ষা:** Build/Lint/Unit/E2E/Live browser — NOT TESTED। এই ধাপে কোনো runtime test চালানো হয়নি।
 - **নিরাপত্তা:** শুধু Preview branch source file পরিবর্তিত; Supabase migration, OTP, Production/Main, database, Render configuration বা deployment পরিবর্তন করা হয়নি।
+
+
+### 11.2 2026-12-01 — Interactive Map, GPS, structured quotation ও booking concurrency implementation
+
+**A. Map ও GPS**
+
+- **ফাইল:** `src/components/ServiceMapView.tsx`
+  - OpenStreetMap tile layer ব্যবহার করে একাধিক geocoded Provider-এর Marker দেখানো।
+  - Marker ও পাশের Provider List-এর দুই দিকের selection synchronization।
+  - Filter পরিবর্তনের পর একই filtered Provider dataset থেকে Marker ও List তৈরি; ফলাফলের সব বৈধ স্থানাঙ্ক map viewport-এ auto-fit।
+  - Drag/pan, mouse-wheel zoom, zoom controls, Bangladesh reset, selected Provider focus এবং OpenStreetMap attribution।
+  - বৈধ Provider GPS location না থাকলে Marker বাদ দিয়ে List-এ স্পষ্ট notice।
+  - GPS পাওয়া গেলে ব্যবহারকারীর অবস্থানের আলাদা blue marker এবং provider bounds-এর সঙ্গে auto-fit।
+- **ফাইল:** `src/App.tsx`
+  - বিদ্যমান category, search, location, service-mode, verified, available-now ও radius filter-এর একই Provider result array Map/List-এ পাঠানো।
+  - GPS coordinate validation, high-accuracy request, timeout, permission denied ও position unavailable-এর পৃথক Bengali status।
+  - `userCoords` Map component-এ পাঠানো।
+- **Map source status:** PARTIAL — source-level implementation ও GitHub read-back সম্পন্ন; live browser interaction, tile loading, GPS permission এবং real device test এখনও করা হয়নি।
+
+**B. Structured Quotation**
+
+- **ফাইল:** `src/lib/types.ts`
+  - `QuotationLineItem`: `id`, `kind`, `label`, `quantity`, `unitPrice`, `amount`।
+  - পুরোনো quotation record-এর জন্য `lineItems` optional রাখা হয়েছে; legacy record আগের labour/material/travel fields দিয়ে প্রদর্শিত হবে।
+- **ফাইল:** `src/lib/api.ts`
+  - Quotation API-তে structured line items ও `expectedVersion` পাঠানোর contract।
+- **ফাইল:** `src/components/BookingWorkspace.tsx`
+  - অতিরিক্ত line item-এ নাম, পরিমাণ ও একক মূল্য; যোগ/মুছে ফেলা; quantity × unit price-ভিত্তিক total।
+  - Quotation detail এবং print/PDF output-এ পৃথক line item, quantity, unit price, line total ও discount।
+  - double-submit কমাতে submit pending অবস্থায় button disable।
+- **ফাইল:** `server.ts`
+  - Server-side line item validation; quantity/price সীমা, shop booking-এ travel charge নিষিদ্ধ, total ও discount validation।
+  - Client পাঠানো total বিশ্বাস না করে server নিজে line item থেকে total পুনর্গণনা করে।
+  - JSONB `app_state`-এ structured line items সংরক্ষণ; কোনো database schema migration প্রয়োজন হয়নি।
+- **Quotation source status:** PARTIAL — source implementation ও compatibility path আছে; build, API integration, persisted round-trip এবং PDF/browser test বাকি।
+
+**C. Booking concurrency ও persistence queue**
+
+- **ফাইল:** `src/lib/types.ts`, `src/lib/api.ts`, `src/components/BookingWorkspace.tsx`, `server.ts`
+  - Booking version field; নতুন Booking version 1 থেকে শুরু।
+  - Quotation send ও status update-এ client-এর `expectedVersion` যাচাই।
+  - stale version হলে HTTP 409 Conflict; পুরোনো client state দিয়ে নতুন পরিবর্তন overwrite করা বন্ধ।
+  - সফল mutation-এ version increment।
+- **ফাইল:** `src/lib/domain.ts`, `src/lib/domain.test.ts`
+  - optimistic version comparison helper এবং legacy version 1, current version, stale version ও missing version-এর unit test cases যোগ।
+- **ফাইল:** `src/server/store.ts`
+  - PostgreSQL persistence queue-তে একটি transient write rejection-এর পর queue যেন স্থায়ীভাবে blocked না হয়, সেই recovery path যোগ; পরের সফল full-state snapshot আগের ব্যর্থ snapshot-এর পরে persist হতে পারে।
+- **Concurrency source status:** PARTIAL — optimistic guard ও queue recovery source-এ যুক্ত; parallel API request, 409 response, PostgreSQL write failure/recovery এবং multi-client test এখনও চালানো হয়নি।
+
+**D. এই ধাপের Source Read-back যাচাই**
+
+- Map, App, BookingWorkspace, types, API, server, store, domain ও domain test — মোট ৯টি ফাইল GitHub থেকে পুনরায় fetch করে implementation markers যাচাই।
+- যাচাইকৃত source markers: multi-marker tile map, auto-fit, marker/list sync, GPS marker, shared filtered results, structured quotation payload/display/print, server-side amount validation, booking version guard, persistence queue recovery এবং version test cases।
+- **Build:** NOT TESTED
+- **Lint / TypeScript:** NOT TESTED
+- **Unit tests:** NOT TESTED (নতুন test cases source-এ যোগ হয়েছে; test command চালানো হয়নি)
+- **API integration / DB round-trip:** NOT TESTED
+- **Live browser / GPS / mobile:** NOT TESTED
+- **Parallel booking/quotation concurrency:** NOT TESTED
+- **Render deployment:** নতুন code commit-এর পর deployment record এখনও পাওয়া যায়নি; Preview live version update নিশ্চিত নয়।
+
+**E. নিরাপত্তা ও প্রযুক্তি সীমা**
+
+- শুধু `phase-0-1-preview-foundation` branch-এর source file পরিবর্তন।
+- বর্তমান OpenStreetMap, Neon/PostgreSQL JSONB persistence ও বিদ্যমান API architecture বজায় রাখা হয়েছে।
+- Supabase migration, OTP, নতুন database/provider, Production/Main branch, Production DB, Render configuration বা Production deployment পরিবর্তন করা হয়নি।
+- **সর্বশেষ code commit:** `d6864382b33645940bc2258e17fa8deb62e45bb7`

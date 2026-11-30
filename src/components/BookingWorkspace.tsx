@@ -131,7 +131,7 @@ export function BookingWorkspace({
         const unitPrice = Number(line.unitPrice);
         return {
           id: line.id,
-          kind: 'other',
+          kind: 'other' as const,
           label: line.label.trim(),
           quantity,
           unitPrice,

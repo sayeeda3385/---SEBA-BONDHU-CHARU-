@@ -754,6 +754,8 @@ export function createApp() {
       openingHours,
       bioBn,
       skills,
+      lat,
+      lng,
     } = req.body || {};
 
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
@@ -775,7 +777,10 @@ export function createApp() {
       });
     }
 
-    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
+    if (locationId && !loc) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+    const hasGps = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180 && !(Number(lat) === 0 && Number(lng) === 0);
+    if ((lat !== undefined || lng !== undefined) && !hasGps) return res.status(400).json({ error: 'GPS latitude ও longitude সঠিকভাবে দিন।' });
     const normalizedMode: ServiceLocationType =
       serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both';
     const now = new Date().toISOString();
@@ -806,8 +811,8 @@ export function createApp() {
       skills: parsedSkills,
       experienceYears: 2,
       serviceMode: normalizedMode,
-      divisionId: loc?.divisionId || 'div-ctg',
-      districtId: loc?.districtId || 'dist-ctg',
+      divisionId: loc?.divisionId || '',
+      districtId: loc?.districtId || '',
       upazilaId: loc?.upazilaId || (loc?.type === 'upazila' ? loc.id : null),
       policeStationId: loc?.type === 'police_station' ? loc.id : null,
       unionOrAreaId:
@@ -817,8 +822,9 @@ export function createApp() {
           ? addressBn.trim().slice(0, 220)
           : loc?.nameBn || 'বাংলাদেশ',
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc?.lat || 23.8103,
-      lng: loc?.lng || 90.4125,
+      lat: hasGps ? Number(lat) : loc?.lat ?? 0,
+      lng: hasGps ? Number(lng) : loc?.lng ?? 0,
+      coordinateAccuracy: hasGps ? 'gps' : loc ? 'area' : 'unknown',
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
@@ -898,6 +904,8 @@ export function createApp() {
       maxTravelRadiusKm,
       availableNow,
       serviceAreaIds,
+      lat,
+      lng,
     } = req.body || {};
 
     if (entityKind === 'worker' || entityKind === 'shop') {
@@ -930,6 +938,13 @@ export function createApp() {
           provider.serviceAreaIds = [loc.id, ...provider.serviceAreaIds];
         }
       }
+    }
+    if (lat !== undefined || lng !== undefined) {
+      const gpsLat = Number(lat); const gpsLng = Number(lng);
+      if (!Number.isFinite(gpsLat) || !Number.isFinite(gpsLng) || gpsLat < -90 || gpsLat > 90 || gpsLng < -180 || gpsLng > 180 || (gpsLat === 0 && gpsLng === 0)) return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});
+      provider.lat = gpsLat; provider.lng = gpsLng; provider.coordinateAccuracy = 'gps';
+    } else if (typeof locationId === 'string' && locationId && db.locations.some((l) => l.id === locationId)) {
+      provider.coordinateAccuracy = 'area';
     }
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
@@ -1755,12 +1770,13 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
+    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
+    if(lat!==undefined||lng!==undefined){const gpsLat=Number(lat),gpsLng=Number(lng);if(!Number.isFinite(gpsLat)||!Number.isFinite(gpsLng)||gpsLat < -90||gpsLat > 90||gpsLng < -180||gpsLng > 180||(gpsLat===0&&gpsLng===0))return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});p.lat=gpsLat;p.lng=gpsLng;p.coordinateAccuracy='gps';}else if(locationId){p.coordinateAccuracy='area';}
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
     if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);

@@ -1,5 +1,5 @@
 import { Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { BookingWorkspace } from './components/BookingWorkspace';
@@ -94,6 +94,8 @@ function MarketplaceApp() {
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
+  const [selectedMapProviderId, setSelectedMapProviderId] = useState('');
+  const providerSearchRequest = useRef(0);
 
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
@@ -153,6 +155,7 @@ function MarketplaceApp() {
   }
 
   async function loadProviders() {
+    const requestId = ++providerSearchRequest.current;
     setLoadingProviders(true);
     try {
       const res = await api.searchProviders({
@@ -166,11 +169,16 @@ function MarketplaceApp() {
         lat: userCoords?.lat,
         lng: userCoords?.lng,
       });
-      setProviders(res.items);
+      if (requestId === providerSearchRequest.current) {
+        setProviders(res.items);
+        if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId)) {
+          setSelectedMapProviderId('');
+        }
+      }
     } catch {
-      setProviders([]);
+      if (requestId === providerSearchRequest.current) setProviders([]);
     } finally {
-      setLoadingProviders(false);
+      if (requestId === providerSearchRequest.current) setLoadingProviders(false);
     }
   }
 
@@ -231,11 +239,15 @@ function MarketplaceApp() {
   }
 
   function handleRequestGps() {
-    if (!navigator.geolocation) {
-      setGpsStatus('ব্রাউজারে GPS সমর্থন নেই — ম্যানুয়াল এলাকা নির্বাচন সক্রিয় আছে।');
+    if (!window.isSecureContext) {
+      setGpsStatus('GPS ব্যবহারের জন্য নিরাপদ HTTPS সংযোগ প্রয়োজন। এই সাইট HTTPS-এ খুলে আবার চেষ্টা করুন।');
       return;
     }
-    setGpsStatus('লোকেশন যাচাই হচ্ছে...');
+    if (!navigator.geolocation) {
+      setGpsStatus('এই ব্রাউজারে GPS সমর্থন নেই — ম্যানুয়াল এলাকা নির্বাচন ব্যবহার করুন।');
+      return;
+    }
+    setGpsStatus('ব্রাউজারের GPS অনুমতি চাওয়া হচ্ছে...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude;
@@ -246,7 +258,7 @@ function MarketplaceApp() {
         }
         setUserCoords({ lat, lng });
         loadNearbyAreas(lat, lng);
-        setGpsStatus('GPS লোকেশন যুক্ত হয়েছে — কাছাকাছি সেবাদাতা ও দূরত্ব আপডেট হচ্ছে।');
+        setGpsStatus(`GPS অনুমোদিত: ${lat.toFixed(5)}, ${lng.toFixed(5)} — কাছাকাছি সেবাদাতা আপডেট হচ্ছে।`);
       },
       (error) => {
         if (error.code === 1) {
@@ -257,7 +269,7 @@ function MarketplaceApp() {
           setGpsStatus('GPS অনুরোধের সময়সীমা শেষ হয়েছে — আবার চেষ্টা করুন অথবা ম্যানুয়াল সার্চ ব্যবহার করুন।');
         }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
   }
 
@@ -832,6 +844,8 @@ function MarketplaceApp() {
                   onRequestGps={handleRequestGps}
                   gpsStatus={gpsStatus}
                   userCoords={userCoords}
+                  selectedProviderId={selectedMapProviderId}
+                  onSelectProviderId={setSelectedMapProviderId}
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -840,7 +854,11 @@ function MarketplaceApp() {
                       key={p.id}
                       provider={p}
                       categories={categories}
-                      onSelect={(prov) => setSelectedProvider(prov)}
+                      onSelect={(prov) => {
+                        setSelectedMapProviderId(prov.id);
+                        setSelectedProvider(prov);
+                      }}
+                      isSelected={selectedMapProviderId === p.id}
                       isSaved={currentUser?.savedProviderIds?.includes(p.id) ?? false}
                       onToggleSave={handleToggleFavorite}
                     />

@@ -2,7 +2,7 @@ import { Check, CheckCircle2, Download, MessageSquare, Send, Star, Plus, Trash2 
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { calculateQuotationTotal } from '../lib/domain';
-import type { Booking, BookingStatus, ConversationMessage, UserAccount } from '../lib/types';
+import type { Booking, BookingStatus, ConversationMessage, Quotation, QuotationLineItem, UserAccount } from '../lib/types';
 import { StarRatingInput } from './StarRating';
 
 interface BookingWorkspaceProps {
@@ -25,13 +25,25 @@ const STATUS_LABELS: Record<BookingStatus, { bn: string; colorClass: string }> =
 };
 
 
+function getQuotationLineItems(quote: Quotation): QuotationLineItem[] {
+  if (quote.lineItems?.length) return quote.lineItems;
+  return [
+    { id: 'legacy-labour', kind: 'labour', label: 'মজুরি', quantity: 1, unitPrice: quote.labour, amount: quote.labour },
+    { id: 'legacy-materials', kind: 'material', label: 'মালামাল', quantity: 1, unitPrice: quote.materials, amount: quote.materials },
+    ...(quote.travelFee > 0 ? [{ id: 'legacy-travel', kind: 'travel' as const, label: 'যাতায়াত', quantity: 1, unitPrice: quote.travelFee, amount: quote.travelFee }] : []),
+  ];
+}
+
 function printQuotation(booking: Booking) {
   if (!booking.quotation) return;
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
   const quote = booking.quotation;
   const popup = window.open('', '_blank', 'width=900,height=700');
   if (!popup) return;
-  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quotation ${escapeHtml(quote.id)}</title><style>body{font-family:Arial,sans-serif;color:#17231d;margin:36px;line-height:1.6}h1{margin:0 0 6px;color:#14543c}.muted{color:#52645a;font-size:13px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0;padding:14px;background:#f2f7f4;border-radius:8px}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:10px;border-bottom:1px solid #d9e3dd;text-align:left}td:last-child,th:last-child{text-align:right}.total{font-size:20px;font-weight:bold;text-align:right;margin-top:16px}.terms{padding:14px;background:#f7f8f7;border-radius:8px}@media print{body{margin:16mm}.no-print{display:none}}</style></head><body><h1>সেবা বন্ধু চারু</h1><div class="muted">সেবা কোটেশন / Quotation</div><div class="meta"><div><b>কোটেশন:</b> ${escapeHtml(quote.id)}</div><div><b>তারিখ:</b> ${escapeHtml(new Date(quote.createdAt).toLocaleString('bn-BD'))}</div><div><b>বুকিং:</b> ${escapeHtml(booking.id)}</div><div><b>গ্রাহক:</b> ${escapeHtml(booking.customerName)}</div><div><b>সেবাদাতা:</b> ${escapeHtml(booking.providerName)}</div><div><b>সেবা:</b> ${booking.serviceMode === 'home' ? 'হোম সার্ভিস' : 'দোকানে সার্ভিস'}</div></div><p><b>কাজের বিবরণ:</b> ${escapeHtml(booking.description)}</p><table><thead><tr><th>বিবরণ</th><th>টাকা (৳)</th></tr></thead><tbody><tr><td>মজুরি</td><td>${quote.labour.toFixed(2)}</td></tr><tr><td>মালামাল</td><td>${quote.materials.toFixed(2)}</td></tr><tr><td>যাতায়াত</td><td>${quote.travelFee.toFixed(2)}</td></tr><tr><td>ছাড়</td><td>-${quote.discount.toFixed(2)}</td></tr></tbody></table><div class="total">সর্বমোট: ৳${quote.total.toFixed(2)}</div><div class="terms"><b>শর্তাবলী:</b><br>${escapeHtml(quote.terms)}<br><b>মেয়াদ:</b> ${quote.validityHours} ঘণ্টা</div><p class="muted">এই কোটেশনটি অ্যাপের বুকিং রেকর্ড থেকে তৈরি। গ্রহণযোগ্যতা ও বর্তমান অবস্থা অ্যাপে যাচাই করুন।</p><button class="no-print" onclick="window.print()">PDF সংরক্ষণ / প্রিন্ট</button><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script></body></html>`);
+  const rows = getQuotationLineItems(quote).map((line) =>
+    `<tr><td>${escapeHtml(line.label)}</td><td>${line.quantity}</td><td>${line.unitPrice.toFixed(2)}</td><td>${line.amount.toFixed(2)}</td></tr>`
+  ).join('');
+  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quotation ${escapeHtml(quote.id)}</title><style>body{font-family:Arial,sans-serif;color:#17231d;margin:36px;line-height:1.6}h1{margin:0 0 6px;color:#14543c}.muted{color:#52645a;font-size:13px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0;padding:14px;background:#f2f7f4;border-radius:8px}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:10px;border-bottom:1px solid #d9e3dd;text-align:left}td:not(:first-child),th:not(:first-child){text-align:right}.total{font-size:20px;font-weight:bold;text-align:right;margin-top:16px}.terms{padding:14px;background:#f7f8f7;border-radius:8px}@media print{body{margin:16mm}.no-print{display:none}}</style></head><body><h1>সেবা বন্ধু চারু</h1><div class="muted">সেবা কোটেশন / Quotation</div><div class="meta"><div><b>কোটেশন:</b> ${escapeHtml(quote.id)}</div><div><b>তারিখ:</b> ${escapeHtml(new Date(quote.createdAt).toLocaleString('bn-BD'))}</div><div><b>বুকিং:</b> ${escapeHtml(booking.id)}</div><div><b>গ্রাহক:</b> ${escapeHtml(booking.customerName)}</div><div><b>সেবাদাতা:</b> ${escapeHtml(booking.providerName)}</div><div><b>সেবা:</b> ${booking.serviceMode === 'home' ? 'হোম সার্ভিস' : 'দোকানে সার্ভিস'}</div></div><p><b>কাজের বিবরণ:</b> ${escapeHtml(booking.description)}</p><table><thead><tr><th>বিবরণ</th><th>পরিমাণ</th><th>একক মূল্য (৳)</th><th>মোট (৳)</th></tr></thead><tbody>${rows}<tr><td colspan="3">ছাড়</td><td>-${quote.discount.toFixed(2)}</td></tr></tbody></table><div class="total">সর্বমোট: ৳${quote.total.toFixed(2)}</div><div class="terms"><b>শর্তাবলী:</b><br>${escapeHtml(quote.terms)}<br><b>মেয়াদ:</b> ${quote.validityHours} ঘণ্টা</div><p class="muted">এই কোটেশনটি অ্যাপের বুকিং রেকর্ড থেকে তৈরি। গ্রহণযোগ্যতা ও বর্তমান অবস্থা অ্যাপে যাচাই করুন।</p><button class="no-print" onclick="window.print()">PDF সংরক্ষণ / প্রিন্ট</button><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script></body></html>`);
   popup.document.close();
 }
 
@@ -48,7 +60,8 @@ export function BookingWorkspace({
   const [materials, setMaterials] = useState('0');
   const [travelFee, setTravelFee] = useState('100');
   const [discount, setDiscount] = useState('0');
-  const [extraQuoteLines, setExtraQuoteLines] = useState<{id:string;label:string;amount:string}[]>([]);
+  const [extraQuoteLines, setExtraQuoteLines] = useState<{id:string;label:string;quantity:string;unitPrice:string}[]>([]);
+  const [isSavingQuotation, setIsSavingQuotation] = useState(false);
   const [terms, setTerms] = useState('কাজ শেষে মান যাচাই করে পেমেন্ট');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -66,6 +79,11 @@ export function BookingWorkspace({
   useEffect(() => {
     if (!selected || !currentUser) return;
     setTravelFee(selected.serviceMode === 'shop' ? '0' : String(selected.travelFeeEstimate || 100));
+    setLabour('500');
+    setMaterials('0');
+    setDiscount('0');
+    setExtraQuoteLines([]);
+    setTerms('কাজ শেষে মান যাচাই করে পেমেন্ট');
     api
       .getMessages(selected.id)
       .then((res) => setMessages(res.items))
@@ -98,21 +116,50 @@ export function BookingWorkspace({
 
   async function handleSendQuotation(e: React.FormEvent) {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || isSavingQuotation) return;
     setErrorMsg('');
     setFeedbackMsg('');
+    setIsSavingQuotation(true);
+    const labourValue = Number(labour);
+    const materialsValue = Number(materials);
+    const travelValue = selected.serviceMode === 'shop' ? 0 : Number(travelFee);
+    const discountValue = Number(discount);
+    const extraLines: QuotationLineItem[] = extraQuoteLines
+      .filter((line) => line.label.trim())
+      .map((line) => {
+        const quantity = Number(line.quantity);
+        const unitPrice = Number(line.unitPrice);
+        return {
+          id: line.id,
+          kind: 'other',
+          label: line.label.trim(),
+          quantity,
+          unitPrice,
+          amount: Math.round(quantity * unitPrice * 100) / 100,
+        };
+      });
+    const lineItems: QuotationLineItem[] = [
+      { id: 'labour', kind: 'labour', label: 'মজুরি', quantity: 1, unitPrice: labourValue, amount: labourValue },
+      { id: 'materials', kind: 'material', label: 'মালামাল', quantity: 1, unitPrice: materialsValue, amount: materialsValue },
+      ...(travelValue > 0 ? [{ id: 'travel', kind: 'travel' as const, label: 'যাতায়াত', quantity: 1, unitPrice: travelValue, amount: travelValue }] : []),
+      ...extraLines,
+    ];
     try {
       await api.sendQuotation(selected.id, {
-        labour: Number(labour) || 0,
-        materials: (Number(materials) || 0) + extraQuoteLines.reduce((sum,line)=>sum+(Number(line.amount)||0),0),
-        travelFee: selected.serviceMode === 'shop' ? 0 : Number(travelFee) || 0,
-        discount: Number(discount) || 0,
-        terms: [terms, ...extraQuoteLines.filter(line=>line.label.trim()).map(line=>`${line.label.trim()}: ৳${Number(line.amount)||0}`)].filter(Boolean).join(' | '),
+        labour: labourValue,
+        materials: materialsValue,
+        travelFee: travelValue,
+        discount: discountValue,
+        terms,
+        lineItems,
+        expectedVersion: selected.version ?? 1,
       });
       setFeedbackMsg('কোটেশন সফলভাবে পাঠানো হয়েছে।');
       onRefresh();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'কোটেশন পাঠানো যায়নি।');
+    } finally {
+      setIsSavingQuotation(false);
     }
   }
 
@@ -121,7 +168,7 @@ export function BookingWorkspace({
     setErrorMsg('');
     setFeedbackMsg('');
     try {
-      await api.updateBookingStatus(selected.id, nextStatus, note);
+      await api.updateBookingStatus(selected.id, nextStatus, note, selected.version ?? 1);
       setFeedbackMsg(`বুকিং স্ট্যাটাস হালনাগাদ হয়েছে: ${STATUS_LABELS[nextStatus].bn}`);
       onRefresh();
     } catch (err: unknown) {
@@ -163,7 +210,7 @@ export function BookingWorkspace({
 
   const liveQuotationTotal = calculateQuotationTotal({
     labour: Number(labour),
-    materials: (Number(materials) || 0) + extraQuoteLines.reduce((sum,line)=>sum+(Number(line.amount)||0),0),
+    materials: (Number(materials) || 0) + extraQuoteLines.reduce((sum,line)=>sum + ((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0)),0),
     travelFee: selected?.serviceMode === 'shop' ? 0 : Number(travelFee),
     discount: Number(discount),
   });
@@ -271,23 +318,23 @@ export function BookingWorkspace({
                       {selected.quotation.status === 'accepted' ? 'গ্রাহক কর্তৃক অনুমোদিত' : 'অনুমোদন অপেক্ষমাণ'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
-                    <div>
-                      <span className="text-[#8BB3A3] block">মজুরি (Labour)</span>
-                      <span className="font-bold text-[#F1F7F4]">৳{selected.quotation.labour}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#8BB3A3] block">মালামাল</span>
-                      <span className="font-bold text-[#F1F7F4]">৳{selected.quotation.materials}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#8BB3A3] block">যাতায়াত ফি</span>
-                      <span className="font-bold text-[#F1F7F4]">৳{selected.quotation.travelFee}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#8BB3A3] block">ছাড়</span>
-                      <span className="font-bold text-[#6EE7B7]">-৳{selected.quotation.discount}</span>
-                    </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-xs text-left">
+                      <thead className="text-[#8BB3A3] border-b border-[#1A4234]">
+                        <tr><th className="py-2">বিবরণ</th><th className="py-2 text-right">পরিমাণ</th><th className="py-2 text-right">একক মূল্য</th><th className="py-2 text-right">মোট</th></tr>
+                      </thead>
+                      <tbody>
+                        {getQuotationLineItems(selected.quotation).map((line) => (
+                          <tr key={line.id} className="border-b border-[#1A4234]/70">
+                            <td className="py-2 text-[#E6F2EC]">{line.label}</td>
+                            <td className="py-2 text-right text-[#C7DFD4]">{line.quantity}</td>
+                            <td className="py-2 text-right text-[#C7DFD4]">৳{line.unitPrice.toFixed(2)}</td>
+                            <td className="py-2 text-right font-semibold text-white">৳{line.amount.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                        <tr><td colSpan={3} className="py-2 text-right text-[#8BB3A3]">ছাড়</td><td className="py-2 text-right text-emerald-300">-৳{selected.quotation.discount.toFixed(2)}</td></tr>
+                      </tbody>
+                    </table>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-[#1A4234]">
                     <span className="text-xs text-[#9CC0B1]">{selected.quotation.terms}</span>
@@ -375,12 +422,13 @@ export function BookingWorkspace({
                     </div>
                     <div className="space-y-2 border-t border-[#235643] pt-3">
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত কাজ / আইটেম</span>
-                        <button type="button" onClick={()=>setExtraQuoteLines(prev=>[...prev,{id:String(Date.now()),label:'',amount:'0'}])} className="min-h-10 px-3 rounded-lg border border-emerald-500/50 text-emerald-300 text-xs inline-flex items-center gap-1"><Plus className="w-4 h-4"/>লাইন যোগ করুন</button>
+                        <span className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত কাজ / আইটেম (পরিমাণ × একক মূল্য)</span>
+                        <button type="button" onClick={()=>setExtraQuoteLines(prev=>[...prev,{id:crypto.randomUUID(),label:'',quantity:'1',unitPrice:'0'}])} className="min-h-10 px-3 rounded-lg border border-emerald-500/50 text-emerald-300 text-xs inline-flex items-center gap-1"><Plus className="w-4 h-4"/>লাইন যোগ করুন</button>
                       </div>
-                      {extraQuoteLines.map((line,index)=><div key={line.id} className="grid grid-cols-[1fr_110px_44px] gap-2 items-center">
-                        <input aria-label={`আইটেম ${index+1} নাম`} value={line.label} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,label:e.target.value}:x))} placeholder="কাজ/আইটেমের নাম" className="min-h-11 px-2.5 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
-                        <input aria-label="আইটেম মূল্য" type="number" min="0" value={line.amount} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,amount:e.target.value}:x))} className="min-h-11 px-2.5 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
+                      {extraQuoteLines.map((line,index)=><div key={line.id} className="grid grid-cols-[minmax(0,1fr)_76px_100px_44px] gap-2 items-center">
+                        <input aria-label={`আইটেম ${index+1} নাম`} value={line.label} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,label:e.target.value}:x))} placeholder="কাজ/আইটেমের নাম" className="min-h-11 min-w-0 px-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
+                        <input aria-label="পরিমাণ" type="number" min="0.01" step="0.01" value={line.quantity} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,quantity:e.target.value}:x))} className="min-h-11 min-w-0 px-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
+                        <input aria-label="একক মূল্য" type="number" min="0" step="0.01" value={line.unitPrice} onChange={e=>setExtraQuoteLines(prev=>prev.map(x=>x.id===line.id?{...x,unitPrice:e.target.value}:x))} className="min-h-11 min-w-0 px-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-white"/>
                         <button type="button" aria-label="লাইন মুছুন" onClick={()=>setExtraQuoteLines(prev=>prev.filter(x=>x.id!==line.id))} className="min-h-11 rounded-lg border border-rose-500/40 text-rose-300 flex items-center justify-center"><Trash2 className="w-4 h-4"/></button>
                       </div>)}
                     </div>
@@ -397,9 +445,10 @@ export function BookingWorkspace({
                       </span>
                       <button
                         type="submit"
-                        className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-lg"
+                        disabled={isSavingQuotation}
+                        className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-lg disabled:opacity-50"
                       >
-                        কোটেশন পাঠান
+                        {isSavingQuotation ? 'পাঠানো হচ্ছে...' : 'কোটেশন পাঠান'}
                       </button>
                     </div>
                   </form>

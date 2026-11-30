@@ -271,7 +271,7 @@ export function ServiceMapView({
 
       {(gpsStatus || geocodeStatus) && (
         <p role="status" aria-live="polite" className="p-2 text-xs text-emerald-300">
-          {gpsStatus || geocodeStatus}
+          {[gpsStatus, geocodeStatus].filter(Boolean).join(' · ')}
         </p>
       )}
 

@@ -418,8 +418,10 @@ export const api = {
     initialPassword?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
-    locationId: string;
+    locationId?: string;
     addressBn: string;
+    lat?: number;
+    lng?: number;
     baseRate: number;
     travelFeeBase: number;
     openingHours: string;

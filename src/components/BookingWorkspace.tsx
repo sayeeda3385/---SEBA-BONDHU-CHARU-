@@ -168,7 +168,7 @@ export function BookingWorkspace({
     setErrorMsg('');
     setFeedbackMsg('');
     try {
-      await api.updateBookingStatus(selected.id, nextStatus, note, selected.version ?? 1);
+      await api.updateBookingStatus(selected.id, nextStatus, selected.version ?? 1, note);
       setFeedbackMsg(`বুকিং স্ট্যাটাস হালনাগাদ হয়েছে: ${STATUS_LABELS[nextStatus].bn}`);
       onRefresh();
     } catch (err: unknown) {

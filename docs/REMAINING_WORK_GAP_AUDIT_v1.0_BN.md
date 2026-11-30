@@ -430,3 +430,34 @@
 
 **পরবর্তী কাজ:** P0-এর read-only database/persistence/security investigation ও backup/rollback proposal; তারপর পৃথক অনুমোদন নিয়ে Preview-only implementation এবং test।
 
+
+
+### 3.16 Test, Audit, Acceptance Evidence ও Change Control — MR-141–165
+
+**Priority: P0/P1 — প্রতিটি release-এর বাধ্যতামূলক gate**
+
+- [ ] প্রতিটি Master Requirement ও MU ID-এর unique test case, priority, status ও evidence reference বজায় রাখা। [MR-141]
+- [ ] Status শুধু PASS/FAIL/PARTIAL/NOT TESTED; code presence বা UI screenshot একা PASS নয়। [MR-142]
+- [ ] Build, typecheck/lint, unit, API, integration, security, E2E ও mobile/browser test আলাদা report। [MR-143]
+- [ ] Map acceptance: zoom/pan, marker accuracy, marker/list sync, category filter, manual location ও fallback। [MR-144]
+- [ ] Booking/Quotation acceptance: multi-line items, calculations, revision, PDF, download/print, accept/reject ও ownership isolation। [MR-145]
+- [ ] Authentication acceptance: refresh, restore, logout, expiry, invalid cookie, duplicate mobile ও no-OTP policy। [MR-146]
+- [ ] Persistence acceptance: API write/read, DB row evidence, concurrent update ও restart/redeploy persistence। [MR-147]
+- [ ] File acceptance: valid/invalid type, size, unauthorized access, replace, archive ও persistence। [MR-148]
+- [ ] Customer Care acceptance: public complaint, spam/rate limit, ticket lookup, AI confidence/escalation ও human reply history। [MR-149]
+- [ ] Security acceptance: customer/customer, shop/shop, provider/provider isolation এবং role escalation/IDOR। [MR-150]
+- [ ] প্রতিটি test report-এ date, environment, branch, commit SHA, deploy ID, steps, expected/actual ও evidence। [MR-151]
+- [ ] Failed/incomplete test, known issue ও next action স্পষ্টভাবে লিখতে হবে। [MR-152]
+- [ ] Preview source ও branch-এর backup/commit SHA সংরক্ষণ করে তারপর code change। [MR-153]
+- [ ] Existing requirement delete নয়; নতুন চাহিদা addendum/revision-এ সংরক্ষণ। [MR-154]
+- [ ] Duplicate requirement consolidate করা যাবে, acceptance criteria বাদ নয়। [MR-155]
+- [ ] Reported bug, feature request, audit finding ও unverified concern আলাদা classification। [MR-156]
+- [ ] প্রতিটি change-এর আগে scope, affected files, DB/API/security impact ও rollback plan। [MR-157]
+- [ ] Database/schema change-এর আগে backup ও rollback plan এবং অনুমোদন। [MR-158]
+- [ ] Preview test সফল হওয়ার আগে Production change নয়। [MR-159]
+- [ ] Main/Production merge বা deploy কেবল পৃথক স্পষ্ট অনুমোদনের পরে। [MR-160]
+- [ ] User data delete/reset/overwrite নয়; archive/restore ও backup/recovery strategy। [MR-161]
+- [ ] Completion claim-এর আগে GitHub commit, build/test, Render deploy ও runtime evidence যাচাই। [MR-162]
+- [ ] একই কাজ একাধিক branch-এ প্রয়োগের আগে divergence/conflict review। [MR-163]
+- [ ] README-তে requirement লেখা মানেই implementation complete নয়। [MR-164]
+- [ ] প্রতিটি কাজ শেষে changed files, branch/commit, tests, remaining work ও Production safety report। [MR-165]

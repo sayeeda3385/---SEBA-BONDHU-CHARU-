@@ -112,6 +112,31 @@ export function ServiceMapView({
     }
   }, [providers, focusId]);
 
+  // Fit every geocoded result into the map whenever the shared discovery filters change.
+  useEffect(() => {
+    const located = providers.filter(hasValidCoordinates);
+    if (!located.length) return;
+    const minLat = Math.min(...located.map((provider) => provider.lat));
+    const maxLat = Math.max(...located.map((provider) => provider.lat));
+    const minLng = Math.min(...located.map((provider) => provider.lng));
+    const maxLng = Math.max(...located.map((provider) => provider.lng));
+    const northWest = project(maxLat, minLng, 0);
+    const southEast = project(minLat, maxLng, 0);
+    const spanX = Math.max(southEast.x - northWest.x, 0.002);
+    const spanY = Math.max(southEast.y - northWest.y, 0.002);
+    const availableWidth = Math.max(160, viewport.width - 100);
+    const availableHeight = Math.max(160, viewport.height - 100);
+    const fitZoom = Math.max(MIN_ZOOM, Math.min(15, Math.floor(Math.min(
+      Math.log2(availableWidth / (TILE_SIZE * spanX)),
+      Math.log2(availableHeight / (TILE_SIZE * spanY))
+    ))));
+    const topLeft = project(maxLat, minLng, fitZoom);
+    const bottomRight = project(minLat, maxLng, fitZoom);
+    setZoom(fitZoom);
+    setCenter({ x: (topLeft.x + bottomRight.x) / 2, y: (topLeft.y + bottomRight.y) / 2 });
+    setFocusId(providers[0]?.id || '');
+  }, [providers, viewport.width, viewport.height]);
+
   const tiles = useMemo(
     () => createTiles(center, zoom, viewport.width, viewport.height),
     [center, zoom, viewport.width, viewport.height]

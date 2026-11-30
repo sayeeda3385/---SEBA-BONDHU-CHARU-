@@ -101,8 +101,7 @@ export function ServiceMapView({
   const coordinatesFor = (provider?: ProviderProfile | null) => getCoordinates(provider) || (provider ? addressCoords[provider.id] || null : null);
   const focused = providers.find((provider) => provider.id === selectedProviderId) || providers[0] || null;
 
-  // GPS is optional: use OpenStreetMap address geocoding for providers without coordinates.
-  // Results are approximate address matches, never labelled as exact GPS.
+  // GPS is optional: address lookup can supply an approximate provider pin.
   useEffect(() => {
     let cancelled = false;
     const missing = providers.filter(p => !getCoordinates(p) && p.addressBn?.trim() && !(p.id in addressCoords));
@@ -118,17 +117,16 @@ export function ServiceMapView({
           const response = await fetch(url, { headers: { Accept: 'application/json' } });
           if (response.ok) {
             const results = await response.json();
-            if (Array.isArray(results) && results[0]) {
-              const lat = Number(results[0].lat), lng = Number(results[0].lon);
-              if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93) found[p.id] = {lat,lng}; else found[p.id] = null;
-            } else found[p.id] = null;
-            }
-          }
-        } catch { found[p.id] = null; /* unavailable if geocoder fails */ }
-        // Public Nominatim usage is rate limited; request addresses sequentially.
-        await new Promise(resolve => setTimeout(resolve, 1100));
+            const first = Array.isArray(results) ? results[0] : null;
+            const lat = Number(first?.lat), lng = Number(first?.lon);
+            found[p.id] = first && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93
+              ? { lat, lng } : null;
+          } else found[p.id] = null;
+        } catch { found[p.id] = null; }
+        // Nominatim public service has a strict rate limit.
+        if (missing.length > 1) await new Promise(resolve => setTimeout(resolve, 1100));
       }
-      if (!cancelled && Object.keys(found).length) setAddressCoords(prev => ({...prev,...found}));
+      if (!cancelled && Object.keys(found).length) setAddressCoords(prev => ({ ...prev, ...found }));
       if (!cancelled) setGeocodeStatus('ঠিকানা-ভিত্তিক অবস্থান আনুমানিক; GPS দিয়ে নিশ্চিত করা হয়নি।');
     })();
     return () => { cancelled = true; };
@@ -209,7 +207,7 @@ export function ServiceMapView({
 
   function focusProvider(provider: ProviderProfile) {
     onSelectProviderId(provider.id);
-    const coordinates = getCoordinates(provider);
+    const coordinates = coordinatesFor(provider);
     if (coordinates) setCenter(project(coordinates.lat, coordinates.lng, zoom));
   }
 
@@ -273,7 +271,7 @@ export function ServiceMapView({
 
       {(gpsStatus || geocodeStatus) && (
         <p role="status" aria-live="polite" className="p-2 text-xs text-emerald-300">
-          {gpsStatus}
+          {gpsStatus || geocodeStatus}
         </p>
       )}
 
@@ -380,7 +378,8 @@ export function ServiceMapView({
                   {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
                 </div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                {!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>\n                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>
+                {!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>}
+                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>}
                 {provider.coordinateAccuracy === 'area' && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
                   <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>

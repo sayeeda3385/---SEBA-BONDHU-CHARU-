@@ -1371,3 +1371,29 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Existing README Requirements মুছে ফেলা যাবে না; এই Addendum শুধু নতুন সংযোজন।
 - README পরিবর্তনের আগে মূল ফাইলের Backup রাখতে হবে।
 - Documentation Commit হলেই Application Build/Deploy/Feature Implementation সম্পন্ন হয়েছে—এমন দাবি করা যাবে না।
+
+
+---
+
+## ৩০. Modern Upgrade Addendum v1.0 (2026-12-01)
+
+নতুন Modern Upgrade পরিকল্পনাটি Master Demand-এর সঙ্গে তুলনা করে আলাদা বিস্তারিত Addendum হিসেবে যুক্ত করা হয়েছে:
+
+**Document:** [docs/MODERN_UPGRADE_ADDENDUM_v1.0_BN.md](docs/MODERN_UPGRADE_ADDENDUM_v1.0_BN.md)
+
+এই Addendum-এ নতুন/সম্প্রসারিত Requirement ID **MU-001 থেকে MU-039** পর্যন্ত সংরক্ষিত হয়েছে। এর মধ্যে Modern Homepage, Distance Sorting, Map/List Synchronization, Provider Schedule/Portfolio, Booking Calendar ও Time Slot, Concurrent Booking Protection, Reschedule Approval, Customer Completion Confirmation, Favorite, Emergency Service, Review Moderation, AI Voice Input, PWA, Realtime ও Notification Reliability অন্তর্ভুক্ত।
+
+### ৩০.১ Existing Technology Stack অপরিবর্তিত রাখার বাধ্যতামূলক সিদ্ধান্ত
+
+ব্যবহারকারীর স্পষ্ট নির্দেশ: **Supabase-এ স্থানান্তর করতে হবে না; বর্তমান প্রযুক্তি ও ডেটা যেখানে আছে সেখান থেকেই চলবে।**
+
+- Supabase Auth, Supabase PostgreSQL, Supabase Storage বা Supabase Migration এই পরিকল্পনার অংশ নয়।
+- বর্তমান Repository, Backend, Database, Authentication, Storage, API, AI Provider, Map Provider ও Render Preview setup যাচাই করে বিদ্যমান ব্যবস্থাই বজায় রাখতে হবে।
+- Parent Master-এ নির্দিষ্ট Neon PostgreSQL + PostGIS, S3-compatible private storage, REST API, Gemini AI, Google Maps ও Render Preview-এর শর্ত প্রযোজ্য থাকবে, যতটুকু বর্তমান প্রকল্পে বাস্তবায়িত/নির্বাচিত।
+- কোনো Technology Provider, Database, Auth, Storage, Hosting বা Environment পরিবর্তনের আগে পৃথক technical assessment ও ব্যবহারকারীর স্পষ্ট অনুমোদন বাধ্যতামূলক।
+- OTP সম্পূর্ণ নিষিদ্ধ থাকবে; Mobile Number + Password authentication policy অপরিবর্তিত।
+- Addendum যুক্ত হওয়া মানে Feature Implementation/Build/Deployment সম্পন্ন হওয়া নয়।
+
+### ৩০.২ Implementation Safety
+
+এই Addendum-এর বাস্তবায়নও Preview-first, backup-first ও test-evidence-based হবে। Main Branch, Production Database, Production Secrets, Production Render Service, DNS বা Live Deployment-এ পরিবর্তন করা যাবে না। প্রতিটি MU Requirement-এর PASS/FAIL/PARTIAL/NOT TESTED status ও evidence আলাদা করে রিপোর্ট করতে হবে।

@@ -1,5 +1,6 @@
-import { Compass, ExternalLink } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Compass, ExternalLink, Minus, Plus, LocateFixed } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import type { ProviderProfile, ServiceCategory } from '../lib/types';
 
 interface ServiceMapViewProps {
@@ -11,7 +12,13 @@ interface ServiceMapViewProps {
   gpsStatus: string;
 }
 
-const BD = { lat: 23.685, lng: 90.3563 };
+type Point = { x: number; y: number };
+type Tile = { key: string; url: string; left: number; top: number };
+
+const BANGLADESH_CENTER = { lat: 23.685, lng: 90.3563 };
+const TILE_SIZE = 256;
+const MIN_ZOOM = 5;
+const MAX_ZOOM = 18;
 
 function hasValidCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile {
   return Boolean(
@@ -26,13 +33,47 @@ function hasValidCoordinates(provider?: ProviderProfile | null): provider is Pro
   );
 }
 
-function embed(provider?: ProviderProfile | null) {
-  const hasCoordinates = hasValidCoordinates(provider);
-  const lat = hasCoordinates ? provider.lat : BD.lat;
-  const lng = hasCoordinates ? provider.lng : BD.lng;
-  const span = 0.12;
-  const bbox = [lng - span, lat - span, lng + span, lat + span].join(',');
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${hasCoordinates ? `&marker=${lat},${lng}` : ''}`;
+function project(lat: number, lng: number, zoom: number): Point {
+  const worldSize = TILE_SIZE * 2 ** zoom;
+  const safeLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+  const sin = Math.sin((safeLat * Math.PI) / 180);
+  return {
+    x: ((lng + 180) / 360) * worldSize,
+    y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * worldSize,
+  };
+}
+
+function unproject(point: Point, zoom: number): { lat: number; lng: number } {
+  const worldSize = TILE_SIZE * 2 ** zoom;
+  const lng = (point.x / worldSize) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * point.y) / worldSize;
+  const lat = (180 / Math.PI) * Math.atan(Math.sinh(n));
+  return { lat, lng };
+}
+
+function createTiles(center: Point, zoom: number, width: number, height: number): Tile[] {
+  const leftWorld = center.x - width / 2;
+  const topWorld = center.y - height / 2;
+  const minX = Math.floor(leftWorld / TILE_SIZE);
+  const maxX = Math.floor((leftWorld + width) / TILE_SIZE);
+  const minY = Math.floor(topWorld / TILE_SIZE);
+  const maxY = Math.floor((topWorld + height) / TILE_SIZE);
+  const tileCount = 2 ** zoom;
+  const tiles: Tile[] = [];
+
+  for (let y = minY; y <= maxY; y += 1) {
+    if (y < 0 || y >= tileCount) continue;
+    for (let x = minX; x <= maxX; x += 1) {
+      const wrappedX = ((x % tileCount) + tileCount) % tileCount;
+      tiles.push({
+        key: `${zoom}-${wrappedX}-${y}`,
+        url: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${y}.png`,
+        left: x * TILE_SIZE - leftWorld,
+        top: y * TILE_SIZE - topWorld,
+      });
+    }
+  }
+  return tiles;
 }
 
 export function ServiceMapView({
@@ -44,8 +85,26 @@ export function ServiceMapView({
   gpsStatus,
 }: ServiceMapViewProps) {
   const [focusId, setFocusId] = useState(providers[0]?.id || '');
+  const [zoom, setZoom] = useState(12);
+  const [center, setCenter] = useState<Point>(() => project(BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng, 12));
+  const [viewport, setViewport] = useState({ width: 720, height: 440 });
+  const mapRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
+
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
-  const focusedHasCoordinates = hasValidCoordinates(focused);
+
+  useEffect(() => {
+    const element = mapRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setViewport({ width: rect.width, height: rect.height });
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!providers.some((provider) => provider.id === focusId)) {
@@ -53,17 +112,77 @@ export function ServiceMapView({
     }
   }, [providers, focusId]);
 
-  const external = focusedHasCoordinates
-    ? `https://www.openstreetmap.org/?mlat=${focused.lat}&mlon=${focused.lng}#map=16/${focused.lat}/${focused.lng}`
+  const tiles = useMemo(
+    () => createTiles(center, zoom, viewport.width, viewport.height),
+    [center, zoom, viewport.width, viewport.height]
+  );
+
+  const markerPositions = useMemo(
+    () => providers.filter(hasValidCoordinates).map((provider) => {
+      const point = project(provider.lat, provider.lng, zoom);
+      return {
+        provider,
+        left: point.x - center.x + viewport.width / 2,
+        top: point.y - center.y + viewport.height / 2,
+      };
+    }).filter(({ left, top }) =>
+      left >= -24 && left <= viewport.width + 24 && top >= -48 && top <= viewport.height + 24
+    ),
+    [providers, center, zoom, viewport]
+  );
+
+  function focusProvider(provider: ProviderProfile) {
+    setFocusId(provider.id);
+    if (hasValidCoordinates(provider)) setCenter(project(provider.lat, provider.lng, zoom));
+  }
+
+  function changeZoom(nextZoom: number) {
+    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    if (clamped === zoom) return;
+    const geographicCenter = unproject(center, zoom);
+    setZoom(clamped);
+    setCenter(project(geographicCenter.lat, geographicCenter.lng, clamped));
+  }
+
+  function handleWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    event.preventDefault();
+    changeZoom(zoom + (event.deltaY < 0 ? 1 : -1));
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest('button')) return;
+    dragRef.current = { x: event.clientX, y: event.clientY, center, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    setCenter({ x: drag.center.x - dx, y: drag.center.y - dy });
+  }
+
+  function handlePointerUp() {
+    dragRef.current = null;
+  }
+
+  const focusedCategory = focused
+    ? categories.find((item) => focused.categoryIds.includes(item.id))
+    : undefined;
+  const externalMapUrl = focused && hasValidCoordinates(focused)
+    ? `https://www.openstreetmap.org/?mlat=${focused.lat}&mlon=${focused.lng}#map=${zoom}/${focused.lat}/${focused.lng}`
     : 'https://www.openstreetmap.org/#map=7/23.685/90.356';
 
   return (
     <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
-      <header className="p-3 flex flex-wrap justify-between gap-2 bg-[#091D16] border-b border-[#1A4234] text-sm text-[#C7DFD4]">
-        <span>
-          বাস্তব OpenStreetMap · {providers.length}টি ফলাফল
-          {radiusKm ? ` · ${radiusKm} কিমি` : ''}
-        </span>
+      <header className="p-3 flex flex-wrap items-center justify-between gap-2 bg-[#091D16] border-b border-[#1A4234] text-sm text-[#C7DFD4]">
+        <div>
+          <b>OpenStreetMap</b>
+          <span className="ml-2 text-xs text-emerald-200">{providers.length}টি ফিল্টারকৃত ফলাফল · {markerPositions.length}টি Marker</span>
+          {radiusKm ? <span className="ml-2 text-xs text-emerald-200">· {radiusKm} কিমি</span> : null}
+        </div>
         <button
           type="button"
           onClick={onRequestGps}
@@ -80,68 +199,108 @@ export function ServiceMapView({
         </p>
       )}
 
-      <div className="grid lg:grid-cols-[2fr_1fr]">
-        <div className="relative min-h-[320px] bg-white">
-          <iframe
-            title="ইন্টারেক্টিভ OpenStreetMap"
-            src={embed(focused)}
-            className="w-full h-[440px] border-0 bg-white"
-            loading="lazy"
-            allowFullScreen
-          />
-          {!focusedHasCoordinates && (
-            <p className="absolute bottom-2 left-2 right-2 rounded-lg bg-[#081D16]/95 p-2 text-xs text-white">
-              নির্বাচিত সেবাদাতার নির্ভরযোগ্য GPS স্থানাঙ্ক নেই। মানচিত্রে বাংলাদেশের সাধারণ অবস্থান দেখানো হচ্ছে।
-            </p>
-          )}
-        </div>
+      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+        <div className="relative min-w-0">
+          <div
+            ref={mapRef}
+            role="application"
+            aria-label="একাধিক সেবাদাতার Marker-সহ OpenStreetMap; টেনে সরান, স্ক্রল করে জুম করুন"
+            className="relative h-[440px] w-full overflow-hidden bg-[#DCE8E1] touch-none select-none cursor-grab active:cursor-grabbing"
+            onWheel={handleWheel}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          >
+            {tiles.map((tile) => (
+              <img
+                key={tile.key}
+                src={tile.url}
+                alt=""
+                draggable={false}
+                className="absolute max-w-none pointer-events-none"
+                style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
+              />
+            ))}
 
-        <aside aria-label="ম্যাপে পাওয়া সেবাদাতার তালিকা" className="max-h-[440px] overflow-y-auto p-3 space-y-2">
-          {providers.length ? (
-            providers.map((provider) => {
-              const category = categories.find((item) => provider.categoryIds.includes(item.id));
-              const isFocused = focused?.id === provider.id;
-              const coordinatesAvailable = hasValidCoordinates(provider);
-
+            {markerPositions.map(({ provider, left, top }, index) => {
+              const active = provider.id === focused?.id;
               return (
                 <button
                   key={provider.id}
                   type="button"
-                  aria-pressed={isFocused}
-                  onClick={() => setFocusId(provider.id)}
-                  className={`w-full text-left p-3 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${isFocused ? 'border-emerald-400 bg-[#164331]' : 'border-[#245C47] bg-[#081D16]'}`}
+                  title={provider.displayName}
+                  aria-label={`ম্যাপে ${provider.displayName} নির্বাচন করুন`}
+                  aria-pressed={active}
+                  onClick={() => focusProvider(provider)}
+                  className={`absolute z-10 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-300 ${active ? 'w-10 h-10 bg-[#B45309] ring-4 ring-amber-300/50' : 'w-8 h-8 bg-[#087A58]'}`}
+                  style={{ left, top }}
                 >
-                  <b className="text-white text-sm">{provider.displayName}</b>
-                  <div className="text-xs text-emerald-200 mt-1">
-                    {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
-                  </div>
-                  <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                  {!coordinatesAvailable && (
-                    <div className="text-xs text-amber-300 mt-1">GPS অবস্থান পাওয়া যায়নি</div>
-                  )}
-                  {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
-                    <div className="text-xs text-[#A7C4B8] mt-1">
-                      দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি
-                    </div>
-                  )}
+                  {index + 1}
                 </button>
               );
-            })
-          ) : (
-            <p className="text-sm p-3 text-[#A7C4B8]">কোনো ফল পাওয়া যায়নি।</p>
-          )}
+            })}
+
+            {providers.length > 0 && markerPositions.length === 0 && (
+              <div className="absolute inset-x-4 top-4 rounded-xl bg-[#081D16]/95 p-3 text-xs text-white">
+                এই ফিল্টারকৃত ফলাফলে কোনো Provider-এর বৈধ GPS স্থানাঙ্ক নেই। তালিকা থেকে Provider নির্বাচন করলে তার ঠিকানা ও প্রোফাইল দেখা যাবে।
+              </div>
+            )}
+
+            <div className="absolute right-3 top-3 z-20 flex flex-col gap-1">
+              <button type="button" aria-label="ম্যাপ বড় করুন" onClick={() => changeZoom(zoom + 1)} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><Plus className="w-5 h-5" /></button>
+              <button type="button" aria-label="ম্যাপ ছোট করুন" onClick={() => changeZoom(zoom - 1)} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><Minus className="w-5 h-5" /></button>
+              <button type="button" aria-label="বাংলাদেশের মানচিত্রে ফিরুন" onClick={() => { setFocusId(''); setZoom(7); setCenter(project(BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng, 7)); }} className="w-10 h-10 rounded-lg bg-white text-slate-800 shadow border flex items-center justify-center"><LocateFixed className="w-5 h-5" /></button>
+            </div>
+
+            <div className="absolute bottom-2 left-2 z-10 rounded bg-white/95 px-2 py-1 text-[10px] text-slate-700 shadow">
+              © OpenStreetMap contributors
+            </div>
+          </div>
+        </div>
+
+        <aside aria-label="ম্যাপে পাওয়া একই ফিল্টারকৃত সেবাদাতার তালিকা" className="max-h-[440px] overflow-y-auto p-3 space-y-2">
+          {providers.length ? providers.map((provider) => {
+            const category = categories.find((item) => provider.categoryIds.includes(item.id));
+            const isFocused = focused?.id === provider.id;
+            const coordinatesAvailable = hasValidCoordinates(provider);
+            const markerNumber = markerPositions.findIndex((item) => item.provider.id === provider.id) + 1;
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                aria-pressed={isFocused}
+                onClick={() => focusProvider(provider)}
+                className={`w-full text-left p-3 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${isFocused ? 'border-emerald-400 bg-[#164331]' : 'border-[#245C47] bg-[#081D16]'}`}
+              >
+                <div className="flex items-center gap-2">
+                  {markerNumber > 0 && <span className="w-6 h-6 shrink-0 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center">{markerNumber}</span>}
+                  <b className="text-white text-sm">{provider.displayName}</b>
+                </div>
+                <div className="text-xs text-emerald-200 mt-1">
+                  {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
+                </div>
+                <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
+                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">GPS অবস্থান পাওয়া যায়নি — Marker দেখানো সম্ভব নয়</div>}
+                {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
+                  <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>
+                )}
+              </button>
+            );
+          }) : <p className="text-sm p-3 text-[#A7C4B8]">কোনো ফল পাওয়া যায়নি।</p>}
 
           {focused && (
-            <button
-              type="button"
-              onClick={() => onSelectProvider(focused)}
-              className="w-full min-h-11 bg-amber-700 rounded-lg text-white font-semibold"
-            >
-              প্রোফাইল ও বুকিং
-            </button>
+            <div className="rounded-xl border border-emerald-700/60 bg-[#102F23] p-3 space-y-2">
+              <div className="text-xs text-emerald-200">নির্বাচিত সেবাদাতা</div>
+              <b className="text-white text-sm">{focused.displayName}</b>
+              <div className="text-xs text-[#A7C4B8]">{focusedCategory?.nameBn || 'সেবা'} · {focused.addressBn}</div>
+              <button type="button" onClick={() => onSelectProvider(focused)} className="w-full min-h-11 bg-amber-700 rounded-lg text-white font-semibold">
+                প্রোফাইল ও বুকিং
+              </button>
+            </div>
           )}
 
-          <a href={external} target="_blank" rel="noreferrer" className="p-2 flex gap-2 text-emerald-300 underline text-xs">
+          <a href={externalMapUrl} target="_blank" rel="noreferrer" className="p-2 flex gap-2 text-emerald-300 underline text-xs">
             <ExternalLink className="w-4 h-4" />
             বড় ম্যাপে খুলুন
           </a>

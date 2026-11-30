@@ -10,6 +10,7 @@ interface ServiceMapViewProps {
   onSelectProvider: (p: ProviderProfile) => void;
   onRequestGps: () => void;
   gpsStatus: string;
+  userCoords: { lat: number; lng: number } | null;
 }
 
 type Point = { x: number; y: number };
@@ -83,6 +84,7 @@ export function ServiceMapView({
   onSelectProvider,
   onRequestGps,
   gpsStatus,
+  userCoords,
 }: ServiceMapViewProps) {
   const [focusId, setFocusId] = useState(providers[0]?.id || '');
   const [zoom, setZoom] = useState(12);
@@ -115,11 +117,15 @@ export function ServiceMapView({
   // Fit every geocoded result into the map whenever the shared discovery filters change.
   useEffect(() => {
     const located = providers.filter(hasValidCoordinates);
-    if (!located.length) return;
-    const minLat = Math.min(...located.map((provider) => provider.lat));
-    const maxLat = Math.max(...located.map((provider) => provider.lat));
-    const minLng = Math.min(...located.map((provider) => provider.lng));
-    const maxLng = Math.max(...located.map((provider) => provider.lng));
+    const fitPoints = [
+      ...located.map((provider) => ({ lat: provider.lat, lng: provider.lng })),
+      ...(userCoords ? [userCoords] : []),
+    ];
+    if (!fitPoints.length) return;
+    const minLat = Math.min(...fitPoints.map((point) => point.lat));
+    const maxLat = Math.max(...fitPoints.map((point) => point.lat));
+    const minLng = Math.min(...fitPoints.map((point) => point.lng));
+    const maxLng = Math.max(...fitPoints.map((point) => point.lng));
     const northWest = project(maxLat, minLng, 0);
     const southEast = project(minLat, maxLng, 0);
     const spanX = Math.max(southEast.x - northWest.x, 0.002);
@@ -135,7 +141,7 @@ export function ServiceMapView({
     setZoom(fitZoom);
     setCenter({ x: (topLeft.x + bottomRight.x) / 2, y: (topLeft.y + bottomRight.y) / 2 });
     setFocusId(providers[0]?.id || '');
-  }, [providers, viewport.width, viewport.height]);
+  }, [providers, userCoords, viewport.width, viewport.height]);
 
   const tiles = useMemo(
     () => createTiles(center, zoom, viewport.width, viewport.height),
@@ -247,6 +253,21 @@ export function ServiceMapView({
                 style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
               />
             ))}
+
+            {userCoords && (() => {
+              const point = project(userCoords.lat, userCoords.lng, zoom);
+              const left = point.x - center.x + viewport.width / 2;
+              const top = point.y - center.y + viewport.height / 2;
+              if (left < -24 || left > viewport.width + 24 || top < -24 || top > viewport.height + 24) return null;
+              return (
+                <div
+                  aria-label="আপনার বর্তমান GPS অবস্থান"
+                  title="আপনার বর্তমান অবস্থান"
+                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-blue-600 border-[3px] border-white shadow-[0_0_0_7px_rgba(37,99,235,0.25)]"
+                  style={{ left, top }}
+                />
+              );
+            })()}
 
             {markerPositions.map(({ provider, left, top }, index) => {
               const active = provider.id === focused?.id;

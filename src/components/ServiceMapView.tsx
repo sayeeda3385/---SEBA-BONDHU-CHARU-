@@ -113,7 +113,7 @@ export function ServiceMapView({
       for (const p of missing) {
         if (cancelled) return;
         try {
-          const query = [p.addressBn, p.addressEn, p.upazilaId, p.districtId, 'Bangladesh'].filter(Boolean).join(', ');
+          const query = [p.addressBn, p.addressEn, p.shopName, 'Bangladesh'].filter(Boolean).join(', ');
           const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(query);
           const response = await fetch(url, { headers: { Accept: 'application/json' } });
           if (response.ok) {
@@ -380,7 +380,7 @@ export function ServiceMapView({
                   {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
                 </div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                {!!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>\n                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>}
+                {!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>\n                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>
                 {provider.coordinateAccuracy === 'area' && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
                   <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>

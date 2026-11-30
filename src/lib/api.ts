@@ -11,6 +11,7 @@ import type {
   NoticePriority,
   PasswordResetRequest,
   ProviderProfile,
+  QuotationLineItem,
   Review,
   ServiceCategory,
   ServiceItem,
@@ -282,17 +283,17 @@ export const api = {
 
   sendQuotation: (
     bookingId: string,
-    body: { labour: number; materials: number; travelFee: number; discount: number; terms: string }
+    body: { labour: number; materials: number; travelFee: number; discount: number; terms: string; lineItems: QuotationLineItem[]; expectedVersion: number }
   ) =>
     requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/quotation`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  updateBookingStatus: (bookingId: string, status: BookingStatus, note?: string) =>
+  updateBookingStatus: (bookingId: string, status: BookingStatus, note?: string, expectedVersion?: number) =>
     requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/status`, {
       method: 'POST',
-      body: JSON.stringify({ status, note }),
+      body: JSON.stringify({ status, note, expectedVersion }),
     }),
 
   submitReview: (bookingId: string, rating: number, comment: string) =>

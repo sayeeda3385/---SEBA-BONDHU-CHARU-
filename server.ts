@@ -1474,17 +1474,20 @@ export function createApp() {
   app.post('/api/ai/chat', async (req, res) => {
     try {
       const { message, history } = req.body || {};
-      if (!message || typeof message !== 'string') {
+      if (!message || typeof message !== 'string' || message.trim().length > 1000) {
         return res.status(400).json({ error: 'Please enter a message.' });
+      }
+      if (history !== undefined && (!Array.isArray(history) || history.length > 6)) {
+        return res.status(400).json({ error: 'Conversation history is too long.' });
       }
       const result = await runGroundedAiAssistant({ message: message.trim(), history });
       res.json(result);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'AI service unavailable.';
+      console.error('[ai] assistant request failed', err);
       res.status(503).json({
-        error: msg,
+        error: 'AI service is temporarily unavailable.',
         reply:
-          'AI সেবায় সংযোগ পাওয়া যায়নি (সার্ভার API কী অথবা কোটা যাচাই প্রয়োজন)। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে প্রোভাইডার খুঁজতে পারেন।',
+          'AI সহকারী সাময়িকভাবে অনুপলব্ধ। আপনি সরাসরি লোকেশন ও ক্যাটাগরি ফিল্টার ব্যবহার করে verified provider খুঁজতে পারেন।',
         escalateToSupport: true,
         matchedProviders: [],
       });

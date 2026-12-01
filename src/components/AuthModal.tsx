@@ -25,6 +25,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
   const [postOffice, setPostOffice] = useState('');
+  const [postOfficeCode, setPostOfficeCode] = useState('');
   const [villageText, setVillageText] = useState('');
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
@@ -114,6 +115,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         unionOrAreaId: ['union', 'municipality', 'ward', 'city_corporation'].includes(location?.location.type || '') ? location?.location.id : null,
         villageName: villageText.trim(),
         postOfficeName: postOffice.trim(),
+        postOfficeCode: postOfficeCode.trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,
@@ -401,6 +403,8 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 <label htmlFor="reg-post-office" className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন / খুঁজুন</label>
                 <input id="reg-post-office" list="reg-post-office-options" value={postOffice} onChange={(e) => setPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
                 <datalist id="reg-post-office-options">{registerLocations.filter((item) => item.location.type === 'post_office').map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.location.code ? `পোস্ট কোড: ${item.location.code}` : item.displayBn}</option>)}</datalist>
+                <label htmlFor="reg-post-code" className="block text-xs font-semibold text-[#C7DFD4] mt-2 mb-1">পোস্ট কোড</label>
+                <input id="reg-post-code" inputMode="numeric" value={postOfficeCode} onChange={(e) => setPostOfficeCode(e.target.value)} placeholder="পোস্ট কোড লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
               </div>
               <div>
                 <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>

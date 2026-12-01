@@ -110,6 +110,15 @@ export interface UserAccount {
   phoneVerificationStatus: PhoneVerificationStatus;
   accountStatus: AccountStatus;
   locationId: string | null;
+  divisionId?: string | null;
+  districtId?: string | null;
+  upazilaId?: string | null;
+  policeStationId?: string | null;
+  unionOrAreaId?: string | null;
+  villageName?: string;
+  postOfficeName?: string;
+  detailedAddress?: string;
+  startingWage?: number | null;
   savedProviderIds?: string[];
   mustChangePassword?: boolean;
   createdAt: string;

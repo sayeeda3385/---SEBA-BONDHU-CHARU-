@@ -122,6 +122,7 @@ export interface UserAccount {
   startingWage?: number | null;
   savedProviderIds?: string[];
   mustChangePassword?: boolean;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

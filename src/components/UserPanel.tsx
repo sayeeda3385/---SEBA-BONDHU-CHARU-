@@ -320,6 +320,10 @@ export function UserPanel({
             <h2 className="text-xl font-bold text-[#F1F7F4]">
               ইউজার প্যানেল · {currentUser.fullName}
             </h2>
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#2B6B51] bg-[#092219] px-2.5 py-1.5 text-[11px] font-mono font-bold tracking-wide text-[#83E6BE]">
+              <span className="font-sans font-medium text-[#8BB3A3]">আপনার ইউনিক গ্রাহক ID</span>
+              <span>{currentUser.id}</span>
+            </div>
             <p className="text-xs text-[#9CC0B1] mt-1 flex flex-wrap items-center gap-1.5">
               <span className="font-mono-tabular text-[#6EE7B7]">{currentUser.phoneNormalized}</span>
               <span aria-hidden="true">·</span>

@@ -166,7 +166,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -216,6 +216,7 @@ export function createApp() {
       unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0, 160) : '',
       postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
+      postOfficeCode: typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0, 20) : '',
       detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
       startingWage: startingWage === null || startingWage === undefined || startingWage === '' ? null : Math.max(0, Number(startingWage) || 0),
       createdAt: now,
@@ -245,7 +246,7 @@ export function createApp() {
         upazilaId: userRecord.upazilaId || loc?.upazilaId || null,
         policeStationId: userRecord.policeStationId || (loc?.type === 'police_station' ? loc.id : null),
         unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc?.type || '') ? loc?.id || null : null),
-        addressBn: [userRecord.villageName, userRecord.postOfficeName, userRecord.detailedAddress, loc?.nameBn].filter(Boolean).join(', ') || 'বাংলাদেশ',
+        addressBn: [userRecord.villageName, userRecord.postOfficeName, userRecord.postOfficeCode, userRecord.detailedAddress, loc?.nameBn].filter(Boolean).join(', ') || 'বাংলাদেশ',
         addressEn: loc ? loc.nameEn : 'Bangladesh',
         lat: loc?.lat || 22.3569,
         lng: loc?.lng || 91.7832,

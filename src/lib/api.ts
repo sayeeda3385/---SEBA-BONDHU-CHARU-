@@ -398,6 +398,12 @@ export const api = {
       body: JSON.stringify({ accountStatus }),
     }),
 
+  adminUpdateUser: (userId: string, body: {fullName:string;phone:string;email?:string;villageName?:string;postOfficeName?:string;postOfficeCode?:string;detailedAddress?:string}) =>
+    requestJson<{user:UserAccount}>(`/api/admin/users/${userId}`,{method:'PATCH',body:JSON.stringify(body)}),
+
+  adminArchiveUser: (userId:string, archived:boolean) =>
+    requestJson<{user:UserAccount}>(`/api/admin/users/${userId}/archive`,{method:'POST',body:JSON.stringify({archived})}),
+
   adminSetUserRole: (userId: string, role: string) =>
     requestJson<{ user: UserAccount }>(`/api/admin/users/${userId}/role`, {
       method: 'POST',

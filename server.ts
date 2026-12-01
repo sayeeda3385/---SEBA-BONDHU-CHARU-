@@ -225,8 +225,19 @@ export function createApp() {
 
     db.users.push(userRecord);
 
-    // If registering as provider/shop_owner, create initial pending_review profile
+    // If registering as provider/shop_owner, first claim a previously community-added profile by normalized phone.
     if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
+      const unclaimedMatch = db.providers.find((p) => p.phoneNormalized === userRecord.phoneNormalized && (!p.userId || p.userId === 'community-unclaimed') && p.verificationStatus !== 'suspended');
+      if (unclaimedMatch) {
+        // Preserve the original Provider ID and all contributed history; attach the new account.
+        unclaimedMatch.userId = newUserId;
+        unclaimedMatch.displayName = userRecord.fullName;
+        if (requestedRole === 'shop_owner') { unclaimedMatch.entityKind = 'shop'; unclaimedMatch.shopName = unclaimedMatch.shopName || userRecord.fullName; }
+        unclaimedMatch.verificationStatus = 'pending_review';
+        unclaimedMatch.updatedAt = now;
+        unclaimedMatch.source = 'self_registered';
+        appendAuditLog({actorId:newUserId,actorName:userRecord.fullName,actorRole:requestedRole,action:'PROVIDER_PROFILE_CLAIMED',entity:'provider',entityId:unclaimedMatch.id,summary:`Claimed existing community provider profile by matching phone ${userRecord.phoneNormalized}`});
+      } else {
       const loc = db.locations.find((l) => l.id === userRecord.locationId) || db.locations[0];
       const newProv: ProviderProfile = {
         id: `prv-${crypto.randomUUID().slice(0, 8)}`,
@@ -269,6 +280,7 @@ export function createApp() {
         updatedAt: now,
       };
       db.providers.push(newProv);
+      }
     }
 
     persistDb();

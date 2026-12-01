@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Home, MapPin, MessageSquarePlus, Star, Store, X } from 'lucide-react';
+import { CheckCircle2, Clock, Home, MapPin, MessageSquarePlus, Phone, Star, Store, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
@@ -259,6 +259,17 @@ export function ProviderDetailModal({
                   দক্ষতা: {provider.skills.join(' · ')}
                 </div>
               )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-t border-[#1A4234] pt-3">
+              {provider.phoneNormalized && (
+                <a href={`tel:${provider.phoneNormalized}`} className="px-4 py-2 rounded-xl bg-[#7DE0C1] text-[#05241B] text-sm font-semibold inline-flex items-center gap-2">
+                  <Phone className="w-4 h-4" /> সরাসরি কল করুন
+                </a>
+              )}
+              <button type="button" onClick={() => { if (!currentUser) onOpenAuth(); }} className="px-4 py-2 rounded-xl border border-[#235643] text-[#D6EAE1] text-sm font-semibold inline-flex items-center gap-2">
+                <MessageSquarePlus className="w-4 h-4" /> যোগাযোগ / বুকিং
+              </button>
             </div>
 
             <div className="border-t border-[#1A4234] pt-4 space-y-2 text-xs text-[#BBD6CB]">

@@ -768,6 +768,7 @@ export function AdminDashboard({
                   <tr key={p.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{p.displayName}</div>
+                      <div className="text-[10px] font-mono text-emerald-300">Provider ID: {p.id}</div>
                       <div className="text-[#8BB3A3] font-mono-tabular">{p.phoneNormalized}</div>
                     </td>
                     <td className="px-4 py-3 text-[#C7DFD4]">{p.serviceMode}</td>
@@ -1103,6 +1104,7 @@ export function AdminDashboard({
                   <tr key={u.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{u.fullName}</div>
+                      <div className="text-[10px] font-mono text-emerald-300">User ID: {u.id}</div>
                       <div className="font-mono-tabular text-[#8BB3A3]">{u.phoneNormalized}</div>
                     </td>
                     <td className="px-4 py-3 font-semibold text-[#D6EAE1]">

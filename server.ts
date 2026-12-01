@@ -1672,6 +1672,17 @@ export function createApp() {
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
+  // Admin-only review queue: never depend on public discovery/search filters.
+  app.get('/api/admin/providers/pending-review', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const actor = req.authUser!;
+    const items = db.providers
+      .filter((provider) => provider.verificationStatus === 'pending_review')
+      .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    res.json({ items });
+  });
+
   // Admin Worker / Shop Creation (with phone deduplication)
   app.post('/api/admin/workers', requireAdmin, (req: AuthedRequest, res) => {
     const {

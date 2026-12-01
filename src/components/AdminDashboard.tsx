@@ -18,7 +18,8 @@ import type {
 } from '../lib/types';
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
-import { BangladeshLocationSelector } from './BangladeshLocationSelector';
+import { RegistrationLocationSelector } from './RegistrationLocationSelector';
+import { LocationSearchInput } from './LocationSearchInput';
 
 export type AdminSection =
   | 'overview'
@@ -78,7 +79,8 @@ export function AdminDashboard({
   const [wrkPhone, setWrkPhone] = useState('');
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
-  const [wrkLocId, setWrkLocId] = useState('');
+  const [wrkSelectedLocation, setWrkSelectedLocation] = useState<LocationSearchResult | null>(null);
+  const [wrkSelectedPostOffice, setWrkSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
@@ -250,17 +252,17 @@ export function AdminDashboard({
     e.preventDefault();
     setError('');
     setNotice('');
-    if (!wrkLocId) { setError('এলাকা / থানা / উপজেলা / ইউনিয়ন নির্বাচন করুন।'); return; }
+    if (!wrkSelectedLocation) { setError('বিভাগ থেকে গ্রাম পর্যন্ত ঠিকানা নির্বাচন করুন।'); return; }
     if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
-      const fullAddress = [wrkPostOffice.trim() ? `পোস্ট অফিস: ${wrkPostOffice.trim()}` : '', wrkVillage.trim() ? `গ্রাম/মহল্লা: ${wrkVillage.trim()}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
+      const fullAddress = [wrkSelectedLocation.displayBn, wrkSelectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${wrkSelectedPostOffice.location.nameBn}` : '', wrkVillage.trim() ? `গ্রাম/মহল্লা: ${wrkVillage.trim()}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
         phone: wrkPhone,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
-        locationId: wrkLocId,
+        locationId: wrkSelectedLocation.location.id,
         addressBn: fullAddress,
         baseRate: wrkRate.trim() ? Number(wrkRate) : 0,
         skills: wrkSkills.split(',').map((item) => item.trim()).filter(Boolean),
@@ -271,6 +273,8 @@ export function AdminDashboard({
       setWrkPhone('');
       setWrkAddr('');
       setWrkPostOffice('');
+      setWrkSelectedLocation(null);
+      setWrkSelectedPostOffice(null);
       setWrkVillage('');
       setWrkRate('');
       setWrkSkills('');
@@ -683,11 +687,11 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <BangladeshLocationSelector locations={locations} selectedId={wrkLocId || null} onChange={(id) => setWrkLocId(id || '')} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); setWrkPostOffice(''); }} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>
-              <input type="text" value={wrkPostOffice} onChange={(e) => setWrkPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." className={inputClass} />
+              <LocationSearchInput selectedLocation={wrkSelectedPostOffice} onSelectLocation={setWrkSelectedPostOffice} locationType="post_office" parentLocation={wrkSelectedLocation} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">গ্রাম / মহল্লা নির্বাচন</span>

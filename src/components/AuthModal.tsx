@@ -2,7 +2,6 @@ import { KeyRound, Shield, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
-import { LocationSearchInput } from './LocationSearchInput';
 import { PhonebookContactButton } from './PhonebookContactButton';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
@@ -23,7 +22,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [fullName, setFullName] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
-  const [location, setLocation] = useState<LocationSearchResult | null>(null);
   const [addressOptions, setAddressOptions] = useState<LocationSearchResult[]>([]);
   const [addressDivision, setAddressDivision] = useState('');
   const [addressDistrict, setAddressDistrict] = useState('');

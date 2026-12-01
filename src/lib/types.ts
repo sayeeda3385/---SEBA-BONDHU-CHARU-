@@ -117,6 +117,7 @@ export interface UserAccount {
   unionOrAreaId?: string | null;
   villageName?: string;
   postOfficeName?: string;
+  postOfficeCode?: string;
   detailedAddress?: string;
   startingWage?: number | null;
   savedProviderIds?: string[];

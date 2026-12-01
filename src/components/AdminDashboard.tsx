@@ -337,14 +337,27 @@ export function AdminDashboard({
 
   return (
     <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-[#123D2D] via-[#0B2A20] to-[#101D28] p-5 sm:p-7 shadow-xl shadow-black/20">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1 text-[10px] font-bold tracking-wider text-emerald-200 uppercase"><Shield className="h-3.5 w-3.5"/> Secure Admin Workspace</div>
+            <h2 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight text-white">অ্যাডমিন কন্ট্রোল সেন্টার</h2>
+            <p className="mt-1 text-xs sm:text-sm text-emerald-100/70">সেবা বন্ধু (চারু) · পরিচালনা, যাচাই, বিশ্লেষণ ও নিরাপত্তা</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 backdrop-blur-sm">
+            <div className="text-[10px] text-emerald-100/60">SIGNED IN AS</div>
+            <div className="mt-1 font-bold text-white">{currentUser.fullName}</div>
+            <div className="text-xs text-emerald-200">{currentUser.role} · RBAC Protected</div>
+          </div>
+        </div>
+      </section>
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1A4234] pb-4">
         <div>
-          <h2 className="text-xl font-bold text-[#F1F7F4]">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
-          <p className="text-xs text-[#9CC0B1]">
-            Role: <span className="text-[#6EE7B7] font-semibold">{currentUser.role}</span> · সার্ভার-সাইড RBAC ও অডিট লগ সক্রিয়
-          </p>
+          <h3 className="text-sm font-bold text-[#E8F3EE]">কন্ট্রোল মডিউল</h3>
+          <p className="text-[11px] text-[#9CC0B1]">প্রয়োজনীয় বিভাগ নির্বাচন করুন</p>
         </div>
-        <div className="flex flex-wrap gap-1.5 bg-[#0D261D] border border-[#1E4A3A] p-1 rounded-xl text-xs font-semibold">
+        <div className="flex flex-wrap gap-1.5 bg-[#0D261D] border border-[#1E4A3A] p-1.5 rounded-2xl text-xs font-semibold shadow-lg shadow-black/10">
           {(
             [
               ['overview', 'ওভারভিউ ও সেটিংস'],
@@ -399,7 +412,7 @@ export function AdminDashboard({
               { label: 'সক্রিয় ক্যাটাগরি', value: stats.activeCategories ?? 0 },
               { label: 'খোলা অভিযোগ', value: stats.openComplaints ?? 0 },
             ].map((kpi) => (
-              <div key={kpi.label} className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4">
+              <div key={kpi.label} className="group bg-gradient-to-br from-[#123629] to-[#0B2119] border border-emerald-800/60 rounded-2xl p-4 shadow-lg shadow-black/10 hover:border-emerald-400/50 hover:-translate-y-0.5 transition-all">
                 <div className="text-xs text-[#9CC0B1]">{kpi.label}</div>
                 <div className="text-2xl font-extrabold text-[#F1F7F4] mt-1 font-mono-tabular">
                   {kpi.value}

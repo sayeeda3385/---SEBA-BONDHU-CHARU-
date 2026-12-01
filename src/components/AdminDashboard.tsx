@@ -27,6 +27,7 @@ export type AdminSection =
   | 'notices'
   | 'categories'
   | 'providers'
+  | 'reviewInbox'
   | 'reviews'
   | 'locations'
   | 'users'
@@ -352,6 +353,7 @@ export function AdminDashboard({
               ['notices', 'নোটিশ বোর্ড'],
               ['categories', 'ক্যাটাগরি বিল্ডার'],
               ['providers', 'কর্মী ও দোকান'],
+              ['reviewInbox', 'রিভিউ ইনবক্স (' + providers.filter(p=>p.verificationStatus==='pending_review').length + ')'],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
@@ -1169,6 +1171,21 @@ export function AdminDashboard({
                   </button>
                 </div>
               )}
+            </div>
+          ))}
+        </div>
+      )}
+
+
+      {section === 'reviewInbox' && (
+        <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div><h3 className="text-base font-bold text-white">Pending Review Inbox</h3><p className="text-xs text-[#9CC0B1] mt-1">অপেক্ষমাণ দোকান/কর্মী এখানে দেখা যাবে। দায়িত্বপ্রাপ্ত Admin-এর জন্যও এই তালিকা।</p></div>
+          {providers.filter(p=>p.verificationStatus==='pending_review' && (!p.reviewAssignedToUserId || p.reviewAssignedToUserId===currentUser?.id || currentUser?.role==='super_admin')).length===0 ? <p className="text-sm text-[#9CC0B1]">আপনার জন্য কোনো অপেক্ষমাণ রিভিউ নেই।</p> : providers.filter(p=>p.verificationStatus==='pending_review' && (!p.reviewAssignedToUserId || p.reviewAssignedToUserId===currentUser?.id || currentUser?.role==='super_admin')).map(p=>(
+            <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
+              <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-amber-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-amber-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
+              <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>
+              <label className="block text-xs text-[#9CC0B1]">রিভিউ দায়িত্ব বরাদ্দ<select value={p.reviewAssignedToUserId||''} onChange={e=>handleAssignProviderReviewer(p,e.target.value)} className="mt-1 w-full px-2 py-2 bg-[#0D261D] border border-[#235643] rounded-md text-white"><option value="">Unassigned</option>{users.filter(u=>u.accountStatus==='active'&&(u.role==='admin'||u.role==='super_admin')).map(u=><option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>handleEditProvider(p)} className="px-3 py-2 text-xs rounded-lg border border-sky-500/50 text-sky-200">তথ্য সম্পাদনা</button><button type="button" onClick={async()=>{try{await api.adminVerifyProvider(p.id,'verified');setNotice('অনুমোদন সম্পন্ন হয়েছে।');await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'অনুমোদন ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B] font-bold">অনুমোদন</button><button type="button" onClick={async()=>{const reason=window.prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক)');if(reason===null)return;try{await api.adminVerifyProvider(p.id,'rejected');setNotice('রিভিউ বাতিল করা হয়েছে। '+(reason?'কারণ: '+reason:''));await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'বাতিল ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg border border-rose-500/50 text-rose-200">বাতিল / Reject</button></div>
             </div>
           ))}
         </div>

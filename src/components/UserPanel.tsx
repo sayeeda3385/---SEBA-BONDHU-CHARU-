@@ -142,6 +142,7 @@ export function UserPanel({
 
   function startEditContribution(item: ProviderProfile) {
     setEditingId(item.id);
+    setProviderImageUrl(item.profileImageUrl || '');
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setPhone(item.phoneNormalized);
@@ -324,7 +325,9 @@ export function UserPanel({
       {/* Header + Sub-Navigation */}
       <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1A4234] pb-4">
-          <div>
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-full overflow-hidden bg-[#143D2F] border border-[#24614B] flex items-center justify-center text-[#6EE7B7] font-bold shrink-0">{currentUser.profileImageUrl ? <img src={currentUser.profileImageUrl} alt="প্রোফাইল ছবি" className="w-full h-full object-cover" /> : <UserPlus className="w-6 h-6" />}</div>
+            <div>
             <h2 className="text-xl font-bold text-[#F1F7F4]">
               ইউজার প্যানেল · {currentUser.fullName}
             </h2>
@@ -343,6 +346,7 @@ export function UserPanel({
                 </>
               )}
             </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1 bg-[#081D16] border border-[#1B4636] p-1 rounded-xl text-xs font-semibold">

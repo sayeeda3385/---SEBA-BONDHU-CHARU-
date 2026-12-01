@@ -96,6 +96,10 @@ export function BookingWorkspace({
     currentUser.role === 'admin' ||
     currentUser.role === 'super_admin';
 
+  const pendingQuotationAlerts = isProviderRole
+    ? bookings.filter((b) => b.status === 'pending_provider_response').length
+    : bookings.filter((b) => b.status === 'quotation_sent' && b.customerId === currentUser.id).length;
+
   async function handleSendQuotation(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
@@ -170,6 +174,14 @@ export function BookingWorkspace({
 
   return (
     <div className="space-y-4">
+      {pendingQuotationAlerts > 0 && (
+        <div role="status" aria-live="polite" className="p-3 rounded-xl border border-amber-400/50 bg-amber-950/40 text-amber-100 text-sm font-semibold">
+          {isProviderRole
+            ? `আপনার কাছে ${pendingQuotationAlerts}টি নতুন কোটেশন রিকোয়েস্টের উত্তর অপেক্ষমাণ।`
+            : `আপনার ${pendingQuotationAlerts}টি নতুন কোটেশন দেখার অপেক্ষায় আছে।`}
+          <span className="block text-xs font-normal mt-1">বুকিং তালিকা থেকে অনুরোধ/কোটেশন খুলে বিস্তারিত দেখুন।</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-[#F1F7F4]">বুকিং, কোটেশন ও কাজের অগ্রগতি</h2>

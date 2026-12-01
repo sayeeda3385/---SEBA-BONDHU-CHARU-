@@ -1468,6 +1468,46 @@ export function createApp() {
     });
   });
 
+  app.patch('/api/admin/users/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    const actorRole = req.authUser?.role;
+    if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin') {
+      return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
+    }
+    const { fullName, phone, email, villageName, postOfficeName, postOfficeCode, detailedAddress } = req.body || {};
+    if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
+    const phoneResult = normalizeBdPhone(String(phone || ''));
+    if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
+    if (db.users.some((u) => u.id !== target.id && u.phoneNormalized === phoneResult.normalized)) return res.status(409).json({ error: 'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।' });
+    target.fullName = fullName.trim();
+    target.phoneNormalized = phoneResult.normalized;
+    target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
+    target.villageName = typeof villageName === 'string' ? villageName.trim().slice(0,160) : '';
+    target.postOfficeName = typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0,160) : '';
+    target.postOfficeCode = typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0,20) : '';
+    target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
+    target.updatedAt = new Date().toISOString();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'USER_PROFILE_UPDATED', entity:'user', entityId:target.id, summary:`Updated profile details for ${target.fullName}` });
+    res.json({ user: sanitizeUser(target) });
+  });
+
+  app.post('/api/admin/users/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    if (target.id === req.authUser!.userId) return res.status(400).json({ error: 'নিজের অ্যাকাউন্ট আর্কাইভ করা যাবে না।' });
+    if (target.role === 'super_admin') return res.status(403).json({ error: 'Super Admin account আর্কাইভ করা যাবে না।' });
+    if (target.role === 'admin' && req.authUser?.role !== 'super_admin') return res.status(403).json({ error: 'Admin account আর্কাইভ করতে Super Admin অনুমতি প্রয়োজন।' });
+    const archived = req.body?.archived === true;
+    if (archived) target.archivedAt = new Date().toISOString();
+    else delete target.archivedAt;
+    target.updatedAt = new Date().toISOString();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:archived?'USER_ARCHIVED':'USER_RESTORED', entity:'user', entityId:target.id, summary:`${archived?'Archived':'Restored'} account ${target.fullName}` });
+    res.json({ user: sanitizeUser(target) });
+  });
+
   app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
     const { accountStatus } = req.body || {};
     const db = getDb();

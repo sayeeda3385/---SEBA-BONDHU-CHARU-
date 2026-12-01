@@ -166,7 +166,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -203,6 +203,7 @@ export function createApp() {
     const userRecord = {
       id: newUserId,
       fullName: fullName.trim(),
+      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized,
       passwordHash: hashPassword(password),
       role: requestedRole,
@@ -244,6 +245,7 @@ export function createApp() {
         userId: newUserId,
         entityKind: requestedRole === 'shop_owner' ? 'shop' : 'worker',
         displayName: userRecord.fullName,
+        profileImageUrl: userRecord.profileImageUrl,
         shopName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
@@ -482,7 +484,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId } = req.body || {};
+    const { fullName, email, locationId, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -491,6 +493,9 @@ export function createApp() {
     }
     if (locationId === null || typeof locationId === 'string') {
       user.locationId = locationId || null;
+    }
+    if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
+      user.profileImageUrl = profileImageUrl || undefined;
     }
     user.updatedAt = new Date().toISOString();
     persistDb();
@@ -806,6 +811,7 @@ export function createApp() {
       travelFeeBase,
       openingHours,
       bioBn,
+      profileImageUrl,
     } = req.body || {};
 
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
@@ -846,6 +852,7 @@ export function createApp() {
       submittedByUserId: auth.userId,
       entityKind: kind,
       displayName: displayName.trim().slice(0, 120),
+      profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) ? profileImageUrl : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       phoneNormalized: phoneRes.normalized,
       bioBn:

@@ -239,6 +239,7 @@ export const api = {
     locationId: string;
     addressBn: string;
     baseRate: number;
+    skills?: string[];
     travelFeeBase: number;
     openingHours: string;
     bioBn?: string;

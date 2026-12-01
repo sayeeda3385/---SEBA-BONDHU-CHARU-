@@ -451,6 +451,11 @@ export const api = {
 
   adminUpdateProvider: (id:string,body:Partial<ProviderProfile> & {phone?:string;locationId?:string}) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
 
+  adminAssignProviderReviewer: (id: string, reviewerUserId: string | null) =>
+    requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/reviewer`, {
+      method: 'POST', body: JSON.stringify({ reviewerUserId }),
+    }),
+
   adminVerifyProvider: (id: string, verificationStatus: string) =>
     requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/verify`, {
       method: 'POST',

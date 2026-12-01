@@ -106,6 +106,15 @@ export const api = {
     confirmPassword: string;
     role: string;
     locationId?: string | null;
+    divisionId?: string | null;
+    districtId?: string | null;
+    upazilaId?: string | null;
+    policeStationId?: string | null;
+    unionOrAreaId?: string | null;
+    villageName?: string;
+    postOfficeName?: string;
+    detailedAddress?: string;
+    startingWage?: number | null;
     acceptedTerms: boolean;
   }) =>
     requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(

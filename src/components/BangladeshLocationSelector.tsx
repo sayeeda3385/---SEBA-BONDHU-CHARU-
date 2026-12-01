@@ -8,14 +8,6 @@ interface BangladeshLocationSelectorProps {
   className?: string;
 }
 
-const labels: Record<string, string> = {
-  division: 'বিভাগ',
-  district: 'জেলা',
-  subdistrict: 'উপজেলা / থানা / সিটি কর্পোরেশন',
-  local: 'ইউনিয়ন / পৌরসভা / ওয়ার্ড',
-  village: 'গ্রাম',
-};
-
 const subdistrictTypes: LocationType[] = ['upazila', 'police_station', 'city_corporation'];
 const localTypes: LocationType[] = ['union', 'municipality', 'ward'];
 
@@ -42,18 +34,29 @@ export function BangladeshLocationSelector({ locations, selectedId, onChange, cl
     locations.filter((item) => item.location.parentId === parentId && types.includes(item.location.type) && item.location.status === 'active')
       .sort((a, b) => a.displayBn.localeCompare(b.displayBn, 'bn'));
 
-  const selectClass = 'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
+  const inputClass = 'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
 
-  function SelectField({ label, value, options, disabled, types, onSelect }: {
-    label: string; value: string; options: LocationSearchResult[]; disabled?: boolean; types?: LocationType[];
+  function SearchField({ label, value, options, disabled, listId, placeholder, onSelect }: {
+    label: string; value: string; options: LocationSearchResult[]; disabled?: boolean; listId: string; placeholder: string;
     onSelect: (id: string) => void;
   }) {
+    const selected = options.find((item) => item.location.id === value);
     return <label className="block space-y-1">
       <span className="block text-xs font-semibold text-[#C7DFD4]">{label}</span>
-      <select className={selectClass} value={value} disabled={disabled} onChange={(e) => onSelect(e.target.value)}>
-        <option value="">-- {label} নির্বাচন করুন --</option>
-        {options.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}{item.location.nameEn ? ` — ${item.location.nameEn}` : ''}</option>)}
-      </select>
+      <input
+        className={inputClass}
+        list={listId}
+        disabled={disabled}
+        value={selected?.location.nameBn || ''}
+        placeholder={placeholder}
+        onChange={(event) => {
+          const match = options.find((item) => item.location.nameBn === event.target.value || item.location.nameEn.toLowerCase() === event.target.value.toLowerCase());
+          onSelect(match?.location.id || '');
+        }}
+      />
+      <datalist id={listId}>
+        {options.map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.location.nameEn}</option>)}
+      </datalist>
     </label>;
   }
 
@@ -64,11 +67,11 @@ export function BangladeshLocationSelector({ locations, selectedId, onChange, cl
   const villages = optionsFor(localId || subdistrictId || districtId, ['village']);
 
   return <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${className}`}>
-    <SelectField label={labels.division} value={divisionId} options={divisions} onSelect={onChange} />
-    <SelectField label={labels.district} value={districtId} options={districts} disabled={!divisionId} onSelect={onChange} />
-    <SelectField label={labels.subdistrict} value={subdistrictId} options={subdistricts} disabled={!districtId} onSelect={onChange} />
-    <SelectField label={labels.local} value={localId} options={locals} disabled={!subdistrictId && !districtId} onSelect={onChange} />
-    <SelectField label={labels.village} value={villageId} options={villages} disabled={!localId && !subdistrictId && !districtId} onSelect={onChange} />
-    {selectedId && <button type="button" onClick={() => onChange(null)} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start">ঠিকানা নির্বাচন মুছুন</button>}
+    <SearchField label="বিভাগ" value={divisionId} options={divisions} listId="bd-reg-divisions" placeholder="বিভাগ খুঁজুন..." onSelect={onChange} />
+    <SearchField label="জেলা" value={districtId} options={districts} disabled={!divisionId} listId="bd-reg-districts" placeholder="জেলা খুঁজুন..." onSelect={onChange} />
+    <SearchField label="উপজেলা / থানা / সিটি কর্পোরেশন" value={subdistrictId} options={subdistricts} disabled={!districtId} listId="bd-reg-subdistricts" placeholder="উপজেলা বা থানা খুঁজুন..." onSelect={onChange} />
+    <SearchField label="ইউনিয়ন / পৌরসভা / ওয়ার্ড" value={localId} options={locals} disabled={!subdistrictId && !districtId} listId="bd-reg-local-areas" placeholder="ইউনিয়ন / পৌরসভা / ওয়ার্ড খুঁজুন..." onSelect={onChange} />
+    <SearchField label="গ্রাম (তালিকায় থাকলে নির্বাচন করুন)" value={villageId} options={villages} disabled={!localId && !subdistrictId && !districtId} listId="bd-reg-villages" placeholder="গ্রাম খুঁজুন..." onSelect={onChange} />
+    {selectedId && <button type="button" onClick={() => onChange(null)} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start self-end">ঠিকানা নির্বাচন মুছুন</button>}
   </div>;
 }

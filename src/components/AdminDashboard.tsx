@@ -106,6 +106,9 @@ export function AdminDashboard({
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
   const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [editingUser,setEditingUser]=useState<UserAccount|null>(null);
+  const [editingProvider,setEditingProvider]=useState<ProviderProfile|null>(null);
+  const [providerDraft,setProviderDraft]=useState({displayName:'',phone:'',addressBn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0'});
+
   const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -233,22 +236,18 @@ export function AdminDashboard({
     }
   }
 
-  async function handleEditProvider(p:ProviderProfile){
-    const name=window.prompt('কর্মী/দোকানের নাম',p.displayName);if(name===null)return;
-    const phone=window.prompt('মোবাইল',p.phoneNormalized);if(phone===null)return;
-    const address=window.prompt('ঠিকানা',p.addressBn);if(address===null)return;
-    const rate=window.prompt('সেবা মূল্য',String(p.baseRate));if(rate===null)return;
-    const travel=window.prompt('যাতায়াত ফি',String(p.travelFeeBase));if(travel===null)return;
-    const mode=window.prompt('Service mode: home/shop/both',p.serviceMode);if(mode===null)return;
-    const category=window.prompt('Category ID',p.categoryIds.join(','));if(category===null)return;
-    const loc=window.prompt('Location ID (বর্তমান: '+(p.serviceAreaIds[0]||'')+')',p.serviceAreaIds[0]||'');if(loc===null)return;
-    const bio=window.prompt('বিস্তারিত পরিচিতি',p.bioBn||'');if(bio===null)return;
-    const years=window.prompt('অভিজ্ঞতা (বছর)',String(p.experienceYears||0));if(years===null)return;
-    const skills=window.prompt('দক্ষতা (কমা দিয়ে)',(p.skills||[]).join(','));if(skills===null)return;
-    const hours=window.prompt('খোলার/কাজের সময়',p.openingHours||'');if(hours===null)return;
-    const available=window.prompt('এখন সেবা উপলব্ধ? yes/no',p.availableNow?'yes':'no');if(available===null)return;
-    const radius=window.prompt('সেবা দেওয়ার সর্বোচ্চ দূরত্ব KM',String(p.maxTravelRadiusKm||0));if(radius===null)return;
-    try{await api.adminUpdateProvider(p.id,{displayName:name,phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc,bioBn:bio,experienceYears:Number(years)||0,skills:skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:hours,availableNow:available.toLowerCase()==='yes',maxTravelRadiusKm:Number(radius)||0});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
+  function handleEditProvider(p:ProviderProfile){
+    setEditingProvider(p);
+    setProviderDraft({displayName:p.displayName||'',phone:p.phoneNormalized||'',addressBn:p.addressBn||'',baseRate:String(p.baseRate||0),travelFeeBase:String(p.travelFeeBase||0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:p.serviceAreaIds?.[0]||'',bioBn:p.bioBn||'',experienceYears:String(p.experienceYears||0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm||0)});
+  }
+  async function handleSaveProviderEdit(e:React.FormEvent){
+    e.preventDefault(); if(!editingProvider)return;
+    setError('');setNotice('');
+    if(!providerDraft.displayName.trim()||!providerDraft.phone.trim()){setError('নাম ও মোবাইল নম্বর আবশ্যক।');return;}
+    try{
+      await api.adminUpdateProvider(editingProvider.id,{displayName:providerDraft.displayName.trim(),phone:providerDraft.phone.trim(),categoryIds:providerDraft.categoryIds.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:providerDraft.serviceMode,addressBn:providerDraft.addressBn,baseRate:Math.max(0,Number(providerDraft.baseRate)||0),travelFeeBase:Math.max(0,Number(providerDraft.travelFeeBase)||0),locationId:providerDraft.locationId,bioBn:providerDraft.bioBn,experienceYears:Math.max(0,Number(providerDraft.experienceYears)||0),skills:providerDraft.skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:providerDraft.openingHours,availableNow:providerDraft.availableNow,maxTravelRadiusKm:Math.max(0,Number(providerDraft.maxTravelRadiusKm)||0)});
+      setNotice('কর্মী/দোকানের তথ্য সফলভাবে সংশোধন হয়েছে।');setEditingProvider(null);await loadAdminData();onRefreshCatalog();
+    }catch(err){setError(err instanceof Error?err.message:'তথ্য সংশোধন ব্যর্থ হয়েছে।');}
   }
 
   async function handleAssignProviderReviewer(provider: ProviderProfile, reviewerUserId: string) {
@@ -1604,6 +1603,31 @@ export function AdminDashboard({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {editingProvider && (
+        <div className="fixed inset-0 z-[100] bg-black/75 overflow-y-auto p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="কর্মী বা দোকান সম্পাদনা">
+          <form onSubmit={handleSaveProviderEdit} className="mx-auto my-3 max-w-3xl bg-[#0D261D] border border-amber-500/50 rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-start gap-3 pb-2"><div><h2 className="text-lg font-bold text-white">কর্মী / দোকানের সম্পূর্ণ তথ্য সম্পাদনা</h2><p className="text-xs text-[#9CC0B1] mt-1">সব ফিল্ড মোবাইলেও সম্পাদনযোগ্য</p></div><button type="button" onClick={()=>setEditingProvider(null)} className="px-3 py-2 rounded-lg border border-[#36745B] text-white">বন্ধ</button></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs text-[#BBD8CB]">নাম / দোকানের নাম<input required value={providerDraft.displayName} onChange={e=>setProviderDraft({...providerDraft,displayName:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">মোবাইল নম্বর<input required type="tel" value={providerDraft.phone} onChange={e=>setProviderDraft({...providerDraft,phone:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">সেবা ধরন<select value={providerDraft.serviceMode} onChange={e=>setProviderDraft({...providerDraft,serviceMode:e.target.value as ServiceLocationType})} className={inputClass}><option value="home">গ্রাহকের বাসায়</option><option value="shop">দোকানে</option><option value="both">দুইভাবেই</option></select></label>
+              <label className="text-xs text-[#BBD8CB]">লোকেশন / এলাকা<select value={providerDraft.locationId} onChange={e=>setProviderDraft({...providerDraft,locationId:e.target.value})} className={inputClass}><option value="">বর্তমান লোকেশন অপরিবর্তিত</option>{locations.map(l=><option key={l.location.id} value={l.location.id}>{l.displayBn}</option>)}</select></label>
+              <label className="text-xs text-[#BBD8CB]">ক্যাটাগরি ID (কমা দিয়ে)<input value={providerDraft.categoryIds} onChange={e=>setProviderDraft({...providerDraft,categoryIds:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">সেবা মূল্য<input type="number" min="0" value={providerDraft.baseRate} onChange={e=>setProviderDraft({...providerDraft,baseRate:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">যাতায়াত ফি<input type="number" min="0" value={providerDraft.travelFeeBase} onChange={e=>setProviderDraft({...providerDraft,travelFeeBase:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">অভিজ্ঞতা (বছর)<input type="number" min="0" value={providerDraft.experienceYears} onChange={e=>setProviderDraft({...providerDraft,experienceYears:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">সেবা দূরত্ব (KM)<input type="number" min="0" value={providerDraft.maxTravelRadiusKm} onChange={e=>setProviderDraft({...providerDraft,maxTravelRadiusKm:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB] sm:col-span-2">ঠিকানা<textarea rows={2} value={providerDraft.addressBn} onChange={e=>setProviderDraft({...providerDraft,addressBn:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB] sm:col-span-2">বিস্তারিত পরিচিতি<textarea rows={3} value={providerDraft.bioBn} onChange={e=>setProviderDraft({...providerDraft,bioBn:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB] sm:col-span-2">দক্ষতা (কমা দিয়ে)<textarea rows={2} value={providerDraft.skills} onChange={e=>setProviderDraft({...providerDraft,skills:e.target.value})} className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">কাজের সময়<input value={providerDraft.openingHours} onChange={e=>setProviderDraft({...providerDraft,openingHours:e.target.value})} placeholder="যেমন সকাল ৯টা–রাত ৮টা" className={inputClass}/></label>
+              <label className="flex items-center gap-2 text-sm text-white sm:col-span-2"><input type="checkbox" checked={providerDraft.availableNow} onChange={e=>setProviderDraft({...providerDraft,availableNow:e.target.checked})}/> বর্তমানে সেবা দিতে উপলব্ধ</label>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end border-t border-[#235643] pt-3"><button type="button" onClick={()=>setEditingProvider(null)} className="w-full sm:w-auto px-4 py-3 rounded-lg border border-[#36745B] text-white">বাতিল</button><button type="submit" className="w-full sm:w-auto px-4 py-3 rounded-lg bg-amber-500 text-[#172016] font-bold">Save / সংরক্ষণ</button></div>
+          </form>
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import { KeyRound, Shield, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
-import { BangladeshLocationSelector } from './BangladeshLocationSelector';
+import { RegistrationLocationSelector } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
@@ -29,7 +29,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [villageText, setVillageText] = useState('');
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
-  const [registerLocations, setRegisterLocations] = useState<LocationSearchResult[]>([]);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
@@ -47,7 +46,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       setMode(initialMode);
       setError('');
       setInfoMsg('');
-      api.getLocationsHierarchy().then((res) => setRegisterLocations(res.items)).catch(() => setRegisterLocations([]));
       api
         .getCreatorSetupStatus()
         .then((res) => setCreatorStatus(res))
@@ -112,7 +110,11 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         districtId: location?.location.districtId || null,
         upazilaId: location?.location.upazilaId || null,
         policeStationId: location?.location.type === 'police_station' ? location.location.id : null,
-        unionOrAreaId: ['union', 'municipality', 'ward', 'city_corporation'].includes(location?.location.type || '') ? location?.location.id : null,
+        unionOrAreaId: ['union', 'municipality', 'ward', 'city_corporation'].includes(location?.location.type || '')
+          ? location?.location.id
+          : location?.location.type === 'village'
+            ? location.location.parentId
+            : null,
         villageName: villageText.trim(),
         postOfficeName: postOffice.trim(),
         postOfficeCode: postOfficeCode.trim(),
@@ -398,18 +400,22 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
             </div>
             <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
               <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
-              <BangladeshLocationSelector locations={registerLocations} selectedId={location?.location.id ?? null} onChange={(id) => setLocation(id ? registerLocations.find((item) => item.location.id === id) ?? null : null)} />
+              <RegistrationLocationSelector
+                selected={location}
+                onChange={(nextLocation) => {
+                  setLocation(nextLocation);
+                  if (nextLocation?.location.type === 'village') setVillageText(nextLocation.location.nameBn);
+                }}
+              />
               <div>
                 <label htmlFor="reg-post-office" className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন / খুঁজুন</label>
-                <input id="reg-post-office" list="reg-post-office-options" value={postOffice} onChange={(e) => setPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-                <datalist id="reg-post-office-options">{registerLocations.filter((item) => item.location.type === 'post_office').map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.location.code ? `পোস্ট কোড: ${item.location.code}` : item.displayBn}</option>)}</datalist>
+                <input id="reg-post-office" value={postOffice} onChange={(e) => setPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
                 <label htmlFor="reg-post-code" className="block text-xs font-semibold text-[#C7DFD4] mt-2 mb-1">পোস্ট কোড</label>
                 <input id="reg-post-code" inputMode="numeric" value={postOfficeCode} onChange={(e) => setPostOfficeCode(e.target.value)} placeholder="পোস্ট কোড লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
               </div>
               <div>
                 <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>
-                <input id="reg-village-text" list="reg-village-options" value={villageText} onChange={(e) => setVillageText(e.target.value)} placeholder="গ্রামের নাম খুঁজুন; না পেলে নিজে লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-                <datalist id="reg-village-options">{registerLocations.filter((item) => item.location.type === 'village').map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.displayBn}</option>)}</datalist>
+                <input id="reg-village-text" value={villageText} onChange={(e) => setVillageText(e.target.value)} placeholder="তালিকায় না থাকলে গ্রামের নাম লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
               </div>
               <div>
                 <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিস্তারিত ঠিকানা</label>

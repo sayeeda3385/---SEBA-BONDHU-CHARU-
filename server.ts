@@ -621,6 +621,37 @@ export function createApp() {
     });
   });
 
+  app.get('/api/locations/children', (req, res) => {
+    const validTypes = new Set<LocationType>([
+      'division',
+      'district',
+      'upazila',
+      'police_station',
+      'union',
+      'municipality',
+      'city_corporation',
+      'ward',
+      'village',
+      'post_office',
+    ]);
+    const types = String(req.query.types || '')
+      .split(',')
+      .filter((type): type is LocationType => validTypes.has(type as LocationType));
+    const parentId = req.query.parent_id ? String(req.query.parent_id) : null;
+    const db = getDb();
+    const map = new Map(db.locations.map((location) => [location.id, location]));
+    const items = db.locations
+      .filter(
+        (location) =>
+          location.status === 'active' &&
+          types.includes(location.type) &&
+          (parentId ? location.parentId === parentId : location.type === 'division')
+      )
+      .sort((a, b) => a.nameBn.localeCompare(b.nameBn, 'bn'))
+      .map((location) => formatLocationResult(location, map));
+    res.json({ items });
+  });
+
   app.get('/api/locations/hierarchy', (_req, res) => {
     const db = getDb();
     const map = new Map(db.locations.map((l) => [l.id, l]));
@@ -762,7 +793,6 @@ export function createApp() {
       travelFeeBase,
       openingHours,
       bioBn,
-      skills,
     } = req.body || {};
 
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
@@ -1587,6 +1617,7 @@ export function createApp() {
       phone,
       initialPassword,
       categoryIds,
+      skills,
       serviceMode,
       locationId,
       addressBn,

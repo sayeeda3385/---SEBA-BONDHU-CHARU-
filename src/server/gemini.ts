@@ -66,7 +66,6 @@ function sanitizeProvider(provider: ProviderProfile): ProviderProfile {
     addressEn: provider.addressEn,
     lat: provider.lat,
     lng: provider.lng,
-    coordinateAccuracy: provider.coordinateAccuracy,
     serviceAreaIds: provider.serviceAreaIds,
     maxTravelRadiusKm: provider.maxTravelRadiusKm,
     travelFeeBase: provider.travelFeeBase,
@@ -84,7 +83,7 @@ function sanitizeProvider(provider: ProviderProfile): ProviderProfile {
     completedJobs: provider.completedJobs,
     createdAt: provider.createdAt,
     updatedAt: provider.updatedAt,
-  } as ProviderProfile;
+  } as unknown as ProviderProfile;
 }
 
 function inferLanguage(message: string): 'bn' | 'en' {

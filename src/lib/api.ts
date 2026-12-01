@@ -193,6 +193,12 @@ export const api = {
   getLocationsHierarchy: () =>
     requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy'),
 
+  getLocationChildren: (parentId: string | null, types: string[]) => {
+    const params = new URLSearchParams({ types: types.join(',') });
+    if (parentId) params.set('parent_id', parentId);
+    return requestJson<{ items: LocationSearchResult[] }>(`/api/locations/children?${params.toString()}`);
+  },
+
   // Categories & Services
   getCategories: (includeAll = false) =>
     requestJson<{ items: ServiceCategory[] }>(`/api/categories${includeAll ? '?include_all=1' : ''}`),
@@ -253,7 +259,6 @@ export const api = {
     travelFeeBase: number;
     openingHours: string;
     bioBn?: string;
-    skills?: string[];
   }) =>
     requestJson<{ provider: ProviderProfile }>('/api/providers/community', {
       method: 'POST',
@@ -425,6 +430,7 @@ export const api = {
     phone: string;
     initialPassword?: string;
     categoryIds: string[];
+    skills?: string[];
     serviceMode: ServiceLocationType;
     locationId: string;
     addressBn: string;
@@ -522,4 +528,3 @@ export const api = {
       method: 'DELETE',
     }),
 };
-

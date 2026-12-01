@@ -56,6 +56,7 @@ export function AdminDashboard({
   const [stats, setStats] = useState<Record<string, number>>({});
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
@@ -129,7 +130,7 @@ export function AdminDashboard({
 
   async function loadAdminData() {
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev] = await Promise.all([
+      const [ov, usr, locs, cmp, aud, ntc, rev, pending] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
         api.getLocationsHierarchy(),
@@ -137,6 +138,7 @@ export function AdminDashboard({
         api.adminAuditLogs(),
         api.getNotices(true),
         api.adminReviews(),
+        api.adminPendingProviders(),
       ]);
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
@@ -147,6 +149,7 @@ export function AdminDashboard({
       setAuditLogs(aud.items);
       setNoticesList(ntc.items);
       setReviewsList(rev.items);
+      setPendingReviewProviders(pending.items);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
     }
@@ -255,6 +258,7 @@ export function AdminDashboard({
     try {
       await api.adminAssignProviderReviewer(provider.id, reviewerUserId || null);
       setNotice(reviewerUserId ? 'রিভিউ দায়িত্ব সফলভাবে বরাদ্দ হয়েছে।' : 'রিভিউ দায়িত্ব প্রত্যাহার করা হয়েছে।');
+      await loadAdminData();
       onRefreshCatalog();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'রিভিউয়ার বরাদ্দ করা যায়নি।');
@@ -365,7 +369,7 @@ export function AdminDashboard({
               ['notices', 'নোটিশ বোর্ড'],
               ['categories', 'ক্যাটাগরি বিল্ডার'],
               ['providers', 'কর্মী ও দোকান'],
-              ['reviewInbox', 'রিভিউ ইনবক্স (' + providers.filter(p=>p.verificationStatus==='pending_review').length + ')'],
+              ['reviewInbox', 'রিভিউ ইনবক্স (' + pendingReviewProviders.length + ')'],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
@@ -1194,7 +1198,7 @@ export function AdminDashboard({
       {section === 'reviewInbox' && (
         <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
           <div><h3 className="text-base font-bold text-white">Pending Review Inbox</h3><p className="text-xs text-[#9CC0B1] mt-1">অপেক্ষমাণ দোকান/কর্মী এখানে দেখা যাবে। দায়িত্বপ্রাপ্ত Admin-এর জন্যও এই তালিকা।</p></div>
-          {providers.filter(p=>p.verificationStatus==='pending_review' && (!p.reviewAssignedToUserId || p.reviewAssignedToUserId===currentUser?.id || currentUser?.role==='super_admin')).length===0 ? <p className="text-sm text-[#9CC0B1]">আপনার জন্য কোনো অপেক্ষমাণ রিভিউ নেই।</p> : providers.filter(p=>p.verificationStatus==='pending_review' && (!p.reviewAssignedToUserId || p.reviewAssignedToUserId===currentUser?.id || currentUser?.role==='super_admin')).map(p=>(
+          {pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">আপনার জন্য কোনো অপেক্ষমাণ রিভিউ নেই।</p> : pendingReviewProviders.map(p=>(
             <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
               <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-amber-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-amber-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
               <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>

@@ -84,7 +84,6 @@ export function AdminDashboard({
   const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
-  const [wrkPostOffice, setWrkPostOffice] = useState('');
   const [wrkVillage, setWrkVillage] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
 
@@ -272,7 +271,6 @@ export function AdminDashboard({
       setWrkName('');
       setWrkPhone('');
       setWrkAddr('');
-      setWrkPostOffice('');
       setWrkSelectedLocation(null);
       setWrkSelectedPostOffice(null);
       setWrkVillage('');
@@ -687,7 +685,7 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); setWrkPostOffice(''); }} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>

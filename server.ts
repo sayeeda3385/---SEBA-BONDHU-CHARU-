@@ -1773,6 +1773,27 @@ export function createApp() {
     res.json({provider:p});
   });
 
+  app.post('/api/admin/workers/:id/reviewer', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const provider = db.providers.find((item) => item.id === req.params.id);
+    if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const reviewerUserId = typeof req.body?.reviewerUserId === 'string' && req.body.reviewerUserId.trim() ? req.body.reviewerUserId.trim() : null;
+    if (reviewerUserId) {
+      const reviewer = db.users.find((user) => user.id === reviewerUserId && user.accountStatus === 'active' && (user.role === 'admin' || user.role === 'super_admin'));
+      if (!reviewer) return res.status(400).json({ error: 'শুধু সক্রিয় Admin বা Super Admin-কে রিভিউ দায়িত্ব দেওয়া যাবে।' });
+      provider.reviewAssignedToUserId = reviewer.id;
+      provider.reviewAssignedToName = reviewer.fullName;
+      provider.reviewAssignedAt = new Date().toISOString();
+    } else {
+      delete provider.reviewAssignedToUserId;
+      delete provider.reviewAssignedToName;
+      delete provider.reviewAssignedAt;
+    }
+    provider.updatedAt = new Date().toISOString();
+    appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PROVIDER_REVIEW_ASSIGNED', entity: 'provider_profile', entityId: provider.id, summary: reviewerUserId ? 'Assigned provider review to ' + provider.reviewAssignedToName : 'Removed provider review assignment' });
+    res.json({ provider });
+  });
+
   app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
     const { verificationStatus } = req.body || {};
     const db = getDb();

@@ -360,7 +360,7 @@ export function AdminDashboard({
     'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
 
   return (
-    <div className="space-y-6">
+    <div className="admin-dashboard w-full min-w-0 max-w-full space-y-6">
       <section className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-[#123D2D] via-[#0B2A20] to-[#101D28] p-5 sm:p-7 shadow-xl shadow-black/20">
         <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl" />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

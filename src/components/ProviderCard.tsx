@@ -40,8 +40,8 @@ export function ProviderCard({
       <div className="space-y-3">
         {/* Top Row: Avatar + Name + Verified + Bookmark */}
         <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-[#143D2F] border border-[#24614B] text-[#6EE7B7] flex items-center justify-center text-sm font-bold shrink-0">
-            {initials || 'সে'}
+          <div className="w-12 h-12 rounded-xl bg-[#143D2F] border border-[#24614B] text-[#6EE7B7] flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
+            {provider.profileImageUrl ? <img src={provider.profileImageUrl} alt={`${provider.displayName} প্রোফাইল ছবি`} className="w-full h-full object-cover" /> : (initials || 'সে')}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">

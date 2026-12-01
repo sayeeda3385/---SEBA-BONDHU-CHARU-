@@ -2,7 +2,7 @@ import { KeyRound, Shield, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
-import { LocationSearchInput } from './LocationSearchInput';
+import { BangladeshLocationSelector } from './BangladeshLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
@@ -24,6 +24,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
+  const [registerLocations, setRegisterLocations] = useState<LocationSearchResult[]>([]);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
@@ -41,6 +42,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       setMode(initialMode);
       setError('');
       setInfoMsg('');
+      api.getLocationsHierarchy().then((res) => setRegisterLocations(res.items)).catch(() => setRegisterLocations([]));
       api
         .getCreatorSetupStatus()
         .then((res) => setCreatorStatus(res))
@@ -383,7 +385,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 আপনার এলাকা / থানা / ইউনিয়ন
               </span>
-              <LocationSearchInput selectedLocation={location} onSelectLocation={setLocation} />
+              <BangladeshLocationSelector locations={registerLocations} selectedId={location?.location.id ?? null} onChange={(id) => setLocation(id ? registerLocations.find((item) => item.location.id === id) ?? null : null)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

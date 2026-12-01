@@ -95,3 +95,19 @@
   html { scroll-behavior: auto; }
   .notice-marquee-track { animation: none; }
 }
+
+/* Keep wide admin data tables inside the phone viewport. */
+.admin-dashboard { width: 100%; min-width: 0; max-width: 100%; }
+.admin-dashboard table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.admin-dashboard table th,
+.admin-dashboard table td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .admin-dashboard table { scrollbar-width: thin; }
+}

@@ -24,6 +24,12 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
+  const [addressOptions, setAddressOptions] = useState<LocationSearchResult[]>([]);
+  const [addressDivision, setAddressDivision] = useState('');
+  const [addressDistrict, setAddressDistrict] = useState('');
+  const [addressSubdistrict, setAddressSubdistrict] = useState('');
+  const [addressUnionWard, setAddressUnionWard] = useState('');
+  const [addressVillage, setAddressVillage] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
@@ -47,6 +53,10 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         .catch(() => {});
     }
   }, [open, initialMode]);
+
+  useEffect(() => {
+    if (open && mode === 'register') api.getLocationsHierarchy().then((res) => setAddressOptions(res.items)).catch(() => setAddressOptions([]));
+  }, [open, mode]);
 
   if (!open) return null;
 
@@ -100,7 +110,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         password,
         confirmPassword,
         role,
-        locationId: location?.location.id || null,
+        locationId: addressVillage || addressUnionWard || addressSubdistrict || addressDistrict || addressDivision || null,
         acceptedTerms,
       });
       setAuthSessionTokens({
@@ -379,11 +389,24 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                আপনার এলাকা / থানা / ইউনিয়ন
-              </span>
-              <LocationSearchInput selectedLocation={location} onSelectLocation={setLocation} />
+            <div className="space-y-2 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">আপনার ঠিকানা (ধাপে ধাপে নির্বাচন)</span>
+              <select value={addressDivision} onChange={(e) => {setAddressDivision(e.target.value);setAddressDistrict('');setAddressSubdistrict('');setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]">
+                <option value="">বিভাগ নির্বাচন করুন</option>{addressOptions.filter(x=>x.location.type==='division').map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
+              </select>
+              <select value={addressDistrict} disabled={!addressDivision} onChange={(e)=>{setAddressDistrict(e.target.value);setAddressSubdistrict('');setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
+                <option value="">জেলা নির্বাচন করুন</option>{addressOptions.filter(x=>x.location.type==='district'&&x.location.divisionId===addressDivision).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
+              </select>
+              <select value={addressSubdistrict} disabled={!addressDistrict} onChange={(e)=>{setAddressSubdistrict(e.target.value);setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
+                <option value="">উপজেলা / থানা / সিটি কর্পোরেশন নির্বাচন করুন</option>{addressOptions.filter(x=>['upazila','police_station','city_corporation'].includes(x.location.type)&&(x.location.districtId===addressDistrict||x.location.parentId===addressDistrict)).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn} ({x.typeLabelBn})</option>)}
+              </select>
+              <select value={addressUnionWard} disabled={!addressSubdistrict} onChange={(e)=>{setAddressUnionWard(e.target.value);setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
+                <option value="">ইউনিয়ন / পৌরসভা / ওয়ার্ড নির্বাচন করুন</option>{addressOptions.filter(x=>['union','municipality','ward'].includes(x.location.type)&&(x.location.parentId===addressSubdistrict||x.location.upazilaId===addressSubdistrict)).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn} ({x.typeLabelBn})</option>)}
+              </select>
+              <select value={addressVillage} disabled={!addressUnionWard} onChange={(e)=>setAddressVillage(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
+                <option value="">গ্রাম নির্বাচন করুন (ঐচ্ছিক)</option>{addressOptions.filter(x=>x.location.type==='village'&&x.location.parentId===addressUnionWard).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
+              </select>
+              <p className="text-[11px] text-[#9CC0B1]">ঠিকানা ঐচ্ছিক; যতটুকু জানা আছে নির্বাচন করুন। উপরিভাগ পরিবর্তন করলে নিচের নির্বাচন মুছে যাবে।</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

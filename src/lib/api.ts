@@ -101,6 +101,7 @@ export const api = {
   // Auth (No OTP)
   register: (body: {
     fullName: string;
+    profileImageUrl?: string;
     phone: string;
     password: string;
     confirmPassword: string;
@@ -134,7 +135,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
+  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; profileImageUrl?: string }) =>
     requestJson<{ user: UserAccount }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -259,6 +260,7 @@ export const api = {
     travelFeeBase: number;
     openingHours: string;
     bioBn?: string;
+    profileImageUrl?: string;
   }) =>
     requestJson<{ provider: ProviderProfile }>('/api/providers/community', {
       method: 'POST',

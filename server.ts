@@ -166,7 +166,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, phone, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
+    const { fullName, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -209,6 +209,15 @@ export function createApp() {
       phoneVerificationStatus: 'unverified' as const,
       accountStatus: 'active' as const,
       locationId: typeof locationId === 'string' && locationId ? locationId : null,
+      divisionId: typeof divisionId === 'string' ? divisionId : null,
+      districtId: typeof districtId === 'string' ? districtId : null,
+      upazilaId: typeof upazilaId === 'string' ? upazilaId : null,
+      policeStationId: typeof policeStationId === 'string' ? policeStationId : null,
+      unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
+      villageName: typeof villageName === 'string' ? villageName.trim().slice(0, 160) : '',
+      postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
+      detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
+      startingWage: startingWage === null || startingWage === undefined || startingWage === '' ? null : Math.max(0, Number(startingWage) || 0),
       createdAt: now,
       updatedAt: now,
     };
@@ -231,12 +240,12 @@ export function createApp() {
         skills: [],
         experienceYears: 1,
         serviceMode: requestedRole === 'shop_owner' ? 'shop' : 'home',
-        divisionId: loc?.divisionId || 'div-ctg',
-        districtId: loc?.districtId || 'dist-ctg',
-        upazilaId: loc?.upazilaId || null,
-        policeStationId: loc?.type === 'police_station' ? loc.id : null,
-        unionOrAreaId: loc?.type === 'union' ? loc.id : null,
-        addressBn: loc ? loc.nameBn : 'বাংলাদেশ',
+        divisionId: userRecord.divisionId || loc?.divisionId || 'div-ctg',
+        districtId: userRecord.districtId || loc?.districtId || 'dist-ctg',
+        upazilaId: userRecord.upazilaId || loc?.upazilaId || null,
+        policeStationId: userRecord.policeStationId || (loc?.type === 'police_station' ? loc.id : null),
+        unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc?.type || '') ? loc?.id || null : null),
+        addressBn: [userRecord.villageName, userRecord.postOfficeName, userRecord.detailedAddress, loc?.nameBn].filter(Boolean).join(', ') || 'বাংলাদেশ',
         addressEn: loc ? loc.nameEn : 'Bangladesh',
         lat: loc?.lat || 22.3569,
         lng: loc?.lng || 91.7832,
@@ -244,7 +253,7 @@ export function createApp() {
         maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
         travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,
         travelFeePolicy: 'আলোচনা সাপেক্ষে',
-        baseRate: 400,
+        baseRate: userRecord.startingWage ?? 0,
         quotationPolicy: 'কাজের ধরন অনুযায়ী কোটেশন',
         openingHours: 'সকাল ৯:০০ – রাত ৮:০০',
         appointmentRequired: false,

@@ -113,6 +113,7 @@ export const api = {
     unionOrAreaId?: string | null;
     villageName?: string;
     postOfficeName?: string;
+    postOfficeCode?: string;
     detailedAddress?: string;
     startingWage?: number | null;
     acceptedTerms: boolean;

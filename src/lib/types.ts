@@ -163,6 +163,12 @@ export interface ProviderProfile {
   availableNow: boolean;
   workingDays: string[];
   verificationStatus: VerificationStatus;
+  reviewAssignedToUserId?: string;
+  reviewAssignedToName?: string;
+  reviewAssignedAt?: string;
+  reviewedByUserId?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
   source: WorkerSource;
   ratingAvg: number;
   reviewCount: number;

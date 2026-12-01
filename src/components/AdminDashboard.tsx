@@ -18,6 +18,7 @@ import type {
 } from '../lib/types';
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
+import { BangladeshLocationSelector } from './BangladeshLocationSelector';
 
 export type AdminSection =
   | 'overview'
@@ -669,17 +670,11 @@ export function AdminDashboard({
               <option value="home">শুধু Home Service</option>
               <option value="shop">শুধু Shop Service</option>
             </select>
-            <select
-              value={wrkLocId}
-              onChange={(e) => setWrkLocId(e.target.value)}
-              className={inputClass}
-            >
-              {locations.map((l) => (
-                <option key={l.location.id} value={l.location.id}>
-                  {l.displayBn}
-                </option>
-              ))}
-            </select>
+            <BangladeshLocationSelector
+              locations={locations}
+              selectedId={wrkLocId || null}
+              onChange={(id) => setWrkLocId(id || '')}
+            />
             <input
               type="text"
               value={wrkAddr}

@@ -819,6 +819,7 @@ function MarketplaceApp() {
                   onSelectProvider={(p) => setSelectedProvider(p)}
                   onRequestGps={handleRequestGps}
                   gpsStatus={gpsStatus}
+                  userCoords={userCoords}
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -78,10 +78,13 @@ export function AdminDashboard({
   const [wrkPhone, setWrkPhone] = useState('');
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
-  const [wrkLocId, setWrkLocId] = useState('thn-kotwali-ctg');
-  const [wrkRate, setWrkRate] = useState('500');
+  const [wrkLocId, setWrkLocId] = useState('');
+  const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
+  const [wrkPostOffice, setWrkPostOffice] = useState('');
+  const [wrkVillage, setWrkVillage] = useState('');
+  const [wrkSkills, setWrkSkills] = useState('');
 
   // New Location Form
   const [locType, setLocType] = useState('police_station');
@@ -247,7 +250,10 @@ export function AdminDashboard({
     e.preventDefault();
     setError('');
     setNotice('');
+    if (!wrkLocId) { setError('এলাকা / থানা / উপজেলা / ইউনিয়ন নির্বাচন করুন।'); return; }
+    if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
+      const fullAddress = [wrkPostOffice.trim() ? `পোস্ট অফিস: ${wrkPostOffice.trim()}` : '', wrkVillage.trim() ? `গ্রাম/মহল্লা: ${wrkVillage.trim()}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
@@ -255,14 +261,19 @@ export function AdminDashboard({
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkLocId,
-        addressBn: wrkAddr || 'বাংলাদেশ',
-        baseRate: Number(wrkRate) || 400,
+        addressBn: fullAddress,
+        baseRate: wrkRate.trim() ? Number(wrkRate) : 0,
+        skills: wrkSkills.split(',').map((item) => item.trim()).filter(Boolean),
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 100,
         openingHours: 'সকাল ৯:০০ – রাত ৯:০০',
       });
       setWrkName('');
       setWrkPhone('');
       setWrkAddr('');
+      setWrkPostOffice('');
+      setWrkVillage('');
+      setWrkRate('');
+      setWrkSkills('');
       setNotice(
         res.deduplicated
           ? 'বিদ্যমান মোবাইল নম্বরের সাথে নতুন প্রোফাইল যুক্ত (Deduplicate) হয়েছে!'
@@ -670,26 +681,32 @@ export function AdminDashboard({
               <option value="home">শুধু Home Service</option>
               <option value="shop">শুধু Shop Service</option>
             </select>
-            <BangladeshLocationSelector
-              locations={locations}
-              selectedId={wrkLocId || null}
-              onChange={(id) => setWrkLocId(id || '')}
-            />
-            <input
-              type="text"
-              value={wrkAddr}
-              onChange={(e) => setWrkAddr(e.target.value)}
-              placeholder="বিস্তারিত ঠিকানা"
-              className={inputClass}
-            />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
+              <BangladeshLocationSelector locations={locations} selectedId={wrkLocId || null} onChange={(id) => setWrkLocId(id || '')} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>
+              <input type="text" value={wrkPostOffice} onChange={(e) => setWrkPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." className={inputClass} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">গ্রাম / মহল্লা নির্বাচন</span>
+              <input type="text" value={wrkVillage} onChange={(e) => setWrkVillage(e.target.value)} placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..." className={inputClass} />
+              <span className="text-[11px] text-[#8BB3A3]">তালিকায় না থাকলে গ্রাম / মহল্লার নাম লিখুন</span>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা *</span>
+              <input type="text" required value={wrkAddr} onChange={(e) => setWrkAddr(e.target.value)} placeholder="রোড, বাজার, বাসা বা মার্কেটের নাম" className={inputClass} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">শুরুর মজুরি (৳)</span>
+              <input type="number" min="0" value={wrkRate} onChange={(e) => setWrkRate(e.target.value)} placeholder="সংশ্লিষ্ট ব্যক্তি নিজে পূরণ করবেন" className={`${inputClass} font-mono-tabular`} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[#C7DFD4]">দক্ষতা / সেবার বিবরণ (কমা দিয়ে)</span>
+              <input type="text" value={wrkSkills} onChange={(e) => setWrkSkills(e.target.value)} placeholder="যেমন: ওয়্যারিং, এসি গ্যাস রিফিল, মোটর মেরামত" className={inputClass} />
+            </label>
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                value={wrkRate}
-                onChange={(e) => setWrkRate(e.target.value)}
-                placeholder="বেস রেট ৳"
-                className={`${inputClass} font-mono-tabular`}
-              />
               <input
                 type="number"
                 value={wrkTravel}

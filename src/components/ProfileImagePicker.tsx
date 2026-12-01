@@ -8,7 +8,8 @@ interface ProfileImagePickerProps {
 }
 
 export function ProfileImagePicker({ value, onChange, label = 'প্রোফাইল ছবি' }: ProfileImagePickerProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   async function handleFile(file?: File) {
     setError('');
@@ -44,14 +45,18 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
         {value ? <img src={value} alt="প্রোফাইল ছবির প্রিভিউ" className="w-full h-full object-cover" /> : <ImagePlus className="w-6 h-6 text-[#83E6BE]" />}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => inputRef.current?.click()} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#7DE0C1] text-[#05241B] inline-flex items-center gap-1.5">
-          <ImagePlus className="w-4 h-4" /> {value ? 'ছবি পরিবর্তন' : 'মোবাইল থেকে ছবি যুক্ত করুন'}
+        <button type="button" onClick={() => fileInputRef.current?.click()} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#7DE0C1] text-[#05241B] inline-flex items-center gap-1.5">
+          <ImagePlus className="w-4 h-4" /> {value ? 'ফাইল থেকে ছবি পরিবর্তন' : 'ফাইল থেকে ছবি নির্বাচন'}
         </button>
-        {value && <button type="button" onClick={() => { onChange(''); if (inputRef.current) inputRef.current.value = ''; }} className="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-200 inline-flex items-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> সরান</button>}
-        <input ref={inputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        {value && <button type="button" onClick={() => { onChange(''); if (fileInputRef.current) fileInputRef.current.value = ''; if (cameraInputRef.current) cameraInputRef.current.value = ''; }} className="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-200 inline-flex items-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> সরান</button>}
+        <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <button type="button" onClick={() => cameraInputRef.current?.click()} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#143D2F] text-[#C7DFD4] border border-[#2B6B51] inline-flex items-center gap-1.5">
+          <ImagePlus className="w-4 h-4" /> ক্যামেরা দিয়ে তুলুন
+        </button>
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
       </div>
     </div>
     {error && <p className="text-xs text-rose-300">{error}</p>}
-    <p className="text-[10px] text-[#8BB3A3]">JPG/PNG/WEBP · সর্বোচ্চ ৮ MB; আপলোডের আগে ছবিটি স্বয়ংক্রিয়ভাবে ছোট করা হবে</p>
+    <p className="text-[10px] text-[#8BB3A3]">JPG/PNG/WEBP · মোবাইল ও কম্পিউটার থেকে নির্বাচন করা যাবে · সর্বোচ্চ ৮ MB; আপলোডের আগে ছবিটি স্বয়ংক্রিয়ভাবে ছোট করা হবে</p>
   </div>;
 }

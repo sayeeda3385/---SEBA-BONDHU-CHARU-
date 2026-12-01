@@ -250,6 +250,17 @@ export function AdminDashboard({
     try{await api.adminUpdateProvider(p.id,{displayName:name,phone,categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc,bioBn:bio,experienceYears:Number(years)||0,skills:skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:hours,availableNow:available.toLowerCase()==='yes',maxTravelRadiusKm:Number(radius)||0});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
   }
 
+  async function handleAssignProviderReviewer(provider: ProviderProfile, reviewerUserId: string) {
+    setError('');
+    try {
+      await api.adminAssignProviderReviewer(provider.id, reviewerUserId || null);
+      setNotice(reviewerUserId ? 'রিভিউ দায়িত্ব সফলভাবে বরাদ্দ হয়েছে।' : 'রিভিউ দায়িত্ব প্রত্যাহার করা হয়েছে।');
+      onRefreshCatalog();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'রিভিউয়ার বরাদ্দ করা যায়নি।');
+    }
+  }
+
   async function handleCreateWorker(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -756,6 +767,14 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right space-x-1.5">
+                      <div className="mb-2 text-left min-w-44">
+                        <div className="text-[10px] text-[#9CC0B1] mb-1">রিভিউ দায়িত্ব: {p.reviewAssignedToName || 'এখনো বরাদ্দ হয়নি'}</div>
+                        <select value={p.reviewAssignedToUserId || ''} onChange={(e) => handleAssignProviderReviewer(p, e.target.value)} className="w-full px-2 py-1 bg-[#081D16] border border-[#235643] rounded-md text-[10px] text-[#F1F7F4]">
+                          <option value="">রিভিউয়ার নির্বাচন / বাতিল</option>
+                          {users.filter((u) => u.accountStatus === 'active' && (u.role === 'admin' || u.role === 'super_admin')).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.role})</option>)}
+                        </select>
+                        {p.reviewAssignedAt && <div className="text-[9px] text-[#8BB3A3] mt-1">বরাদ্দ: {new Date(p.reviewAssignedAt).toLocaleString('bn-BD')}</div>}
+                      </div>
                       <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
 
                       <button

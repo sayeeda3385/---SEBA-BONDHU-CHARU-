@@ -69,6 +69,10 @@ export function ProviderCard({
                 </button>
               )}
             </div>
+            <div className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-[#2B6B51] bg-[#092219] px-2 py-1 text-[10px] font-mono font-bold tracking-wide text-[#83E6BE]">
+              <span className="text-[#8BB3A3] font-sans font-medium">সেবা ID</span>
+              <span>{provider.id}</span>
+            </div>
             {/* Unboxed metadata with typographic separators */}
             <div className="text-xs text-[#9CC0B1] flex flex-wrap items-center gap-1.5 mt-0.5">
               <span>{provider.entityKind === 'shop' ? 'দোকান / প্রতিষ্ঠান' : 'স্বতন্ত্র কর্মী'}</span>

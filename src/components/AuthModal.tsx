@@ -24,6 +24,10 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
+  const [postOffice, setPostOffice] = useState('');
+  const [villageText, setVillageText] = useState('');
+  const [detailedAddress, setDetailedAddress] = useState('');
+  const [startingWage, setStartingWage] = useState('');
   const [registerLocations, setRegisterLocations] = useState<LocationSearchResult[]>([]);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
@@ -103,6 +107,15 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         confirmPassword,
         role,
         locationId: location?.location.id || null,
+        divisionId: location?.location.divisionId || (location?.location.type === 'division' ? location.location.id : null),
+        districtId: location?.location.districtId || null,
+        upazilaId: location?.location.upazilaId || null,
+        policeStationId: location?.location.type === 'police_station' ? location.location.id : null,
+        unionOrAreaId: ['union', 'municipality', 'ward', 'city_corporation'].includes(location?.location.type || '') ? location?.location.id : null,
+        villageName: villageText.trim(),
+        postOfficeName: postOffice.trim(),
+        detailedAddress: detailedAddress.trim(),
+        startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,
       });
       setAuthSessionTokens({
@@ -381,12 +394,30 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                আপনার এলাকা / থানা / ইউনিয়ন
-              </span>
+            <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
+              <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
               <BangladeshLocationSelector locations={registerLocations} selectedId={location?.location.id ?? null} onChange={(id) => setLocation(id ? registerLocations.find((item) => item.location.id === id) ?? null : null)} />
+              <div>
+                <label htmlFor="reg-post-office" className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন / খুঁজুন</label>
+                <input id="reg-post-office" list="reg-post-office-options" value={postOffice} onChange={(e) => setPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <datalist id="reg-post-office-options">{registerLocations.filter((item) => item.location.type === 'post_office').map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.location.code ? `পোস্ট কোড: ${item.location.code}` : item.displayBn}</option>)}</datalist>
+              </div>
+              <div>
+                <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>
+                <input id="reg-village-text" list="reg-village-options" value={villageText} onChange={(e) => setVillageText(e.target.value)} placeholder="গ্রামের নাম খুঁজুন; না পেলে নিজে লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <datalist id="reg-village-options">{registerLocations.filter((item) => item.location.type === 'village').map((item) => <option key={item.location.id} value={item.location.nameBn}>{item.displayBn}</option>)}</datalist>
+              </div>
+              <div>
+                <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিস্তারিত ঠিকানা</label>
+                <textarea id="reg-detailed-address" rows={2} value={detailedAddress} onChange={(e) => setDetailedAddress(e.target.value)} placeholder="বাড়ি/রোড/ব্লক/ল্যান্ডমার্কসহ বিস্তারিত ঠিকানা লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+              </div>
             </div>
+            {(role === 'provider' || role === 'shop_owner') && (
+              <div>
+                <label htmlFor="reg-starting-wage" className="block text-xs font-semibold text-[#C7DFD4] mb-1">শুরুর মজুরি / সেবা মূল্য (৳)</label>
+                <input id="reg-starting-wage" type="number" min="0" step="1" value={startingWage} onChange={(e) => setStartingWage(e.target.value)} placeholder="নিজে নির্ধারণ করে লিখুন" className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="reg-pw" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

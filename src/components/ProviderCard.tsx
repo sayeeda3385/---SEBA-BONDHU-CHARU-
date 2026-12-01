@@ -1,4 +1,4 @@
-import { Bookmark, CheckCircle2, Clock, Home, MapPin, Star, Store } from 'lucide-react';
+import { Bookmark, CheckCircle2, Clock, Home, MapPin, Phone, Star, Store } from 'lucide-react';
 import type { ProviderProfile, ServiceCategory } from '../lib/types';
 
 interface ProviderCardProps {
@@ -145,13 +145,24 @@ export function ProviderCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onSelect(provider)}
-          className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors whitespace-nowrap shrink-0"
-        >
-          প্রোফাইল ও বুকিং
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          {provider.phoneNormalized && (
+            <a
+              href={`tel:${provider.phoneNormalized}`}
+              className="px-3 py-2 text-xs font-semibold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              aria-label={`${provider.displayName} কে ফোন করুন`}
+            >
+              <Phone className="w-3.5 h-3.5" /> সরাসরি কল
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => onSelect(provider)}
+            className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors whitespace-nowrap"
+          >
+            প্রোফাইল ও বুকিং
+          </button>
+        </div>
       </div>
     </article>
   );

@@ -233,6 +233,7 @@ export function createApp() {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
         unclaimedMatch.displayName = userRecord.fullName;
+        if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
         if (requestedRole === 'shop_owner') { unclaimedMatch.entityKind = 'shop'; unclaimedMatch.shopName = unclaimedMatch.shopName || userRecord.fullName; }
         unclaimedMatch.verificationStatus = 'pending_review';
         unclaimedMatch.updatedAt = now;
@@ -944,6 +945,7 @@ export function createApp() {
       phone,
       bioBn,
       bioEn,
+      profileImageUrl,
       serviceMode,
       categoryIds,
       skills,
@@ -990,6 +992,7 @@ export function createApp() {
         }
       }
     }
+    if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) provider.profileImageUrl = profileImageUrl || undefined;
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
     if (serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both') {

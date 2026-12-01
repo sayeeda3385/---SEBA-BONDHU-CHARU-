@@ -368,6 +368,8 @@ export const api = {
     }),
 
   // Admin
+  adminPendingProviders: () => requestJson<{ items: ProviderProfile[] }>('/api/admin/providers/pending-review'),
+
   adminOverview: () =>
     requestJson<{
       stats: Record<string, number>;

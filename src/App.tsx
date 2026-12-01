@@ -240,12 +240,12 @@ function MarketplaceApp() {
       (pos) => {
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         loadNearbyAreas(pos.coords.latitude, pos.coords.longitude);
-        setGpsStatus('GPS লোকেশন যুক্ত হয়েছে');
+        setGpsStatus(`GPS অবস্থান পাওয়া গেছে (নির্ভুলতা প্রায় ${Math.round(pos.coords.accuracy)} মিটার)`);
       },
       () => {
         setGpsStatus('GPS অনুমতি দেওয়া হয়নি — ম্যানুয়াল সার্চ ব্যবহার করুন');
       },
-      { timeout: 6000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
 

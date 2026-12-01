@@ -104,6 +104,7 @@ export interface ServiceItem {
 export interface UserAccount {
   id: string;
   fullName: string;
+  profileImageUrl?: string;
   phoneNormalized: string;
   email?: string;
   role: UserRole;
@@ -133,6 +134,7 @@ export interface ProviderProfile {
   submittedByUserId?: string;
   entityKind: 'worker' | 'shop';
   displayName: string;
+  profileImageUrl?: string;
   shopName?: string;
   shopType?: string;
   phoneNormalized: string;

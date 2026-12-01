@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { LocationSearchResult, LocationType } from '../lib/types';
 
 interface BangladeshLocationSelectorProps {
@@ -12,6 +12,7 @@ const subdistrictTypes: LocationType[] = ['upazila', 'police_station', 'city_cor
 const localTypes: LocationType[] = ['union', 'municipality', 'ward'];
 
 export function BangladeshLocationSelector({ locations, selectedId, onChange, className = '' }: BangladeshLocationSelectorProps) {
+  const [queries, setQueries] = useState<Record<string, string>>({});
   const byId = useMemo(() => new Map(locations.map((item) => [item.location.id, item])), [locations]);
   const path = useMemo(() => {
     const chain: LocationSearchResult[] = [];
@@ -30,28 +31,41 @@ export function BangladeshLocationSelector({ locations, selectedId, onChange, cl
   const localId = path.find((item) => localTypes.includes(item.location.type))?.location.id ?? '';
   const villageId = idFor('village');
 
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const [key, id] of Object.entries({ division: divisionId, district: districtId, subdistrict: subdistrictId, local: localId, village: villageId })) {
+      next[key] = id ? byId.get(id)?.location.nameBn || '' : '';
+    }
+    setQueries(next);
+  }, [selectedId, byId, divisionId, districtId, subdistrictId, localId, villageId]);
+
   const optionsFor = (parentId: string, types: LocationType[]) =>
     locations.filter((item) => item.location.parentId === parentId && types.includes(item.location.type) && item.location.status === 'active')
       .sort((a, b) => a.displayBn.localeCompare(b.displayBn, 'bn'));
 
   const inputClass = 'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
 
-  function SearchField({ label, value, options, disabled, listId, placeholder, onSelect }: {
-    label: string; value: string; options: LocationSearchResult[]; disabled?: boolean; listId: string; placeholder: string;
-    onSelect: (id: string) => void;
-  }) {
-    const selected = options.find((item) => item.location.id === value);
-    return <label className="block space-y-1">
+  function field(key: string, label: string, selected: string, options: LocationSearchResult[], disabled: boolean, placeholder: string) {
+    const listId = `bd-reg-${key}`;
+    return <label className="block space-y-1" key={key}>
       <span className="block text-xs font-semibold text-[#C7DFD4]">{label}</span>
       <input
         className={inputClass}
         list={listId}
         disabled={disabled}
-        value={selected?.location.nameBn || ''}
+        value={queries[key] ?? ''}
         placeholder={placeholder}
         onChange={(event) => {
-          const match = options.find((item) => item.location.nameBn === event.target.value || item.location.nameEn.toLowerCase() === event.target.value.toLowerCase());
-          onSelect(match?.location.id || '');
+          const value = event.target.value;
+          setQueries((previous) => ({ ...previous, [key]: value }));
+          const match = options.find((item) => item.location.nameBn === value || item.location.nameEn.toLowerCase() === value.toLowerCase());
+          if (match) onChange(match.location.id);
+        }}
+        onBlur={() => {
+          const value = (queries[key] || '').trim();
+          if (value && !options.some((item) => item.location.nameBn === value || item.location.nameEn.toLowerCase() === value.toLowerCase())) {
+            onChange(null);
+          }
         }}
       />
       <datalist id={listId}>
@@ -67,11 +81,11 @@ export function BangladeshLocationSelector({ locations, selectedId, onChange, cl
   const villages = optionsFor(localId || subdistrictId || districtId, ['village']);
 
   return <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${className}`}>
-    <SearchField label="বিভাগ" value={divisionId} options={divisions} listId="bd-reg-divisions" placeholder="বিভাগ খুঁজুন..." onSelect={onChange} />
-    <SearchField label="জেলা" value={districtId} options={districts} disabled={!divisionId} listId="bd-reg-districts" placeholder="জেলা খুঁজুন..." onSelect={onChange} />
-    <SearchField label="উপজেলা / থানা / সিটি কর্পোরেশন" value={subdistrictId} options={subdistricts} disabled={!districtId} listId="bd-reg-subdistricts" placeholder="উপজেলা বা থানা খুঁজুন..." onSelect={onChange} />
-    <SearchField label="ইউনিয়ন / পৌরসভা / ওয়ার্ড" value={localId} options={locals} disabled={!subdistrictId && !districtId} listId="bd-reg-local-areas" placeholder="ইউনিয়ন / পৌরসভা / ওয়ার্ড খুঁজুন..." onSelect={onChange} />
-    <SearchField label="গ্রাম (তালিকায় থাকলে নির্বাচন করুন)" value={villageId} options={villages} disabled={!localId && !subdistrictId && !districtId} listId="bd-reg-villages" placeholder="গ্রাম খুঁজুন..." onSelect={onChange} />
+    {field('division', 'বিভাগ', divisionId, divisions, false, 'বিভাগ খুঁজুন...')}
+    {field('district', 'জেলা', districtId, districts, !divisionId, 'জেলা খুঁজুন...')}
+    {field('subdistrict', 'উপজেলা / থানা / সিটি কর্পোরেশন', subdistrictId, subdistricts, !districtId, 'উপজেলা / থানা খুঁজুন...')}
+    {field('local', 'ইউনিয়ন / পৌরসভা / ওয়ার্ড', localId, locals, !subdistrictId && !districtId, 'ইউনিয়ন / পৌরসভা / ওয়ার্ড খুঁজুন...')}
+    {field('village', 'গ্রাম (তালিকায় থাকলে নির্বাচন করুন)', villageId, villages, !localId && !subdistrictId && !districtId, 'গ্রাম খুঁজুন...')}
     {selectedId && <button type="button" onClick={() => onChange(null)} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start self-end">ঠিকানা নির্বাচন মুছুন</button>}
   </div>;
 }

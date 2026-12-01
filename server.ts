@@ -69,7 +69,7 @@ function getAuthContext(req: AuthedRequest) {
   const session = db.sessions[payload.sessionId];
   if (!session || session.revokedAt || Date.now() > session.expiresAt) return null;
   const user = db.users.find((u) => u.id === payload.userId);
-  if (!user || user.accountStatus === 'suspended') return null;
+  if (!user || user.accountStatus === 'suspended' || user.archivedAt) return null;
   return {
     userId: user.id,
     role: user.role,
@@ -304,6 +304,7 @@ export function createApp() {
       return res.status(401).json({ error: 'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।' });
     }
 
+    if (user.archivedAt) return res.status(403).json({ error: 'এই অ্যাকাউন্টটি আর্কাইভ করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।' });
     if (user.accountStatus === 'suspended') {
       return res.status(403).json({ error: 'এই অ্যাকাউন্টটি সাময়িকভাবে স্থগিত রয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।' });
     }
@@ -335,8 +336,8 @@ export function createApp() {
       return res.status(401).json({ error: 'Refresh session expired or invalid.' });
     }
     const user = db.users.find((u) => u.id === existingSession.userId);
-    if (!user || user.accountStatus === 'suspended') {
-      return res.status(403).json({ error: 'Account inactive.' });
+    if (!user || user.accountStatus === 'suspended' || user.archivedAt) {
+      return res.status(403).json({ error: 'Account inactive or archived.' });
     }
     // Rotate token
     existingSession.revokedAt = Date.now();

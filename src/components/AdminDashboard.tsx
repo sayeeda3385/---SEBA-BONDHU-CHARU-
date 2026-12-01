@@ -1097,13 +1097,13 @@ export function AdminDashboard({
                     <td className="px-4 py-3 text-[#9CC0B1]">{u.phoneVerificationStatus}</td>
                     <td className="px-3 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin') && (
+                        {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin' || u.id === currentUser.id) && (
                           <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
                         )}
                         {u.role !== 'super_admin' && (u.role !== 'admin' || currentUser.role === 'super_admin') && u.id !== currentUser.id && !u.archivedAt && (
                           <button type="button" onClick={async()=>{if(!window.confirm('এই অ্যাকাউন্টটি তালিকা থেকে আর্কাইভ করবেন? পরে Restore করা যাবে।'))return;try{await api.adminArchiveUser(u.id,true);setNotice('অ্যাকাউন্টটি আর্কাইভ হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'আর্কাইভ ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-rose-500/50 text-rose-200">বাদ দিন</button>
                         )}
-                        {u.archivedAt && (
+                        {u.archivedAt && (u.role !== 'admin' || currentUser.role === 'super_admin') && (
                           <button type="button" onClick={async()=>{try{await api.adminArchiveUser(u.id,false);setNotice('অ্যাকাউন্ট পুনরুদ্ধার হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'পুনরুদ্ধার ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200">Restore</button>
                         )}
                         {u.role !== 'super_admin' && !u.archivedAt && (

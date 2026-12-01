@@ -1474,7 +1474,7 @@ export function createApp() {
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found.' });
     const actorRole = req.authUser?.role;
-    if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin') {
+    if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
     const { fullName, phone, email, villageName, postOfficeName, postOfficeCode, detailedAddress } = req.body || {};

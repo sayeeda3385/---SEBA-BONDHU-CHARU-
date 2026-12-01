@@ -4,6 +4,7 @@ import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
 import { RegistrationLocationSelector } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
 
@@ -21,6 +22,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [profileImageUrl, setProfileImageUrl] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
@@ -101,6 +103,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     try {
       const res = await api.register({
         fullName,
+        profileImageUrl: profileImageUrl || undefined,
         phone,
         password,
         confirmPassword,
@@ -353,6 +356,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 }}
               />
             )}
+            <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="প্রোফাইল ছবি (ঐচ্ছিক)" />
             <div>
               <label htmlFor="reg-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 পূর্ণ নাম

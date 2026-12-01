@@ -104,6 +104,9 @@ export function AdminDashboard({
   const [admPassword, setAdmPassword] = useState('');
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
   const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
+  const [editingUser,setEditingUser]=useState<UserAccount|null>(null);
+  const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
+  const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Notice Board CRUD state
@@ -1029,10 +1032,29 @@ export function AdminDashboard({
             </form>
           )}
 
+          {editingUser && (
+            <form onSubmit={async (e) => { e.preventDefault(); try {
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,email:editUserEmail,villageName:editUserVillage,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress});
+              setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
+            } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                <input required value={editUserName} onChange={e=>setEditUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
+                <input required type="tel" value={editUserPhone} onChange={e=>setEditUserPhone(e.target.value)} placeholder="মোবাইল নম্বর" className={inputClass}/>
+                <input type="email" value={editUserEmail} onChange={e=>setEditUserEmail(e.target.value)} placeholder="ইমেইল (ঐচ্ছিক)" className={inputClass}/>
+                <input value={editUserVillage} onChange={e=>setEditUserVillage(e.target.value)} placeholder="গ্রাম / মহল্লা" className={inputClass}/>
+                <input value={editUserPostOffice} onChange={e=>setEditUserPostOffice(e.target.value)} placeholder="পোস্ট অফিস" className={inputClass}/>
+                <input value={editUserPostCode} onChange={e=>setEditUserPostCode(e.target.value)} placeholder="পোস্ট কোড" className={inputClass}/>
+                <input value={editUserAddress} onChange={e=>setEditUserAddress(e.target.value)} placeholder="বিস্তারিত ঠিকানা" className={inputClass}/>
+              </div>
+              <div className="flex gap-2"><button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">পরিবর্তন সংরক্ষণ</button><button type="button" onClick={()=>setEditingUser(null)} className="px-4 py-2 rounded-lg border border-[#47715F] text-xs text-white">বাতিল</button></div>
+            </form>
+          )}
+
           <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1A4234] flex items-center gap-2 bg-[#081D16]">
               <Users className="w-4 h-4 text-[#6EE7B7]" />
-              <span className="text-sm font-bold text-[#F1F7F4]">সকল ব্যবহারকারী ({users.length})</span>
+              <span className="text-sm font-bold text-[#F1F7F4]">সকল ব্যবহারকারী ও অ্যাডমিন ({users.length})</span>
             </div>
             <table className="w-full text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1]">
@@ -1040,7 +1062,7 @@ export function AdminDashboard({
                   <th className="px-4 py-3 font-semibold">নাম ও মোবাইল</th>
                   <th className="px-4 py-3 font-semibold">Role</th>
                   <th className="px-4 py-3 font-semibold">ফোন স্ট্যাটাস</th>
-                  <th className="px-4 py-3 font-semibold text-right">অ্যাকাউন্ট নিয়ন্ত্রণ</th>
+                  <th className="px-4 py-3 font-semibold text-right">সম্পাদনা ও অ্যাকাউন্ট নিয়ন্ত্রণ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A4234]">
@@ -1073,24 +1095,22 @@ export function AdminDashboard({
                       )}
                     </td>
                     <td className="px-4 py-3 text-[#9CC0B1]">{u.phoneVerificationStatus}</td>
-                    <td className="px-4 py-3 text-right">
-                      {u.role !== 'super_admin' && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const next = u.accountStatus === 'suspended' ? 'active' : 'suspended';
-                            await api.adminSetUserStatus(u.id, next);
-                            loadAdminData();
-                          }}
-                          className={`px-3 py-1 rounded-md text-[11px] font-semibold ${
-                            u.accountStatus === 'suspended'
-                              ? 'bg-[#7DE0C1] text-[#05241B]'
-                              : 'bg-rose-950/60 text-rose-200 border border-rose-500/40'
-                          }`}
-                        >
-                          {u.accountStatus === 'suspended' ? 'Reactivate' : 'Suspend'}
-                        </button>
-                      )}
+                    <td className="px-3 py-3 text-right">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin') && (
+                          <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
+                        )}
+                        {u.role !== 'super_admin' && u.id !== currentUser.id && !u.archivedAt && (
+                          <button type="button" onClick={async()=>{if(!window.confirm('এই অ্যাকাউন্টটি তালিকা থেকে আর্কাইভ করবেন? পরে Restore করা যাবে।'))return;try{await api.adminArchiveUser(u.id,true);setNotice('অ্যাকাউন্টটি আর্কাইভ হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'আর্কাইভ ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-rose-500/50 text-rose-200">বাদ দিন</button>
+                        )}
+                        {u.archivedAt && (
+                          <button type="button" onClick={async()=>{try{await api.adminArchiveUser(u.id,false);setNotice('অ্যাকাউন্ট পুনরুদ্ধার হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'পুনরুদ্ধার ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200">Restore</button>
+                        )}
+                        {u.role !== 'super_admin' && !u.archivedAt && (
+                          <button type="button" onClick={async()=>{try{const next=u.accountStatus==='suspended'?'active':'suspended';await api.adminSetUserStatus(u.id,next);await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।');}}} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${u.accountStatus==='suspended'?'bg-[#7DE0C1] text-[#05241B]':'bg-rose-950/60 text-rose-200 border border-rose-500/40'}`}>{u.accountStatus==='suspended'?'Reactivate':'Suspend'}</button>
+                        )}
+                      </div>
+                      {u.archivedAt && <div className="mt-1 text-[10px] text-amber-300">আর্কাইভ করা</div>}
                     </td>
                   </tr>
                 ))}

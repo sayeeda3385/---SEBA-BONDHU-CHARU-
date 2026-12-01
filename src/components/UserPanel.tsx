@@ -23,6 +23,7 @@ import { LocationSearchInput } from './LocationSearchInput';
 import { RegistrationLocationSelector } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 interface UserPanelProps {
   currentUser: UserAccount | null;
@@ -75,12 +76,14 @@ export function UserPanel({
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
   const [skillsText, setSkillsText] = useState('');
   const [bioBn, setBioBn] = useState('');
+  const [providerImageUrl, setProviderImageUrl] = useState('');
   const [submittingProvider, setSubmittingProvider] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // User Profile Edit State
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
+  const [profileImageUrl, setProfileImageUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -100,6 +103,7 @@ export function UserPanel({
     }
     setProfileName(currentUser.fullName);
     setProfileEmail(currentUser.email || '');
+    setProfileImageUrl(currentUser.profileImageUrl || '');
     loadMyContributions();
   }, [currentUser]);
 
@@ -133,6 +137,7 @@ export function UserPanel({
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
     setSkillsText('');
     setBioBn('');
+    setProviderImageUrl('');
   }
 
   function startEditContribution(item: ProviderProfile) {
@@ -187,6 +192,7 @@ export function UserPanel({
           openingHours,
           skills: skillsArr,
           bioBn,
+          profileImageUrl: providerImageUrl,
         });
         setNotice('প্রতিষ্ঠান / কর্মীর তথ্য সফলভাবে এডিট ও সংরক্ষণ হয়েছে।');
       } else {
@@ -203,6 +209,7 @@ export function UserPanel({
           openingHours,
           skills: skillsArr,
           bioBn,
+          profileImageUrl: providerImageUrl || undefined,
         });
         setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান সফটওয়্যারে যুক্ত হয়েছে এবং সার্চে প্রদর্শিত হচ্ছে।');
       }
@@ -241,6 +248,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
+        profileImageUrl,
       });
       onUserUpdated(res.user);
       setNotice('আপনার ইউজার প্রোফাইল তথ্য হালনাগাদ হয়েছে।');
@@ -582,6 +590,7 @@ export function UserPanel({
               </div>
             </div>
 
+            <ProfileImagePicker value={providerImageUrl} onChange={setProviderImageUrl} label="সেবা প্রদানকারীর প্রোফাইল ছবি" />
             <div className="space-y-2">
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 ঠিকানা নির্বাচন {editingId ? '(পরিবর্তন করতে চাইলে)' : '*'}
@@ -822,6 +831,8 @@ export function UserPanel({
             className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4"
           >
             <h3 className="text-base font-bold text-[#F1F7F4]">ব্যক্তিগত তথ্য এডিট</h3>
+            <div className="flex items-center gap-3"><div className="w-16 h-16 rounded-full overflow-hidden bg-[#143D2F] border border-[#24614B]">{profileImageUrl ? <img src={profileImageUrl} alt="আপনার প্রোফাইল" className="w-full h-full object-cover" /> : <UserPlus className="w-7 h-7 m-4 text-[#6EE7B7]" />}</div><span className="text-xs text-[#9CC0B1]">বর্তমান প্রোফাইল ছবি</span></div>
+            <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} />
             <div>
               <label htmlFor="prof-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 পূর্ণ নাম *

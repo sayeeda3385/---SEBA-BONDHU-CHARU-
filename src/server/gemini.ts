@@ -86,6 +86,34 @@ function sanitizeProvider(provider: ProviderProfile): ProviderProfile {
   } as unknown as ProviderProfile;
 }
 
+type AssistantIntent = 'identity' | 'capabilities' | 'how_it_works' | 'service_search' | 'other';
+
+// Grounded training notes: the assistant describes only confirmed SEBA BONDHU features.
+const ASSISTANT_TRAINING = {
+  identityBn: 'আমি সেবা বন্ধু (চারু) AI সহকারী—সেবা বন্ধু (চারু) প্ল্যাটফর্মের ডিজিটাল সহায়তাকারী। আমি মানুষ নই; আমি AI।',
+  identityEn: 'I am the SEBA BONDHU (CHARU) AI Assistant, a digital helper inside the SEBA BONDHU (CHARU) platform. I am an AI, not a human.',
+  capabilitiesBn: 'আমি আপনার প্রয়োজনীয় সেবা বুঝে উপযুক্ত ক্যাটাগরি ও এলাকা অনুযায়ী সক্রিয় প্রোভাইডার খুঁজতে, প্রোভাইডারের প্রকাশিত তথ্য দেখাতে এবং বুকিং ও কোটেশন প্রক্রিয়া বুঝিয়ে দিতে পারি।',
+  howBn: 'প্রথমে কী সেবা দরকার এবং কোন এলাকায় দরকার বলুন। বাসায় সেবা চাইলে সেটিও জানান। আমি তালিকায় পাওয়া প্রোভাইডার দেখাব। আপনি প্রোফাইল দেখে কোটেশন চাইতে ও বুকিং নিশ্চিত করতে পারবেন।',
+  limitsBn: 'আমি নিজে মানুষ পাঠাই না, বুকিং বা পেমেন্ট সম্পন্ন হয়েছে বলে দাবি করি না এবং ডেটাবেসে নেই এমন মূল্য, দক্ষতা বা প্রাপ্যতার তথ্য বানিয়ে বলি না। তথ্য নিশ্চিত না হলে আমি পরিষ্কারভাবে জানাই বা মানব সহায়তায় পাঠাই।',
+};
+
+function classifyAssistantIntent(message: string): AssistantIntent {
+  const q = normalizeSearchText(message);
+  if (/(তোমার|আপনার|তুই|তুমি).*(পরিচয়|নাম|কে|কী|কি)|নিজের পরিচয়|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
+  if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit/.test(q)) return 'capabilities';
+  if (/(কিভাবে কাজ|কীভাবে কাজ|কিভাবে ব্যবহার|কীভাবে ব্যবহার|কিভাবে বুকিং|বুকিং কিভাবে|how does it work|how to use|how do i book)/.test(q)) return 'how_it_works';
+  if (/(সেবা|সার্ভিস|মিস্ত্রি|ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|প্লাম্বার|প্লাম্বিং|এসি|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|বাসায়|বাড়িতে|বাড়িতে|দোকানে|need|looking for|find|book|electrician|plumber|technician|repair)/.test(q)) return 'service_search';
+  return 'other';
+}
+
+function getTrainingReply(intent: AssistantIntent, language: 'bn' | 'en'): string | null {
+  if (intent === 'identity') return language === 'bn' ? ASSISTANT_TRAINING.identityBn : ASSISTANT_TRAINING.identityEn;
+  if (intent === 'capabilities') return language === 'bn' ? ASSISTANT_TRAINING.identityBn + ' ' + ASSISTANT_TRAINING.capabilitiesBn + ' ' + ASSISTANT_TRAINING.limitsBn : ASSISTANT_TRAINING.identityEn + ' I can understand service needs, find active providers by category and area, show their public information, and explain quotation and booking. I do not invent unavailable facts or claim a booking/payment is complete.';
+  if (intent === 'how_it_works') return language === 'bn' ? ASSISTANT_TRAINING.howBn + ' ' + ASSISTANT_TRAINING.limitsBn : 'Tell me the service and area, and whether you need it at home. I will show matching providers. You can review a profile, request a quotation, and confirm the booking. ' + 'I do not claim a booking or payment is complete unless the platform confirms it.';
+  if (intent === 'other') return language === 'bn' ? 'আমি সেবা বন্ধু (চারু) প্ল্যাটফর্মে সেবা খোঁজা, প্রোভাইডার দেখা এবং বুকিং প্রক্রিয়ায় সাহায্য করতে পারি। আপনি কি প্ল্যাটফর্মটি কীভাবে ব্যবহার করবেন জানতে চান, নাকি কোনো নির্দিষ্ট সেবা খুঁজছেন?' : 'I can help you use SEBA BONDHU (CHARU), find providers, and understand booking. Would you like help using the platform, or are you looking for a specific service?';
+  return null;
+}
+
 function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
 }
@@ -196,6 +224,13 @@ export async function runGroundedAiAssistant(params: {
     return { reply: 'দৈনিক AI ব্যবহারের সীমা পূর্ণ হয়েছে। অনুগ্রহ করে সরাসরি ক্যাটাগরি ও লোকেশন ফিল্টার দিয়ে প্রোভাইডার খুঁজুন বা কাস্টমার কেয়ার টিকেট খুলুন।', matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: true, clarifyingQuestions: [], detectedServiceMode: 'all' };
   }
 
+  const language = inferLanguage(message);
+  const assistantIntent = classifyAssistantIntent(message);
+  const trainingReply = getTrainingReply(assistantIntent, language);
+  if (trainingReply) {
+    return { reply: trainingReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
+  }
+
   const activeCategories = db.categories.filter((c) => c.status === 'active');
   const ai = getAiClient();
   const fallbackIntent = inferIntent(message, db);
@@ -208,7 +243,7 @@ export async function runGroundedAiAssistant(params: {
       const intentResult = await generateWithFallback<{ text?: string }>(ai,
         `User message: ${JSON.stringify(message)}\nRecent context: ${JSON.stringify(safeHistory(params.history))}\nAvailable category slugs: ${categoryCatalogSummary}`,
         {
-          systemInstruction: 'Extract service search intent for SEBA BONDHU. Map Bangla, English, or Banglish to available category slugs and location. serviceMode is home, shop, both, or all. Ask one concise clarification only when service or location is missing.',
+          systemInstruction: 'You are the SEBA BONDHU (CHARU) AI Assistant, not a human agent. Your role is to help customers understand this platform and find services. First identify the users intent: identity/about-you, capabilities, how-to-use/booking, service search, or unrelated. If asked who you are, state your identity directly; never ask what service or area they need in response to an identity question. For service search, map Bangla, English and Banglish to only the supplied active category slugs and real location catalog. Extract serviceMode as home, shop, both or all. Ask only for the missing detail: if service is known but area is missing, ask only for area; if area is known but service is missing, ask only for service. Reply in the user language. Never invent providers, prices, ratings, availability, completed bookings or payments. If unsure, say so and offer Customer Care.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

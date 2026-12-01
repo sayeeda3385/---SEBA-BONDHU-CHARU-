@@ -57,6 +57,8 @@ export function AdminDashboard({
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
+  const [pendingReviewLoading, setPendingReviewLoading] = useState(false);
+  const [pendingReviewError, setPendingReviewError] = useState('');
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
@@ -128,9 +130,23 @@ export function AdminDashboard({
     setSection(initialSection);
   }, [initialSection]);
 
-  async function loadAdminData() {
+  async function loadPendingReviewProviders() {
+    setPendingReviewLoading(true);
+    setPendingReviewError('');
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev, pending] = await Promise.all([
+      const pending = await api.adminPendingProviders();
+      setPendingReviewProviders(pending.items || []);
+    } catch (err: unknown) {
+      setPendingReviewError(err instanceof Error ? err.message : 'অপেক্ষমাণ তালিকা লোড করা যায়নি।');
+    } finally {
+      setPendingReviewLoading(false);
+    }
+  }
+
+  async function loadAdminData() {
+    void loadPendingReviewProviders();
+    try {
+      const [ov, usr, locs, cmp, aud, ntc, rev] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
         api.getLocationsHierarchy(),
@@ -138,7 +154,6 @@ export function AdminDashboard({
         api.adminAuditLogs(),
         api.getNotices(true),
         api.adminReviews(),
-        api.adminPendingProviders(),
       ]);
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
@@ -149,7 +164,6 @@ export function AdminDashboard({
       setAuditLogs(aud.items);
       setNoticesList(ntc.items);
       setReviewsList(rev.items);
-      setPendingReviewProviders(pending.items);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
     }
@@ -160,6 +174,12 @@ export function AdminDashboard({
       loadAdminData();
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    if (section === 'reviewInbox' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) {
+      void loadPendingReviewProviders();
+    }
+  }, [section, currentUser]);
 
   if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'super_admin')) {
     return (
@@ -1197,8 +1217,9 @@ export function AdminDashboard({
 
       {section === 'reviewInbox' && (
         <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
-          <div><h3 className="text-base font-bold text-white">Pending Review Inbox</h3><p className="text-xs text-[#9CC0B1] mt-1">অপেক্ষমাণ দোকান/কর্মী এখানে দেখা যাবে। দায়িত্বপ্রাপ্ত Admin-এর জন্যও এই তালিকা।</p></div>
-          {pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">আপনার জন্য কোনো অপেক্ষমাণ রিভিউ নেই।</p> : pendingReviewProviders.map(p=>(
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length})</h3><p className="text-xs text-[#9CC0B1] mt-1">Super Admin সব অপেক্ষমাণ দোকান/কর্মী দেখতে পাবেন। তালিকা আলাদাভাবে সার্ভার থেকে লোড হয়।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#7DE0C1] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
+          {pendingReviewError && <p className="text-sm text-rose-300">তালিকা লোড হয়নি: {pendingReviewError}</p>}
+          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।</p> : pendingReviewProviders.map(p=>(
             <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
               <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-amber-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-amber-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
               <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>

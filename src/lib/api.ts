@@ -499,7 +499,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  adminUpdateLocation:(id:string,body:Partial<Pick<BangladeshLocation,'nameBn'|'nameEn'|'parentId'|'status'|'lat'|'lng'>> & {aliases?:string|string[]}) => requestJson<{location:BangladeshLocation}>(`/api/admin/locations/${id}`,{method:'PUT',body:JSON.stringify(body)}),
+  adminUpdateLocation:(id:string,body:Partial<Pick<BangladeshLocation,'nameBn'|'nameEn'|'parentId'|'status'|'lat'|'lng'|'type'|'code'>> & {aliases?:string|string[]}) => requestJson<{location:BangladeshLocation}>(`/api/admin/locations/${id}`,{method:'PUT',body:JSON.stringify(body)}),
 
   adminReplyComplaint: (id: string, message: string, status: string) =>
     requestJson<{ ticket: ComplaintTicket }>(`/api/admin/complaints/${id}/reply`, {

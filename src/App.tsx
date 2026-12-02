@@ -126,6 +126,22 @@ function MarketplaceApp() {
     userCoords,
   ]);
 
+  // GPS না থাকলে নির্বাচিত ঠিকানার পরিচিত coordinate-কে reference ধরে
+  // নিকটতম প্রশাসনিক এলাকাগুলো দেখাও; GPS থাকলে সেটিই অগ্রাধিকার পাবে।
+  useEffect(() => {
+    if (userCoords) {
+      void loadNearbyAreas(userCoords.lat, userCoords.lng);
+      return;
+    }
+    const point = selectedLocation?.location;
+    if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
+      point.lat >= 20.5 && point.lat <= 26.8 && point.lng >= 88 && point.lng <= 93) {
+      void loadNearbyAreas(point.lat, point.lng);
+    } else {
+      setNearbyAreas([]);
+    }
+  }, [userCoords, selectedLocation]);
+
   useEffect(() => {
     if (currentUser) {
       loadBookings();
@@ -162,17 +178,21 @@ function MarketplaceApp() {
   async function loadProviders() {
     setLoadingProviders(true);
     try {
+      const selectedPoint = selectedLocation?.location;
+      const referenceLat = userCoords?.lat ?? selectedPoint?.lat;
+      const referenceLng = userCoords?.lng ?? selectedPoint?.lng;
       const res = await api.searchProviders({
         q: searchQuery,
         categoryId: selectedCategoryId,
+        locationId: selectedPoint?.id,
         areaLocationId: discoveryAreaLocation?.location.id,
         policeStationId: discoveryPoliceStation?.location.id,
         serviceMode: serviceModeFilter,
         verifiedOnly,
         availableNow,
         radiusKm,
-        lat: userCoords?.lat,
-        lng: userCoords?.lng,
+        lat: referenceLat,
+        lng: referenceLng,
       });
       setProviders(res.items);
     } catch {

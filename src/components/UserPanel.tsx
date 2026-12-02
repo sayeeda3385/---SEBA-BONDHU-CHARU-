@@ -617,7 +617,7 @@ export function UserPanel({
                   setSelectedPostOffice(null);
                   setSelectedVillage(null);
                 }}
-                onAddressChange={setProviderAddressParts}
+                onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}
               />
             </div>
 
@@ -879,7 +879,7 @@ export function UserPanel({
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 এলাকা / থানা / ইউনিয়ন পরিবর্তন
               </span>
-              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} />
+              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} initialParts={profileAddressParts} />
             </div>
             <button
               type="submit"

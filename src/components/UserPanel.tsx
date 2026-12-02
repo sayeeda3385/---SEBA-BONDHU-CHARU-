@@ -81,7 +81,7 @@ export function UserPanel({
   const [profileEmail, setProfileEmail] = useState('');
   const [profileImageUrl, setProfileImageUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
-  const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
+  const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password Update State
@@ -126,7 +126,7 @@ export function UserPanel({
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
-    setProviderAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
+    setProviderAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
     setAddressBn('');
     setBaseRate('400');
     setTravelFeeBase('100');

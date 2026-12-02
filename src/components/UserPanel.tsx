@@ -190,7 +190,7 @@ export function UserPanel({
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
-          ...providerAddressParts,
+          ...(providerAddressParts.divisionId ? providerAddressParts : {}),
           addressBn: fullAddressBn,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
@@ -254,7 +254,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
-        ...profileAddressParts,
+        ...(profileAddressParts.divisionId ? profileAddressParts : {}),
         profileImageUrl,
       });
       onUserUpdated(res.user);

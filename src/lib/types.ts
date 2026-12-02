@@ -172,6 +172,7 @@ export interface ProviderProfile {
   /** Null until a real location coordinate is known; never fabricate 0,0 or Dhaka coordinates. */
   lat: number | null;
   lng: number | null;
+  mapLocationPrecision?: 'exact' | 'area';
   serviceAreaIds: string[];
   maxTravelRadiusKm: number;
   travelFeeBase: number;

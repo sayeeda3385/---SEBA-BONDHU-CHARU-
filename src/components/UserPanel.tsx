@@ -65,7 +65,7 @@ export function UserPanel({
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
-  const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [addressBn, setAddressBn] = useState('');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
@@ -101,7 +101,7 @@ export function UserPanel({
     setProfileName(currentUser.fullName);
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
-    setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
+    setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
     if (currentUser.locationId) api.getLocationsHierarchy().then(result=>setProfileLocation(result.items.find(item=>item.location.id===currentUser.locationId)||null)).catch(()=>setProfileLocation(null));
     loadMyContributions();
   }, [currentUser]);
@@ -150,7 +150,7 @@ export function UserPanel({
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
     setBioBn(item.bioBn);
-    setProviderAddressParts({divisionId:item.divisionId||'',districtId:item.districtId||'',upazilaId:item.upazilaId||'',policeStationId:item.policeStationId||'',policeStationName:item.policeStationName||'',cityCorporationId:item.cityCorporationId||'',unionOrAreaId:item.unionOrAreaId||'',wardId:item.wardId||'',wardName:item.wardName||'',localAreaName:item.localAreaName||'',villageName:item.villageName||'',stationName:item.stationName||''});
+    setProviderAddressParts({divisionId:item.divisionId||'',districtId:item.districtId||'',upazilaId:item.upazilaId||'',policeStationId:item.policeStationId||'',policeStationName:item.policeStationName||'',municipalityId:item.municipalityId||'',cityCorporationId:item.cityCorporationId||'',unionOrAreaId:item.unionOrAreaId||'',wardId:item.wardId||'',wardName:item.wardName||'',localAreaName:item.localAreaName||'',villageName:item.villageName||'',stationName:item.stationName||''});
     const selectedId=item.serviceAreaIds?.[0]||item.wardId||item.unionOrAreaId||item.cityCorporationId||item.policeStationId||item.upazilaId||item.districtId;
     if(selectedId){try{const result=await api.getLocationsHierarchy();setSelectedLocation(result.items.find(location=>location.location.id===selectedId)||null)}catch{setSelectedLocation(null)}}
     setError('');

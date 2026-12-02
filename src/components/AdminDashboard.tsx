@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import type {
   AuditLogEntry,
   Booking,
+  ConversationMessage,
   ComplaintTicket,
   LocationSearchResult,
   NoticeItem,
@@ -26,6 +27,7 @@ export type AdminSection =
   | 'overview'
   | 'analytics'
   | 'bookings'
+  | 'inbox'
   | 'notices'
   | 'categories'
   | 'providers'
@@ -58,6 +60,11 @@ export function AdminDashboard({
   const [stats, setStats] = useState<Record<string, number>>({});
   const [adminBookings, setAdminBookings] = useState<Booking[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [inboxBookingId, setInboxBookingId] = useState('');
+  const [inboxMessages, setInboxMessages] = useState<ConversationMessage[]>([]);
+  const [inboxMessageDraft, setInboxMessageDraft] = useState('');
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxSending, setInboxSending] = useState(false);
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
@@ -144,9 +151,26 @@ export function AdminDashboard({
     setSection(initialSection);
   }, [initialSection]);
 
+  async function loadInboxMessages(bookingId: string) {
+    if (!bookingId) { setInboxMessages([]); return; }
+    setInboxLoading(true);
+    try { const result = await api.getMessages(bookingId); setInboxMessages(result.items || []); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'বার্তা লোড করা যায়নি।'); }
+    finally { setInboxLoading(false); }
+  }
+
+  async function handleInboxSend() {
+    const message = inboxMessageDraft.trim();
+    if (!inboxBookingId || !message || inboxSending) return;
+    setInboxSending(true);
+    try { const result = await api.sendMessage(inboxBookingId, message); setInboxMessages(current => [...current, result.message]); setInboxMessageDraft(''); setNotice('বার্তা পাঠানো হয়েছে।'); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'বার্তা পাঠানো যায়নি।'); }
+    finally { setInboxSending(false); }
+  }
+
   async function loadAdminBookings() {
     setBookingsLoading(true);
-    try { const result = await api.getBookings(); setAdminBookings(result.items || []); }
+    try { const result = await api.getBookings(); const items = result.items || []; setAdminBookings(items); setInboxBookingId(current => current || items[0]?.id || ''); }
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'বুকিং তালিকা লোড করা যায়নি।'); }
     finally { setBookingsLoading(false); }
   }
@@ -197,8 +221,12 @@ export function AdminDashboard({
   }, [currentUser]);
 
   useEffect(() => {
-    if (section === 'bookings' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) void loadAdminBookings();
+    if ((section === 'bookings' || section === 'inbox') && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) void loadAdminBookings();
   }, [section, currentUser]);
+
+  useEffect(() => {
+    if (section === 'inbox' && inboxBookingId) void loadInboxMessages(inboxBookingId);
+  }, [section, inboxBookingId]);
 
   useEffect(() => {
     if (section === 'reviewInbox' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) {
@@ -430,6 +458,7 @@ export function AdminDashboard({
     ['overview', 'ওভারভিউ ও সেটিংস', 'সিস্টেমের সারাংশ ও নিয়ন্ত্রণ', '▦'],
     ['analytics', 'অ্যানালিটিক্স', 'ব্যবহার, বুকিং ও কার্যক্রম বিশ্লেষণ', '▥'],
     ['bookings', 'বুকিং ও কোটেশন', 'বুকিং, কোটেশন ও কাজের অগ্রগতি পর্যবেক্ষণ', '▣'],
+    ['inbox', 'যোগাযোগ ইনবক্স', 'বুকিংভিত্তিক গ্রাহক ও সেবাদাতার বার্তা', '✉'],
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
@@ -554,6 +583,37 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'inbox' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-base font-extrabold text-[#F1F7F4]">যোগাযোগ ইনবক্স</h3><p className="text-xs text-[#9CC0B1]">প্রতিটি বুকিংয়ের সঙ্গে যুক্ত গ্রাহক ও সেবাদাতার কথোপকথন</p></div>
+            <button type="button" onClick={()=>{void loadAdminBookings();if(inboxBookingId)void loadInboxMessages(inboxBookingId);}} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-200">রিফ্রেশ</button>
+          </div>
+          {bookingsLoading ? <p className="py-8 text-center text-sm text-[#9CC0B1]">বুকিং লোড হচ্ছে…</p> : adminBookings.length===0 ? <p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-sm text-[#9CC0B1]">এখনো কোনো বুকিং নেই।</p> : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div className="lg:col-span-4 min-w-0 space-y-2">
+                <label className="block text-xs font-bold text-[#C7DFD4]">বুকিং নির্বাচন করুন</label>
+                <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{adminBookings.map(booking=><button key={booking.id} type="button" onClick={()=>setInboxBookingId(booking.id)} className={`w-full rounded-xl border p-3 text-left transition-colors ${inboxBookingId===booking.id?'border-emerald-400 bg-[#174632]':'border-emerald-900 bg-[#102D22] hover:border-emerald-600'}`}>
+                  <span className="block text-xs font-bold text-white">{booking.customerName}</span><span className="mt-1 block text-[10px] text-[#9CC0B1]">{booking.providerName} · {booking.id}</span><span className="mt-1 inline-block rounded-full bg-black/20 px-2 py-0.5 text-[10px] text-emerald-200">{booking.status}</span>
+                </button>)}</div>
+              </div>
+              <div className="lg:col-span-8 min-w-0 rounded-xl border border-emerald-900 bg-[#081D16] p-3 sm:p-4">
+                {(()=>{const booking=adminBookings.find(item=>item.id===inboxBookingId);return booking ? <div className="space-y-3">
+                  <div className="border-b border-emerald-900 pb-3"><div className="text-sm font-bold text-white">{booking.customerName} ↔ {booking.providerName}</div><div className="text-[10px] text-[#9CC0B1]">Booking ID: {booking.id} · {booking.scheduledDate} {booking.scheduledTime}</div></div>
+                  <div className="max-h-[360px] min-h-[180px] overflow-y-auto space-y-2">
+                    {inboxLoading ? <p className="py-8 text-center text-xs text-[#9CC0B1]">বার্তা লোড হচ্ছে…</p> : inboxMessages.length===0 ? <p className="py-8 text-center text-xs text-[#9CC0B1]">এই বুকিংয়ে এখনো কোনো বার্তা নেই।</p> : inboxMessages.map(msg=><div key={msg.id} className="rounded-lg border border-emerald-900 bg-[#102D22] p-3"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-bold text-emerald-200">{msg.senderName} · {msg.senderRole}</span><time className="text-[10px] text-[#8EAD9F]">{new Date(msg.createdAt).toLocaleString('bn-BD')}</time></div><p className="mt-1 whitespace-pre-wrap break-words text-xs text-[#F1F7F4]">{msg.message}</p></div>)}
+                  </div>
+                  <div className="space-y-2"><textarea value={inboxMessageDraft} onChange={e=>setInboxMessageDraft(e.target.value)} rows={3} maxLength={1000} placeholder="এই বুকিংয়ের কথোপকথনে প্রশাসনিক বার্তা লিখুন…" className="w-full rounded-lg border border-emerald-800 bg-[#0D261D] p-3 text-xs text-white placeholder:text-[#789D8D] focus:border-emerald-400 focus:outline-none"/><div className="flex justify-between items-center gap-2"><span className="text-[10px] text-[#8EAD9F]">সর্বোচ্চ ১০০০ অক্ষর</span><button type="button" disabled={!inboxMessageDraft.trim()||inboxSending} onClick={()=>void handleInboxSend()} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#05241B] disabled:opacity-40">{inboxSending?'পাঠানো হচ্ছে…':'বার্তা পাঠান'}</button></div></div>
+                </div> : <p className="py-10 text-center text-xs text-[#9CC0B1]">বুকিং নির্বাচন করুন।</p>})()}
+              </div>
+            </div>
+          )}
+          <p className="text-[10px] text-[#8EAD9F]">বার্তাগুলো বিদ্যমান বুকিং মেসেজ ব্যবস্থায় সংরক্ষিত হয়; Admin হিসেবে পাঠানো উত্তর গ্রাহক ও সেবাদাতা একই বুকিংয়ের কথোপকথনে দেখতে পারবেন।</p>
+        </section>
+      )}
+
+
 
       {section === 'bookings' && (
         <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">

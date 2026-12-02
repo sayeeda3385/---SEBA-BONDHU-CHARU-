@@ -293,7 +293,7 @@ export function AdminDashboard({
     if (!wrkSelectedLocation) { setError('বিভাগ থেকে গ্রাম পর্যন্ত ঠিকানা নির্বাচন করুন।'); return; }
     if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
-      const fullAddress = [wrkSelectedLocation.displayBn, wrkAddressParts.postOfficeName ? `পোস্ট অফিস: ${wrkAddressParts.postOfficeName}` : '', wrkAddressParts.villageName ? `গ্রাম/এলাকা: ${wrkAddressParts.villageName}` : '', wrkAddressParts.localAreaName ? `পাড়া/মহল্লা: ${wrkAddressParts.localAreaName}` : '', wrkAddressParts.wardName ? `ওয়ার্ড: ${wrkAddressParts.wardName}` : '', wrkAddressParts.stationName ? `স্টেশন/বাজার: ${wrkAddressParts.stationName}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
+      const fullAddress = [wrkSelectedLocation.displayBn, wrkAddressParts.policeStationName ? `থানা: ${wrkAddressParts.policeStationName}` : '', wrkAddressParts.postOfficeName ? `পোস্ট অফিস: ${wrkAddressParts.postOfficeName}` : '', wrkAddressParts.villageName ? `গ্রাম/এলাকা: ${wrkAddressParts.villageName}` : '', wrkAddressParts.localAreaName ? `পাড়া/মহল্লা: ${wrkAddressParts.localAreaName}` : '', wrkAddressParts.wardName ? `ওয়ার্ড: ${wrkAddressParts.wardName}` : '', wrkAddressParts.stationName ? `স্টেশন/বাজার: ${wrkAddressParts.stationName}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,

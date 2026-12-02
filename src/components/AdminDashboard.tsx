@@ -112,6 +112,10 @@ export function AdminDashboard({
   const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [editingUser,setEditingUser]=useState<UserAccount|null>(null);
   const [editingProvider,setEditingProvider]=useState<ProviderProfile|null>(null);
+  const [mergeSourceId,setMergeSourceId]=useState('');
+  const [mergeTargetId,setMergeTargetId]=useState('');
+  const [mergeConfirmation,setMergeConfirmation]=useState('');
+  const [mergeBusy,setMergeBusy]=useState(false);
   const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:''});
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
@@ -262,6 +266,21 @@ export function AdminDashboard({
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'হালনাগাদ ব্যর্থ।');
     }
+  }
+
+  async function handleMergeProviderProfiles(){
+    setError('');setNotice('');
+    const sourceId=mergeSourceId.trim(),targetId=mergeTargetId.trim();
+    if(!sourceId||!targetId||sourceId===targetId){setError('উৎস ও মূল Provider ID আলাদা করে লিখুন।');return;}
+    if(mergeConfirmation.trim()!==`MERGE ${sourceId} INTO ${targetId}`){setError('নিরাপত্তার জন্য নির্দিষ্ট Merge Confirmation হুবহু লিখুন।');return;}
+    const source=providers.find(p=>p.id===sourceId),target=providers.find(p=>p.id===targetId);
+    if(!source||!target){setError('দেওয়া Provider ID তালিকায় পাওয়া যায়নি।');return;}
+    if(source.phoneNormalized!==target.phoneNormalized){setError('দুটি প্রোফাইলের মোবাইল নম্বর এক নয়। ভিন্ন নম্বর merge করা যাবে না।');return;}
+    if(!window.confirm(`নিশ্চিত করুন: ${source.displayName} (${source.id}) এর বুকিং/রিভিউ/অ্যাকাউন্ট ইতিহাস ${target.displayName} (${target.id})-এ স্থানান্তর হবে। উৎস ID আর আলাদা প্রোফাইল হিসেবে থাকবে না। চালিয়ে যাবেন?`))return;
+    setMergeBusy(true);
+    try{const result=await api.adminMergeProviders({sourceProviderId:sourceId,targetProviderId:targetId,confirmation:mergeConfirmation.trim()});setNotice(`প্রোফাইল একত্র হয়েছে। মূল ID: ${result.provider.id} · বুকিং: ${result.transferredBookings} · রিভিউ: ${result.transferredReviews}`);setMergeSourceId('');setMergeTargetId('');setMergeConfirmation('');await loadAdminData();onRefreshCatalog();}
+    catch(err){setError(err instanceof Error?err.message:'প্রোফাইল একত্র করা যায়নি।');}
+    finally{setMergeBusy(false);}
   }
 
   function handleEditProvider(p:ProviderProfile){
@@ -700,7 +719,19 @@ export function AdminDashboard({
       )}
 
       {section === 'providers' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-5">
+          <section className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
+            <div><h3 className="text-sm font-bold text-white">ডুপ্লিকেট কর্মী / দোকান প্রোফাইল একত্র করুন</h3><p className="text-xs text-[#BBD8CB] mt-1">একই মোবাইল নম্বরের দুটি প্রোফাইল হলে একটি মূল ID রেখে অন্যটির অ্যাকাউন্ট, বুকিং ও রিভিউ স্থানান্তর করুন। শুধু Super Admin এই কাজ করতে পারবেন।</p></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="text-xs text-[#BBD8CB]">যে ID একত্র হবে (Source ID)<input value={mergeSourceId} onChange={e=>setMergeSourceId(e.target.value)} placeholder="যেমন: prv-cb5fe7f8" className={inputClass}/></label>
+              <label className="text-xs text-[#BBD8CB]">যে ID থাকবে (মূল / Target ID)<input value={mergeTargetId} onChange={e=>setMergeTargetId(e.target.value)} placeholder="যেমন: prv-54273470" className={inputClass}/></label>
+            </div>
+            {(()=>{const a=providers.find(p=>p.id===mergeSourceId.trim());const b=providers.find(p=>p.id===mergeTargetId.trim());return (a||b)?<div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">{a&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-amber-200">Source · একত্র হবে</b><p>{a.displayName} · {a.entityKind}</p><p className="font-mono">{a.id}</p><p>{a.phoneNormalized}</p></div>}{b&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-emerald-200">Target · থাকবে</b><p>{b.displayName} · {b.entityKind}</p><p className="font-mono">{b.id}</p><p>{b.phoneNormalized}</p></div>}</div>:null})()}
+            <label className="block text-xs text-[#BBD8CB]">নিশ্চিতকরণ লিখুন: <span className="font-mono text-amber-200">MERGE {mergeSourceId||'SOURCE_ID'} INTO {mergeTargetId||'TARGET_ID'}</span><input value={mergeConfirmation} onChange={e=>setMergeConfirmation(e.target.value)} placeholder="উপরের বাক্যটি হুবহু লিখুন" className={inputClass}/></label>
+            <button type="button" disabled={mergeBusy||!mergeSourceId||!mergeTargetId||!mergeConfirmation} onClick={handleMergeProviderProfiles} className="px-4 py-2.5 rounded-lg bg-amber-500 disabled:opacity-40 text-[#172016] text-sm font-bold">{mergeBusy?'একত্র করা হচ্ছে…':'প্রোফাইল একত্র করুন'}</button>
+            <p className="text-[11px] text-[#9CC0B1]">নিরাপত্তা: মোবাইল নম্বর একই হতে হবে; ভিন্ন অ্যাকাউন্ট থাকলে বা ফোন না মিললে সার্ভার merge আটকে দেবে। মূল ID-এর পরিচয় থাকবে, বুকিং ও রিভিউ মূল ID-তে যাবে এবং Audit Log-এ রেকর্ড হবে।</p>
+          </section>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateWorker}
             className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3"
@@ -1270,6 +1301,7 @@ export function AdminDashboard({
               )}
             </div>
           ))}
+          </div>
         </div>
       )}
 

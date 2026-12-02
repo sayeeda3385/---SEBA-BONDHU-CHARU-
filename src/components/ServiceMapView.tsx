@@ -151,8 +151,10 @@ export function ServiceMapView({
       map.setView(focusedMarker.marker.getLatLng(), 16);
       focusedMarker.marker.openPopup();
     } else if (markers.length) {
-      const group = leaflet.featureGroup(markers.map((entry: any) => entry.marker));
-      map.fitBounds(group.getBounds().pad(0.18), { maxZoom: markers.length === 1 ? 15 : 14 });
+      const fitPoints = markers.map((entry: any) => entry.marker.getLatLng());
+      if (hasValidCoordinates(userCoords)) fitPoints.push(leaflet.latLng(userCoords.lat, userCoords.lng));
+      const bounds = leaflet.latLngBounds(fitPoints);
+      map.fitBounds(bounds.pad(0.18), { maxZoom: markers.length === 1 && !hasValidCoordinates(userCoords) ? 15 : 14 });
     } else if (hasValidCoordinates(userCoords)) {
       map.setView([userCoords.lat, userCoords.lng], 15);
     } else {

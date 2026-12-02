@@ -1363,8 +1363,24 @@ export function createApp() {
     const db = getDb();
     const ctx = getAuthContext(req);
     const ticketNo = req.query.ticket_no ? String(req.query.ticket_no).trim() : '';
+    const decorateTicket = (ticket: ComplaintTicket) => {
+      const linkedBooking = ticket.bookingId ? db.bookings.find((b) => b.id === ticket.bookingId) : undefined;
+      const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+      const replies = (Array.isArray(ticket.replies) ? ticket.replies : []).map((reply) => {
+        if (reply.actorId && reply.actorRole) return reply;
+        const matchedUser = db.users.find((u) => u.fullName === reply.actorName);
+        return matchedUser ? { ...reply, actorId: matchedUser.id, actorRole: matchedUser.role } : reply;
+      });
+      return {
+        ...ticket,
+        customerUserId: ticket.customerUserId || linkedBooking?.customerId,
+        providerUserId: ticket.providerUserId || linkedProvider?.userId,
+        providerName: ticket.providerName || linkedBooking?.providerName || linkedProvider?.displayName,
+        replies,
+      };
+    };
     if (ctx && isAdminRole(ctx.role)) {
-      return res.json({ items: db.complaints });
+      return res.json({ items: db.complaints.map(decorateTicket) });
     }
     if (ticketNo) {
       const phoneRes = normalizeBdPhone(String(req.query.phone || ''));
@@ -1385,11 +1401,7 @@ export function createApp() {
         return c.customerUserId === ctx.userId || c.providerUserId === ctx.userId ||
           linkedBooking?.customerId === ctx.userId || linkedProvider?.userId === ctx.userId ||
           (!c.customerUserId && c.phoneNormalized === user?.phoneNormalized);
-      }).map((c) => {
-        const linkedBooking = c.bookingId ? db.bookings.find((b) => b.id === c.bookingId) : undefined;
-        const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
-        return { ...c, customerUserId: c.customerUserId || linkedBooking?.customerId, providerUserId: c.providerUserId || linkedProvider?.userId, providerName: c.providerName || linkedBooking?.providerName };
-      });
+      }).map(decorateTicket);
       return res.json({ items: mine });
     }
     res.json({ items: [] });
@@ -1490,6 +1502,11 @@ export function createApp() {
     if (!replyText && nextStatus === ticket.status) {
       return res.status(400).json({ error: 'উত্তর লিখুন অথবা স্ট্যাটাস পরিবর্তন করুন।' });
     }
+    const linkedBooking = ticket.bookingId ? db.bookings.find((b) => b.id === ticket.bookingId) : undefined;
+    const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+    ticket.customerUserId = ticket.customerUserId || linkedBooking?.customerId;
+    ticket.providerUserId = ticket.providerUserId || linkedProvider?.userId;
+    ticket.providerName = ticket.providerName || linkedBooking?.providerName || linkedProvider?.displayName;
     const now = new Date().toISOString();
     if (replyText) {
       ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];

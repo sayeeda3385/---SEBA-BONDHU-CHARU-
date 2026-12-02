@@ -283,7 +283,7 @@ export function AdminDashboard({
     try{
       await api.adminUpdateProvider(editingProvider.id,{
         entityKind:editingProvider.entityKind,displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),altPhone:providerDraft.altPhone.trim(),
-        categoryIds,serviceMode:providerDraft.serviceMode,addressBn:providerDraft.addressBn,addressEn:providerDraft.addressEn,
+        categoryIds,serviceMode:providerDraft.serviceMode,addressBn:[providerDraft.addressBn,providerPostOffice.name.trim()?`পোস্ট অফিস: ${providerPostOffice.name.trim()}`:'',providerPostOffice.code.trim()?`পোস্ট কোড: ${providerPostOffice.code.trim()}`:''].filter(Boolean).join(' · '),addressEn:providerDraft.addressEn,
         divisionId:providerAddressParts.divisionId,districtId:providerAddressParts.districtId,upazilaId:providerAddressParts.upazilaId||null,policeStationId:providerAddressParts.policeStationId||null,policeStationName:providerAddressParts.policeStationName,
         municipalityId:providerAddressParts.municipalityId||null,cityCorporationId:providerAddressParts.cityCorporationId||null,unionOrAreaId:providerAddressParts.unionOrAreaId||null,wardId:providerAddressParts.wardId||null,wardName:providerAddressParts.wardName,localAreaName:providerAddressParts.localAreaName,villageName:providerAddressParts.villageName,stationName:providerAddressParts.stationName,
         locationId:providerSelectedLocation?.location.id||providerDraft.locationId||undefined,

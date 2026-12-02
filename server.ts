@@ -2051,6 +2051,58 @@ export function createApp() {
     res.status(201).json({ provider: newProvider, deduplicated });
   });
 
+  app.post('/api/admin/workers/merge', requireAdmin, (req: AuthedRequest, res) => {
+    const db=getDb();
+    if(req.authUser!.role!=='super_admin')return res.status(403).json({error:'শুধু Super Admin প্রোফাইল একত্র করতে পারবেন।'});
+    const sourceId=String(req.body?.sourceProviderId||'').trim();
+    const targetId=String(req.body?.targetProviderId||'').trim();
+    const confirmation=String(req.body?.confirmation||'').trim();
+    if(!sourceId||!targetId||sourceId===targetId)return res.status(400).json({error:'দুটি আলাদা Provider ID দিন।'});
+    if(confirmation!==`MERGE ${sourceId} INTO ${targetId}`)return res.status(400).json({error:'নিরাপত্তার জন্য সঠিক Merge Confirmation লিখুন।'});
+    const source=db.providers.find(p=>p.id===sourceId);
+    const target=db.providers.find(p=>p.id===targetId);
+    if(!source||!target)return res.status(404).json({error:'একটি বা উভয় Provider ID পাওয়া যায়নি।'});
+    if(source.phoneNormalized!==target.phoneNormalized)return res.status(409).json({error:'দুটি প্রোফাইলের মোবাইল নম্বর এক নয়। আগে পরিচয় যাচাই করুন; এই টুল দিয়ে ভিন্ন নম্বর merge করা যাবে না।'});
+    if(source.userId&&source.userId!=='community-unclaimed'&&target.userId&&target.userId!=='community-unclaimed'&&source.userId!==target.userId)return res.status(409).json({error:'দুটি প্রোফাইল আলাদা অ্যাকাউন্টে যুক্ত। অ্যাকাউন্ট মালিকানা যাচাই ছাড়া merge বন্ধ রাখা হয়েছে।'});
+    const now=new Date().toISOString();
+    const linkedUserId=(source.userId&&source.userId!=='community-unclaimed')?source.userId:target.userId;
+    const user=linkedUserId?db.users.find(u=>u.id===linkedUserId):undefined;
+    if(user){
+      if(user.phoneNormalized!==source.phoneNormalized)return res.status(409).json({error:'লিংক করা অ্যাকাউন্টের মোবাইল নম্বর মেলে না।'});
+      target.userId=user.id;
+      user.role=target.entityKind==='shop'?'shop_owner':'provider';
+      user.updatedAt=now;
+    }
+    target.phoneNormalized=source.phoneNormalized;
+    if(target.entityKind==='shop'){
+      target.ownerName=target.ownerName||source.ownerName||source.displayName;
+      target.shopName=target.shopName||target.displayName;
+    }
+    target.categoryIds=[...new Set([...(target.categoryIds||[]),...(source.categoryIds||[])])];
+    target.skills=[...new Set([...(target.skills||[]),...(source.skills||[])])];
+    for(const key of ['profileImageUrl','altPhone','bioBn','bioEn','addressBn','addressEn','divisionId','districtId','upazilaId','policeStationId','policeStationName','municipalityId','cityCorporationId','unionOrAreaId','wardId','wardName','localAreaName','villageName','stationName','openingHours','travelFeePolicy','quotationPolicy'] as const){
+      const dst=target as any, src=source as any;
+      if((dst[key]===undefined||dst[key]===null||dst[key]==='')&&src[key]!==undefined&&src[key]!==null&&src[key]!=='')dst[key]=src[key];
+    }
+    target.serviceAreaIds=[...new Set([...(target.serviceAreaIds||[]),...(source.serviceAreaIds||[])])];
+    target.workingDays=[...new Set([...(target.workingDays||[]),...(source.workingDays||[])])];
+    target.completedJobs=(target.completedJobs||0)+(source.completedJobs||0);
+    (target as any).mergedFromProviderIds=[...new Set([...((target as any).mergedFromProviderIds||[]),source.id])];
+    target.updatedAt=now;
+    let transferredBookings=0,transferredReviews=0;
+    for(const booking of db.bookings){if(booking.providerId===source.id){booking.providerId=target.id;transferredBookings++;}}
+    for(const review of db.reviews){if(review.providerId===source.id){review.providerId=target.id;transferredReviews++;}}
+    for(const item of db.complaints as any[]){if(item.providerId===source.id)item.providerId=target.id;}
+    for(const item of db.messages as any[]){if(item.providerId===source.id)item.providerId=target.id;}
+    for(const item of db.services as any[]){if(item.providerId===source.id)item.providerId=target.id;}
+    const stats=calculateProviderRatingStats(db.reviews.filter(r=>r.providerId===target.id));
+    target.ratingAvg=stats.ratingAvg;target.reviewCount=stats.reviewCount;
+    db.providers=db.providers.filter(p=>p.id!==source.id);
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_PROFILES_MERGED',entity:'provider_profile',entityId:target.id,summary:`Merged ${source.id} (${source.displayName}) into ${target.id} (${target.displayName}); transferred ${transferredBookings} bookings and ${transferredReviews} reviews.`});
+    persistDb();
+    return res.json({provider:target,mergedProviderId:source.id,transferredBookings,transferredReviews});
+  });
+
   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
     const {displayName,ownerName,phone,altPhone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames}=req.body||{};

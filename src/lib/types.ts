@@ -119,6 +119,7 @@ export interface UserAccount {
   unionOrAreaId?: string | null;
   wardId?: string | null;
   villageName?: string;
+  stationName?: string;
   postOfficeName?: string;
   postOfficeCode?: string;
   detailedAddress?: string;
@@ -157,6 +158,7 @@ export interface ProviderProfile {
   unionOrAreaId: string | null;
   wardId?: string | null;
   villageName?: string;
+  stationName?: string;
   addressBn: string;
   addressEn: string;
   lat: number;

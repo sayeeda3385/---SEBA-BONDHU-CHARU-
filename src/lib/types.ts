@@ -279,6 +279,8 @@ export interface ComplaintTicket {
   customerUserId?: string;
   providerUserId?: string;
   providerName?: string;
+  completionConfirmedByUserIds?: string[];
+  workCompletedAt?: string;
   subject: string;
   message: string;
   status: 'open' | 'in_review' | 'resolved' | 'escalated';

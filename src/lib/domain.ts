@@ -241,7 +241,8 @@ export function resolveProviderMapCoordinates(
     lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93 &&
     lat !== 0 && lng !== 0;
 
-  const locationIds = [
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const expectedIds = [
     provider.wardId,
     provider.unionOrAreaId,
     provider.municipalityId,
@@ -250,20 +251,41 @@ export function resolveProviderMapCoordinates(
     provider.upazilaId,
     provider.districtId,
     provider.divisionId,
-    ...(provider.serviceAreaIds || []),
   ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-  const areaLocation = locationIds
-    .map((id) => locations.find((location) => location.id === id))
-    .find((location) => Boolean(location && isValid(location.lat, location.lng)));
 
+  // Only use locations that belong to the provider's selected Bangladesh hierarchy.
+  // Post-office records are intentionally excluded: they are not a service-area level.
+  const hierarchyCandidates = expectedIds
+    .map((id) => byId.get(id))
+    .filter((location): location is BangladeshLocation =>
+      Boolean(location && location.status === 'active' && location.type !== 'post_office' &&
+        isValid(location.lat, location.lng) &&
+        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
+        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
+        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId))
+    );
+
+  const serviceAreaCandidates = (provider.serviceAreaIds || [])
+    .map((id) => byId.get(id))
+    .filter((location): location is BangladeshLocation =>
+      Boolean(location && location.status === 'active' && location.type !== 'post_office' &&
+        isValid(location.lat, location.lng) &&
+        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
+        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
+        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId))
+    );
+
+  const areaLocation = [...hierarchyCandidates, ...serviceAreaCandidates][0] || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
   const looksLikeLegacyDhakaDefault = currentIsValid &&
     Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
     Math.abs((provider.lng as number) - 90.4125) < 0.0002;
-  const areaIsDhaka = Boolean(areaLocation &&
-    /dhaka|ঢাকা/i.test(`${areaLocation.nameBn} ${areaLocation.nameEn}`));
+  const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
+  const providerIsDhaka = Boolean(providerDistrict &&
+    /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
 
-  if (currentIsValid && !(looksLikeLegacyDhakaDefault && areaLocation && !areaIsDhaka)) {
+  // A legacy default Dhaka pin is not trusted for a provider registered elsewhere.
+  if (currentIsValid && !(looksLikeLegacyDhakaDefault && provider.districtId && !providerIsDhaka)) {
     return {
       lat: provider.lat,
       lng: provider.lng,
@@ -275,7 +297,6 @@ export function resolveProviderMapCoordinates(
   }
   return { lat: null, lng: null, precision: 'area' };
 }
-
 export function isProviderInLocationScope(
   provider: ProviderProfile,
   location: BangladeshLocation

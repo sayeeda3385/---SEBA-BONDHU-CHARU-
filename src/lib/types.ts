@@ -158,6 +158,8 @@ export interface ProviderProfile {
   districtId: string;
   upazilaId: string | null;
   policeStationId: string | null;
+  policeStationName?: string;
+  municipalityId?: string | null;
   cityCorporationId?: string | null;
   unionOrAreaId: string | null;
   wardId?: string | null;

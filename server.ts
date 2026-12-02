@@ -20,6 +20,7 @@ import {
 import type {
   Booking,
   BookingStatus,
+  ComplaintTicket,
   LocationType,
   NoticeItem,
   NoticePriority,
@@ -1439,7 +1440,11 @@ export function createApp() {
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
-    const allowed = isAdminRole(auth.role) || ticket.customerUserId === auth.userId || ticket.providerUserId === auth.userId;
+    const linkedBooking = ticket.bookingId ? db.bookings.find((b) => b.id === ticket.bookingId) : undefined;
+    const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+    const customerUserId = ticket.customerUserId || linkedBooking?.customerId;
+    const providerUserId = ticket.providerUserId || linkedProvider?.userId;
+    const allowed = isAdminRole(auth.role) || customerUserId === auth.userId || providerUserId === auth.userId;
     if (!allowed) return res.status(403).json({ error: 'এই টিকেটে বার্তা পাঠানোর অনুমতি নেই।' });
     const replyText = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 2000) : '';
     if (!replyText) return res.status(400).json({ error: 'বার্তা লিখুন।' });
@@ -1453,6 +1458,26 @@ export function createApp() {
     res.json({ ticket });
   });
 
+  app.post('/api/complaints/:id/complete', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!; const db = getDb();
+    const ticket = db.complaints.find((item) => item.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
+    if (ticket.status !== 'resolved') return res.status(409).json({ error: 'Admin-এর সিদ্ধান্তের পর কাজ সম্পন্ন নিশ্চিত করা যাবে।' });
+    const linkedBooking = ticket.bookingId ? db.bookings.find((b) => b.id === ticket.bookingId) : undefined;
+    const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+    const customerUserId = ticket.customerUserId || linkedBooking?.customerId; const providerUserId = ticket.providerUserId || linkedProvider?.userId;
+    const participantIds = [customerUserId, providerUserId].filter((id): id is string => Boolean(id));
+    if (!participantIds.includes(auth.userId)) return res.status(403).json({ error: 'শুধু সংশ্লিষ্ট গ্রাহক বা সেবাদাতা কাজ সম্পন্ন নিশ্চিত করতে পারবেন।' });
+    ticket.completionConfirmedByUserIds = Array.isArray(ticket.completionConfirmedByUserIds) ? ticket.completionConfirmedByUserIds : [];
+    if (!ticket.completionConfirmedByUserIds.includes(auth.userId)) ticket.completionConfirmedByUserIds.push(auth.userId);
+    const allConfirmed = participantIds.length > 0 && participantIds.every((id) => ticket.completionConfirmedByUserIds!.includes(id));
+    const now = new Date().toISOString(); if (allConfirmed) ticket.workCompletedAt = now;
+    ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];
+    ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: allConfirmed ? 'সংশ্লিষ্ট উভয় পক্ষ কাজ সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন।' : 'আমি সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন হয়েছে বলে নিশ্চিত করছি। অপর পক্ষের নিশ্চিতকরণ অপেক্ষমাণ।', timestamp: now });
+    ticket.updatedAt = now;
+    appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_WORK_COMPLETION_CONFIRMED', entity: 'complaint', entityId: ticket.id, summary: 'Confirmed decision completion for ' + ticket.ticketNo + (allConfirmed ? ' by all parties' : '') });
+    persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
+  });
   app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { message, status } = req.body || {};

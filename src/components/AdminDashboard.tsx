@@ -1181,31 +1181,45 @@ export function AdminDashboard({
 
       {section === 'complaints' && (
         <div className="space-y-3">
+          {complaints.length === 0 && (
+            <div className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 text-sm text-[#BBD6CB]">
+              বর্তমানে কোনো অভিযোগ বা বিরোধের টিকেট নেই।
+            </div>
+          )}
           {complaints.map((t) => (
-            <div key={t.id} className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs">
+            <div key={t.id} className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-mono-tabular font-bold text-[#F1F7F4]">
                   {t.ticketNo} · {t.customerName} ({t.phoneNormalized})
                 </span>
-                <span className="font-semibold text-amber-300">{t.status}</span>
+                <span className={`font-semibold ${t.status === 'resolved' ? 'text-emerald-300' : 'text-amber-300'}`}>{t.status}</span>
               </div>
+              {t.bookingId && <div className="text-xs text-sky-300">সংশ্লিষ্ট বুকিং: {t.bookingId}</div>}
               <div className="text-sm font-bold text-[#F1F7F4]">{t.subject}</div>
-              <p className="text-xs text-[#BBD6CB]">{t.message}</p>
+              <p className="text-xs leading-6 text-[#BBD6CB]">{t.message}</p>
+              {(t.replies || []).map((reply, index) => (
+                <div key={index} className="rounded-lg border border-[#235643] bg-[#081D16] p-3">
+                  <div className="text-[11px] font-bold text-[#7DE0C1]">{reply.actorName} · {new Date(reply.timestamp).toLocaleString('bn-BD')}</div>
+                  <p className="mt-1 text-xs text-[#D6E8DF]">{reply.message}</p>
+                </div>
+              ))}
               {t.status !== 'resolved' && (
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.adminReplyComplaint(
-                        t.id,
-                        'অ্যাডমিন টিম বিষয়টি পর্যালোচনা করে সমাধান করেছে।',
-                        'resolved'
-                      );
-                      loadAdminData();
-                    }}
-                    className="px-3 py-1.5 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-lg"
-                  >
-                    সমাধান (Resolve) চিহ্নিত করুন
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {t.status !== 'in_review' && (
+                    <button type="button" onClick={async () => {
+                      await api.adminReplyComplaint(t.id, 'অ্যাডমিন বিষয়টি পর্যালোচনার জন্য গ্রহণ করেছেন।', 'in_review');
+                      await loadAdminData();
+                    }} className="px-3 py-2 text-xs font-bold border border-amber-400/50 text-amber-200 rounded-lg">
+                      পর্যালোচনা শুরু
+                    </button>
+                  )}
+                  <button type="button" onClick={async () => {
+                    const decision = window.prompt('বিরোধের বিষয়ে আপনার পর্যালোচনা ও সিদ্ধান্ত লিখুন:');
+                    if (decision === null || !decision.trim()) return;
+                    await api.adminReplyComplaint(t.id, decision.trim(), 'resolved');
+                    await loadAdminData();
+                  }} className="px-3 py-2 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-lg">
+                    সিদ্ধান্ত লিখে সমাধান করুন
                   </button>
                 </div>
               )}

@@ -95,6 +95,8 @@ export function ProviderCard({
           </div>
         </div>
 
+        {provider.entityKind === 'shop' && provider.ownerName && <p className="text-xs text-[#9CC0B1]">মালিক: <span className="font-semibold text-[#E8F3EE]">{provider.ownerName}</span></p>}
+
         {/* Bio */}
         <p className="text-sm text-[#BBD6CB] line-clamp-2 leading-relaxed">{provider.bioBn}</p>
 

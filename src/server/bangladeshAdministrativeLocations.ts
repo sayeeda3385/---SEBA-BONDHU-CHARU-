@@ -26,32 +26,59 @@ export function buildBangladeshAdministrativeLocations(base: BangladeshLocation[
   const findExisting = (type: BangladeshLocation['type'], bn: string, en: string, parentId: string | null) =>
     locations.find((item) => item.type === type && item.parentId === parentId && (key(item.nameBn) === key(bn) || key(item.nameEn) === key(en)));
   const add = (record: BangladeshLocation, sourceKey: string) => {
-    const existing = findExisting(record.type, record.nameBn, record.nameEn, record.parentId);
-    if (existing) { ids.set(sourceKey, existing.id); return existing.id; }
+    const existing = locations.find((item) => item.id === record.id) ||
+      findExisting(record.type, record.nameBn, record.nameEn, record.parentId);
+    if (existing) {
+      // Generated rows keep stable IDs while their category and coordinate quality are corrected.
+      if (existing.id === record.id && record.code.startsWith('BD-')) {
+        existing.type = record.type;
+        existing.code = record.code;
+        existing.upazilaId = record.upazilaId;
+        if (existing.lat === 0 || existing.lng === 0) {
+          existing.lat = record.lat;
+          existing.lng = record.lng;
+        } else if ((existing.lat == null || existing.lng == null) && record.lat != null && record.lng != null) {
+          existing.lat = record.lat;
+          existing.lng = record.lng;
+        }
+        if (record.coordinateSource && !existing.coordinateSource) existing.coordinateSource = record.coordinateSource;
+        if (existing.lat == null || existing.lng == null || existing.lat === 0 || existing.lng === 0) {
+          existing.coordinateStatus = record.coordinateStatus || 'missing';
+        } else {
+          existing.coordinateStatus = existing.coordinateStatus || record.coordinateStatus;
+        }
+      }
+      ids.set(sourceKey, existing.id);
+      return existing.id;
+    }
     locations.push(record); ids.set(sourceKey, record.id); return record.id;
   };
   for (const row of BANGLADESH_ADMIN_ROWS.divisions) {
-    add({ id: `bd-div-${row.id}`, type: 'division', nameBn: row.bn, nameEn: row.en, parentId: null, divisionId: `bd-div-${row.id}`, districtId: null, upazilaId: null, aliases: [row.en], code: `BD-DIV-${row.id}`, lat: 0, lng: 0, status: 'active' }, `division:${row.id}`);
+    add({ id: `bd-div-${row.id}`, type: 'division', nameBn: row.bn, nameEn: row.en, parentId: null, divisionId: `bd-div-${row.id}`, districtId: null, upazilaId: null, aliases: [row.en], code: `BD-DIV-${row.id}`, lat: null, lng: null, coordinateStatus: 'not_applicable', status: 'active' }, `division:${row.id}`);
   }
   for (const row of BANGLADESH_ADMIN_ROWS.districts) {
     const divisionId = ids.get(`division:${row.divisionId}`)!;
     add({ id: `bd-dist-${row.id}`, type: 'district', nameBn: row.bn, nameEn: row.en, parentId: divisionId, divisionId, districtId: `bd-dist-${row.id}`, upazilaId: null, aliases: [row.en], code: `BD-DIST-${row.id}`, lat: row.lat, lng: row.lng, status: 'active' }, `district:${row.id}`);
   }
+  // These source rows are explicitly named urban police stations. Ambiguous labels
+  // remain in the source's original upazila class until an official crosswalk is available.
+  const cityThanaIds = new Set(['495','496','497','498','499','500','501','502','503','504','505','506','507','508','509','510','511','512','513','514','515','516','517','518','519','520','521','522','523','524','525','526','527','528','529','530','531','532','533','534','536','537','540','541','543','544','545','546','547','548','549','550','551','552','553','554','555','556','557','558','559','560','561','562','563','565','566','567','568','570','571','572','575','576']);
   for (const row of BANGLADESH_ADMIN_ROWS.upazilas) {
     const districtId = ids.get(`district:${row.districtId}`)!;
     const district = locations.find((item) => item.id === districtId)!;
     const districtRow = BANGLADESH_ADMIN_ROWS.districts.find((item) => item.id === row.districtId);
-    const geo = UPazilaCoordinates.find((item) =>
+    const isCityThana = cityThanaIds.has(row.id);
+    const geo = isCityThana ? undefined : UPazilaCoordinates.find((item) =>
       key(item.en) === key(row.en) && key(item.districtEn) === key(districtRow?.en || '')
     );
     const divisionId = district.divisionId;
-    add({ id: `bd-upz-${row.id}`, type: 'upazila', nameBn: row.bn, nameEn: row.en, parentId: districtId, divisionId, districtId, upazilaId: `bd-upz-${row.id}`, aliases: [row.en], code: `BD-UPZ-${row.id}`, lat: geo?.lat || 0, lng: geo?.lng || 0, status: 'active' }, `upazila:${row.id}`);
+    add({ id: `bd-upz-${row.id}`, type: isCityThana ? 'police_station' : 'upazila', nameBn: row.bn, nameEn: row.en, parentId: districtId, divisionId, districtId, upazilaId: isCityThana ? null : `bd-upz-${row.id}`, aliases: [row.en], code: `${isCityThana ? 'BD-THANA' : 'BD-UPZ'}-${row.id}`, lat: geo?.lat ?? null, lng: geo?.lng ?? null, coordinateSource: geo ? 'open-admin-data/bangladesh-administrative-divisions:data/all-upazila.json' : undefined, coordinateStatus: geo ? 'source_provided' : 'missing', status: 'active' }, `upazila:${row.id}`);
   }
   for (const row of BANGLADESH_ADMIN_ROWS.unions) {
     const upazilaId = ids.get(`upazila:${row.upazilaId}`)!;
     const upazila = locations.find((item) => item.id === upazilaId)!;
     const type: BangladeshLocation['type'] = /ward|ওয়ার্ড|ওয়ার্ড/i.test(row.en + ' ' + row.bn) ? 'ward' : 'union';
-    add({ id: `bd-area-${row.id}`, type, nameBn: row.bn, nameEn: row.en, parentId: upazilaId, divisionId: upazila.divisionId, districtId: upazila.districtId, upazilaId, aliases: [row.en], code: `BD-AREA-${row.id}`, lat: 0, lng: 0, status: 'active' }, `area:${row.id}`);
+    add({ id: `bd-area-${row.id}`, type, nameBn: row.bn, nameEn: row.en, parentId: upazilaId, divisionId: upazila.divisionId, districtId: upazila.districtId, upazilaId, aliases: [row.en], code: `BD-AREA-${row.id}`, lat: null, lng: null, coordinateStatus: 'missing', status: 'active' }, `area:${row.id}`);
   }
   const upazilaRows = BANGLADESH_ADMIN_ROWS.upazilas;
   for (const [index, row] of BANGLADESH_ADMIN_ROWS.postcodes.entries()) {
@@ -83,8 +110,9 @@ export function buildBangladeshAdministrativeLocations(base: BangladeshLocation[
       upazilaId,
       aliases: [row.postOffice, row.postCode, row.upazila],
       code: row.postCode,
-      lat: upazila?.lat || district.lat,
-      lng: upazila?.lng || district.lng,
+      lat: null,
+      lng: null,
+      coordinateStatus: 'missing',
       status: 'active',
     }, `post-office:${row.postCode}:${index}`);
   }

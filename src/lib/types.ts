@@ -34,8 +34,11 @@ export interface BangladeshLocation {
   upazilaId: string | null;
   aliases: string[];
   code: string;
-  lat: number;
-  lng: number;
+  /** Null means this location has no supported coordinate. */
+  lat: number | null;
+  lng: number | null;
+  coordinateSource?: string;
+  coordinateStatus?: 'source_provided' | 'missing' | 'not_applicable';
   status: 'active' | 'inactive';
 }
 

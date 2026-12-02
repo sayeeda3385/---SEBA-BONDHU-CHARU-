@@ -7,6 +7,13 @@ SEBA BONDHU Preview-এর ঠিকানা ক্যাটালগে বর
 3. **উপজেলা পর্যায়ের ভৌগোলিক স্থানাঙ্ক** — [open-admin-data/bangladesh-administrative-divisions](https://github.com/open-admin-data/bangladesh-administrative-divisions), `data/all-upazila.json`। ৪৯৫টি উপজেলার স্থানাঙ্ক; CC-BY-4.0 লাইসেন্স। স্থানাঙ্ক না থাকা ইউনিয়ন/গ্রামকে নিকটতম অবস্থান হিসেবে ভুলভাবে দেখানো হয় না।
 4. **স্থানীয় অতিরিক্ত ঠিকানা** — ব্যবহারকারীর দেওয়া দক্ষিণ হুলাইন, এয়াকুবদন্ডী, হাবিলাসদ্বীপ, ১ নং ওয়ার্ড, পটিয়া ও চট্টগ্রামের ঠিকানা আলাদা searchable record হিসেবে যুক্ত হয়েছে।
 
+## Coordinate coverage and classification safeguards
+
+- The 495-row `open-admin-data` coordinate file is matched against 576 community catalog rows by English name and district. Unmatched records remain without coordinates; no nearest-point or parent-coordinate substitution is used for administrative rows. Coordinates in this dataset are representative points, not verified addresses or boundaries.
+- Coordinate provenance is attached to matched upazila/thana records. Missing records carry an explicit missing status. The catalog does not provide a reliable coordinate source for all 576 entries.
+- City police stations with unambiguous urban thana names in the appended source rows are represented as `police_station`. Similar or ambiguous labels remain in the source's original category until a stable official code crosswalk is available.
+- The [DGHS Shared Health Record location registry](https://en.info.shr.dghs.gov.bd/technical-support/location-registry/) documents the Bangladesh Geo Code hierarchy and references BBS codes, but this code change does not import or claim to verify an official row-level crosswalk.
+
 ## গুরুত্বপূর্ণ সীমাবদ্ধতা
 
 - এই ডেটাসেটগুলোকে সরকারি কর্তৃপক্ষের পূর্ণাঙ্গ ও চূড়ান্ত রেজিস্টার হিসেবে দাবি করা হচ্ছে না।

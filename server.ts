@@ -2474,6 +2474,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
   };
   app.post('/api/admin/locations',requireAdmin,(req:AuthedRequest,res)=>{
     const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
+    const hasLat=lat!==undefined&&lat!==null&&lat!=='',hasLng=lng!==undefined&&lng!==null&&lng!=='';
+    if(hasLat!==hasLng||(hasLat&&(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<20.5||Number(lat)>26.8||Number(lng)<88||Number(lng)>93)))return res.status(400).json({error:'সঠিক Latitude ও Longitude জোড়া হিসেবে দিন; অনুপস্থিত স্থানাঙ্ক অনুমান করা হবে না।'});
     if(!validLocationTypes.includes(type))return res.status(400).json({error:'সঠিক লোকেশন Entity নির্বাচন করুন।'});
     if(!String(nameBn||'').trim()||!String(nameEn||'').trim())return res.status(400).json({error:'বাংলা ও ইংরেজি নাম আবশ্যক।'});
     const db=getDb(),parent=parentId?db.locations.find(l=>l.id===parentId)||null:null,expected=locationParentTypes[type as LocationType];
@@ -2481,7 +2483,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if(!expected.length&&parent)return res.status(400).json({error:'বিভাগের কোনো Parent থাকবে না।'});
     const duplicate=db.locations.find(l=>l.type===type&&l.parentId===(parent?.id||null)&&normalizeSearchText(l.nameEn)===normalizeSearchText(String(nameEn)));
     if(duplicate)return res.status(409).json({error:'এই Parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।'});
-    const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):parent?.lat??0,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):parent?.lng??0,status:'active'};
+    const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):null,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):null,coordinateStatus:hasLat&&hasLng?'source_provided':'missing',status:'active'};
     db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});res.status(201).json({location:loc});
   });
   app.put('/api/admin/locations/:id',requireAdmin,(req:AuthedRequest,res)=>{

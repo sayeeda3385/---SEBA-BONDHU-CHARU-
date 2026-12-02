@@ -62,8 +62,10 @@ export function ServiceMapView({
   const [focusId, setFocusId] = useState(focusProviderId || providers[0]?.id || '');
   const [hasUserFocused, setHasUserFocused] = useState(Boolean(focusProviderId));
   const [leafletReady, setLeafletReady] = useState(() => typeof window !== 'undefined' && Boolean(window.L));
+  const [tileError, setTileError] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const tileLayerRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasValidCoordinates(focused);
   const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
@@ -121,10 +123,14 @@ export function ServiceMapView({
     const markers: any[] = [];
     const map = leaflet.map(container, { scrollWheelZoom: true, tap: true });
     mapRef.current = map;
-    leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tileLayer = leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
-    }).addTo(map);
+    });
+    tileLayerRef.current = tileLayer;
+    tileLayer.on('tileerror', () => setTileError(true));
+    tileLayer.on('tileload', () => setTileError(false));
+    tileLayer.addTo(map);
 
     providers.forEach((provider) => {
       if (!hasValidCoordinates(provider)) return;
@@ -173,6 +179,7 @@ export function ServiceMapView({
       resizeObserver?.disconnect();
       map.remove();
       if (mapRef.current === map) mapRef.current = null;
+      if (tileLayerRef.current === tileLayer) tileLayerRef.current = null;
     };
   }, [leafletReady, providers, categories, focused?.id, userCoords, hasUserFocused]);
 
@@ -202,6 +209,12 @@ export function ServiceMapView({
       <div className="grid lg:grid-cols-[2fr_1fr]">
         <div className="relative min-h-[440px] bg-[#081D16]">
           <div ref={mapContainerRef} className="absolute inset-0 h-[440px] w-full z-0" />
+          {tileError && (
+            <div role="alert" className="absolute inset-x-3 top-3 z-[500] rounded-lg border border-amber-400 bg-[#081D16]/95 p-3 text-sm text-amber-100 shadow-lg">
+              মানচিত্রের টাইল লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।
+              <button type="button" onClick={() => { setTileError(false); tileLayerRef.current?.redraw(); }} className="ml-2 underline font-semibold">আবার চেষ্টা করুন</button>
+            </div>
+          )}
           {!leafletReady && mapUrl && (
             <iframe title="প্রোভাইডারের OpenStreetMap লোকেশন" src={mapUrl} className="absolute inset-0 w-full h-[440px] border-0 bg-white" loading="lazy" allowFullScreen />
           )}

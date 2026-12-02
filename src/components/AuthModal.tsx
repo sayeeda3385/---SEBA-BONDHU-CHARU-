@@ -2,7 +2,7 @@ import { KeyRound, Shield, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
-import { RegistrationLocationSelector } from './RegistrationLocationSelector';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProfileImagePicker } from './ProfileImagePicker';
 
@@ -26,6 +26,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
+  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
   const [villageText, setVillageText] = useState('');
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
@@ -107,16 +108,14 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         confirmPassword,
         role,
         locationId: location?.location.id || null,
-        divisionId: location?.location.divisionId || (location?.location.type === 'division' ? location.location.id : null),
-        districtId: location?.location.districtId || null,
-        upazilaId: location?.location.upazilaId || null,
-        policeStationId: location?.location.type === 'police_station' ? location.location.id : null,
-        unionOrAreaId: ['union', 'municipality', 'ward', 'city_corporation'].includes(location?.location.type || '')
-          ? location?.location.id
-          : location?.location.type === 'village'
-            ? location.location.parentId
-            : null,
-        villageName: villageText.trim(),
+        divisionId: addressParts.divisionId || null,
+        districtId: addressParts.districtId || null,
+        upazilaId: addressParts.upazilaId || null,
+        policeStationId: addressParts.policeStationId || null,
+        cityCorporationId: addressParts.cityCorporationId || null,
+        unionOrAreaId: addressParts.unionOrAreaId || null,
+        wardId: addressParts.wardId || null,
+        villageName: (villageText || addressParts.villageName).trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,
@@ -402,10 +401,8 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
               <RegistrationLocationSelector
                 selected={location}
-                onChange={(nextLocation) => {
-                  setLocation(nextLocation);
-                  if (nextLocation?.location.type === 'village') setVillageText(nextLocation.location.nameBn);
-                }}
+                onChange={(nextLocation) => setLocation(nextLocation)}
+                onAddressChange={(parts) => { setAddressParts(parts); setVillageText(parts.villageName); }}
               />
               <div>
                 <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>

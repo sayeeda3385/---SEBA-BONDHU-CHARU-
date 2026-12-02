@@ -165,6 +165,7 @@ export function UserPanel({
     try {
       const fullAddressBn = [
         selectedLocation?.displayBn || '',
+        providerAddressParts.policeStationName ? `থানা: ${providerAddressParts.policeStationName}` : '',
         providerAddressParts.postOfficeName ? `পোস্ট অফিস: ${providerAddressParts.postOfficeName}` : '',
         providerAddressParts.villageName ? `গ্রাম/এলাকা: ${providerAddressParts.villageName}` : '',
         providerAddressParts.localAreaName ? `পাড়া/মহল্লা: ${providerAddressParts.localAreaName}` : '',

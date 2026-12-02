@@ -242,6 +242,21 @@ export function resolveProviderMapCoordinates(
     lat !== 0 && lng !== 0;
 
   const byId = new Map(locations.map((location) => [location.id, location]));
+  const villageQuery = normalizeSearchText(provider.villageName || provider.localAreaName || '');
+  // Provider forms store village/area as text in older records. Resolve that
+  // text against the selected district/upazila catalog so GPS-off map pins can
+  // still use the village's registered representative coordinate.
+  const villageLocation = villageQuery
+    ? locations.find((location) =>
+        location.type === 'village' &&
+        location.status === 'active' &&
+        isValid(location.lat, location.lng) &&
+        normalizeSearchText([location.nameBn, location.nameEn, ...location.aliases].join(' ')).includes(villageQuery) &&
+        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
+        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
+        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId)
+      ) || null
+    : null;
   const expectedIds = [
     provider.wardId,
     provider.unionOrAreaId,
@@ -275,7 +290,7 @@ export function resolveProviderMapCoordinates(
         (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId))
     );
 
-  const areaLocation = [...hierarchyCandidates, ...serviceAreaCandidates][0] || null;
+  const areaLocation = villageLocation || [...hierarchyCandidates, ...serviceAreaCandidates][0] || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
   const looksLikeLegacyDhakaDefault = currentIsValid &&
     Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&

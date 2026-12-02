@@ -106,7 +106,7 @@ function classifyAssistantIntent(message: string): AssistantIntent {
   if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit/.test(q)) return 'capabilities';
   if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
   if (/(কিভাবে কাজ|কীভাবে কাজ|কিভাবে ব্যবহার|কীভাবে ব্যবহার|কিভাবে বুকিং|বুকিং কিভাবে|how does it work|how to use|how do i book)/.test(q)) return 'how_it_works';
-  if (/(সেবা|সার্ভিস|মিস্ত্রি|ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|প্লাম্বার|প্লাম্বিং|এসি|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|সিএনজি|cng|ড্রাইভার|চালক|ভাড়ায়|ভাড়ায়|বাসায়|বাড়িতে|বাড়িতে|দোকানে|need|looking for|find|book|electrician|plumber|technician|repair)/.test(q)) return 'service_search';
+  if (/(সেবা|সার্ভিস|মিস্ত্রি|ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|প্লাম্বার|প্লাম্বিং|এসি|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|কাঠের মিস্ত্রি|কার্পেন্টার|সিএনজি|cng|ড্রাইভার|চালক|ভাড়ায়|ভাড়ায়|বাসায়|বাড়িতে|বাড়িতে|দোকানে|need|looking for|find|book|electrician|plumber|technician|repair|carpenter|woodworker|driver)/.test(q)) return 'service_search';
   return 'other';
 }
 
@@ -123,7 +123,10 @@ function inferLanguage(message: string): 'bn' | 'en' {
 }
 
 function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText = ''): ExtractedSearchIntent {
-  const query = normalizeSearchText(`${historyText} ${message}`);
+  // Current message owns service/category intent. Old turns must not leak a
+  // previous request (e.g. CNG driver) into a new one (e.g. carpenter).
+  const query = normalizeSearchText(message);
+  const historyQuery = normalizeSearchText(historyText);
   const activeCategories = db.categories.filter((c) => c.status === 'active');
   const categoryAliases: Record<string, string[]> = {
     electrical: ['electrician', 'electrical', 'ইলেকট্রিশিয়ান', 'ইলেকট্রিশিয়ান', 'বিদ্যুৎ', 'ইলেকট্রিক'],
@@ -150,7 +153,9 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
       .filter((candidate) => candidate && normalizeSearchText(candidate).length >= 3)
       .map((candidate) => ({ candidate, length: normalizeSearchText(candidate).length })));
   locationCandidates.sort((a, b) => b.length - a.length);
-  const locationQuery = locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate || '';
+  const locationQuery =
+    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||
+    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate || '';
 
   const home = /বাসায়|বাড়িতে|বাড়িতে|home|at home|বাসা/.test(query);
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);
@@ -306,8 +311,12 @@ export async function runGroundedAiAssistant(params: {
       provider.displayName, provider.shopName || '', provider.bioBn, provider.bioEn,
       ...(provider.skills || []), providerCategoryNames,
     ].join(' '));
+    const transportEvidence = normalizeSearchText([
+      providerCategoryNames,
+      ...(provider.skills || []),
+    ].join(' '));
     const transportProvider = transportRequest &&
-      /cng|সিএনজি|ড্রাইভার|চালক|transport|driver|vehicle|যানবাহন|পরিবহন/.test(providerSearchText);
+      /cng|সিএনজি|ড্রাইভার|চালক|transport|driver|vehicle|যানবাহন|পরিবহন/.test(transportEvidence);
     const categoryProvider = matchedCatIds.length > 0 &&
       provider.categoryIds.some((id) => matchedCatIds.includes(id));
     if (!transportProvider && !categoryProvider) return false;

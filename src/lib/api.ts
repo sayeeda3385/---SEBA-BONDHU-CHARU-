@@ -221,6 +221,8 @@ export const api = {
     q?: string;
     categoryId?: string;
     locationId?: string;
+    areaLocationId?: string;
+    policeStationId?: string;
     serviceMode?: ServiceLocationType | 'all';
     verifiedOnly?: boolean;
     availableNow?: boolean;
@@ -233,6 +235,8 @@ export const api = {
     if (params.q) qs.set('q', params.q);
     if (params.categoryId) qs.set('category_id', params.categoryId);
     if (params.locationId) qs.set('location_id', params.locationId);
+    if (params.areaLocationId) qs.set('area_location_id', params.areaLocationId);
+    if (params.policeStationId) qs.set('police_station_id', params.policeStationId);
     if (params.serviceMode && params.serviceMode !== 'all') qs.set('service_mode', params.serviceMode);
     if (params.verifiedOnly) qs.set('verified_only', '1');
     if (params.availableNow) qs.set('available_now', '1');

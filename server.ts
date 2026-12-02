@@ -168,7 +168,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -490,7 +490,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, detailedAddress, profileImageUrl } = req.body || {};
+    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -500,6 +500,7 @@ export function createApp() {
     if (locationId === null || typeof locationId === 'string') user.locationId = locationId || null;
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
     if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
+    if (typeof stationName === 'string') user.stationName = stationName.trim().slice(0,120);
     if (typeof detailedAddress === 'string') user.detailedAddress = detailedAddress.trim().slice(0,500);
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
       user.profileImageUrl = profileImageUrl || undefined;
@@ -814,7 +815,7 @@ export function createApp() {
       categoryIds,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
       addressBn,
       baseRate,
       skills,
@@ -884,6 +885,8 @@ export function createApp() {
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null),
       wardId: wardId || null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0,160) : '',
+      stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
+      stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       addressBn:
         typeof addressBn === 'string' && addressBn.trim()
           ? addressBn.trim().slice(0, 220)
@@ -964,7 +967,7 @@ export function createApp() {
       skills,
       experienceYears,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
       addressBn,
       openingHours,
       baseRate,
@@ -1015,6 +1018,7 @@ export function createApp() {
     if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
     if (wardId !== undefined) provider.wardId = wardId || null;
     if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
+    if (typeof stationName === 'string') provider.stationName = stationName.trim().slice(0,120);
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) provider.profileImageUrl = profileImageUrl || undefined;
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
@@ -2000,14 +2004,14 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,ownerName,phone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId,villageName,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
+    const {displayName,ownerName,phone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId,villageName,stationName,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
-    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);
+    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);if(typeof stationName==='string')p.stationName=stationName.trim().slice(0,120);
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
     if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);

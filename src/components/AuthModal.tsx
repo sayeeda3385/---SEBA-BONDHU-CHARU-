@@ -118,8 +118,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         localAreaName: addressParts.localAreaName.trim(),
         villageName: addressParts.villageName.trim(),
         stationName: addressParts.stationName.trim(),
-        postOfficeName: (addressParts.postOfficeName || '').trim(),
-        postOfficeCode: (addressParts.postOfficeCode || '').trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,

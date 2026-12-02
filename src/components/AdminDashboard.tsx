@@ -314,7 +314,7 @@ export function AdminDashboard({
       setWrkPhone('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
-      setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
+      setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
       setWrkRate('');
       setWrkSkills('');
       setNotice(

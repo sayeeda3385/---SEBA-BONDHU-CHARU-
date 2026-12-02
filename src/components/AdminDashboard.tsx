@@ -19,7 +19,6 @@ import type {
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
-import { LocationSearchInput } from './LocationSearchInput';
 
 export type AdminSection =
   | 'overview'
@@ -86,11 +85,9 @@ export function AdminDashboard({
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
   const [wrkSelectedLocation, setWrkSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [wrkAddressParts,setWrkAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
-  const [wrkSelectedPostOffice, setWrkSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
-  const [wrkVillage, setWrkVillage] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
 
   // New Location Form
@@ -296,7 +293,7 @@ export function AdminDashboard({
     if (!wrkSelectedLocation) { setError('বিভাগ থেকে গ্রাম পর্যন্ত ঠিকানা নির্বাচন করুন।'); return; }
     if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
-      const fullAddress = [wrkSelectedLocation.displayBn, wrkSelectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${wrkSelectedPostOffice.location.nameBn}` : '', wrkVillage.trim() ? `গ্রাম/মহল্লা: ${wrkVillage.trim()}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
+      const fullAddress = [wrkSelectedLocation.displayBn, wrkAddressParts.postOfficeName ? `পোস্ট অফিস: ${wrkAddressParts.postOfficeName}` : '', wrkAddressParts.villageName ? `গ্রাম/এলাকা: ${wrkAddressParts.villageName}` : '', wrkAddressParts.localAreaName ? `পাড়া/মহল্লা: ${wrkAddressParts.localAreaName}` : '', wrkAddressParts.wardName ? `ওয়ার্ড: ${wrkAddressParts.wardName}` : '', wrkAddressParts.stationName ? `স্টেশন/বাজার: ${wrkAddressParts.stationName}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
@@ -318,8 +315,6 @@ export function AdminDashboard({
       setWrkAddr('');
       setWrkSelectedLocation(null);
       setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
-      setWrkSelectedPostOffice(null);
-      setWrkVillage('');
       setWrkRate('');
       setWrkSkills('');
       setNotice(
@@ -763,15 +758,6 @@ export function AdminDashboard({
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
               <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>
-              <LocationSearchInput selectedLocation={wrkSelectedPostOffice} onSelectLocation={setWrkSelectedPostOffice} locationType="post_office" parentLocation={wrkSelectedLocation} placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..." />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#C7DFD4]">গ্রাম / মহল্লা নির্বাচন</span>
-              <input type="text" value={wrkVillage} onChange={(e) => setWrkVillage(e.target.value)} placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..." className={inputClass} />
-              <span className="text-[11px] text-[#8BB3A3]">তালিকায় না থাকলে গ্রাম / মহল্লার নাম লিখুন</span>
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা *</span>

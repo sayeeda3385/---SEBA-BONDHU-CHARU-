@@ -1,10 +1,139 @@
-import { Compass, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { Compass, ExternalLink, MapPin } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { ProviderProfile, ServiceCategory } from '../lib/types';
-interface ServiceMapViewProps { providers:(ProviderProfile & {distanceKm?:number|null})[]; categories:ServiceCategory[]; radiusKm:number|null; onSelectProvider:(p:ProviderProfile)=>void; onRequestGps:()=>void; gpsStatus:string; userCoords:{lat:number;lng:number}|null; }
-const BD={lat:23.685,lng:90.3563};
-function embed(p?:ProviderProfile|null,user?:{lat:number;lng:number}|null){const lat=user?.lat??p?.lat??BD.lat,lng=user?.lng??p?.lng??BD.lng,span=.025,bbox=[lng-span,lat-span,lng+span,lat+span].join(',');return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;}
-export function ServiceMapView({providers,categories,radiusKm,onSelectProvider,onRequestGps,gpsStatus,userCoords}:ServiceMapViewProps){
-const [focusId,setFocusId]=useState(providers[0]?.id||'');const focused=providers.find(p=>p.id===focusId)||providers[0]||null;
-const mapLat=userCoords?.lat??focused?.lat??BD.lat,mapLng=userCoords?.lng??focused?.lng??BD.lng;const external=`https://www.openstreetmap.org/?mlat=${mapLat}&mlon=${mapLng}#map=16/${mapLat}/${mapLng}`;
-return <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden"><header className="p-3 flex flex-wrap justify-between gap-2 bg-[#091D16] border-b border-[#1A4234] text-sm text-[#C7DFD4]">বাস্তব OpenStreetMap · ${providers.length}টি ফলাফল{radiusKm?` · ${radiusKm} কিমি`:''}<button type="button" onClick={onRequestGps} className="min-h-11 px-3 rounded-lg bg-[#133A2C] border border-[#245C47] inline-flex items-center gap-2 text-xs"><Compass className="w-4 h-4"/>আমার বর্তমান লোকেশন</button></header>{gpsStatus&&<p role="status" className="p-2 text-xs text-emerald-300">{gpsStatus}</p>}<div className="grid lg:grid-cols-[2fr_1fr]"><iframe title="ইন্টারেক্টিভ OpenStreetMap" src={embed(focused,userCoords)} className="w-full h-[440px] border-0 bg-white" loading="lazy" allowFullScreen/><aside className="max-h-[440px] overflow-y-auto p-3 space-y-2">{providers.length?providers.map(p=>{const cat=categories.find(c=>p.categoryIds.includes(c.id));return <button key={p.id} type="button" onClick={()=>setFocusId(p.id)} className={`w-full text-left p-3 rounded-xl border ${focused?.id===p.id?'border-emerald-400 bg-[#164331]':'border-[#245C47] bg-[#081D16]'}`}><b className="text-white text-sm">{p.displayName}</b><div className="text-xs text-emerald-200 mt-1">{cat?.nameBn||'সেবা'} · {p.entityKind==='shop'?'দোকান':'কর্মী'}</div><div className="text-xs text-[#A7C4B8] mt-1">{p.addressBn}</div></button>}):<p className="text-sm p-3 text-[#A7C4B8]">কোনো ফল পাওয়া যায়নি।</p>}{focused&&<button type="button" onClick={()=>onSelectProvider(focused)} className="w-full min-h-11 bg-amber-700 rounded-lg text-white font-semibold">প্রোফাইল ও বুকিং</button>}<a href={external} target="_blank" rel="noreferrer" className="p-2 flex gap-2 text-emerald-300 underline text-xs"><ExternalLink className="w-4 h-4"/>বড় ম্যাপে খুলুন</a></aside></div></section>}
+
+interface ServiceMapViewProps {
+  providers: (ProviderProfile & { distanceKm?: number | null })[];
+  categories: ServiceCategory[];
+  radiusKm: number | null;
+  onSelectProvider: (provider: ProviderProfile) => void;
+  onRequestGps: () => void;
+  gpsStatus: string;
+  userCoords: { lat: number; lng: number } | null;
+}
+
+const BANGLADESH_CENTER = { lat: 23.685, lng: 90.3563 };
+
+function hasValidCoordinates(point?: { lat: number | null; lng: number | null } | null): point is { lat: number; lng: number } {
+  return Boolean(
+    point &&
+    typeof point.lat === 'number' &&
+    typeof point.lng === 'number' &&
+    Number.isFinite(point.lat) &&
+    Number.isFinite(point.lng) &&
+    point.lat !== 0 &&
+    point.lng !== 0 &&
+    point.lat >= 20.5 &&
+    point.lat <= 26.8 &&
+    point.lng >= 88 &&
+    point.lng <= 93
+  );
+}
+
+function buildMapUrl(provider?: ProviderProfile | null, user?: { lat: number; lng: number } | null): string | null {
+  // A provider pin takes priority over the customer's GPS position.
+  const point = hasValidCoordinates(provider) ? provider : hasValidCoordinates(user) ? user : null;
+  if (!point) return null;
+  const span = 0.018;
+  const bbox = [
+    point.lng - span,
+    point.lat - span,
+    point.lng + span,
+    point.lat + span,
+  ].join(',');
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${point.lat},${point.lng}`;
+}
+
+export function ServiceMapView({
+  providers,
+  categories,
+  radiusKm,
+  onSelectProvider,
+  onRequestGps,
+  gpsStatus,
+  userCoords,
+}: ServiceMapViewProps) {
+  const [focusId, setFocusId] = useState(providers[0]?.id || '');
+  const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
+  const providerHasCoordinates = hasValidCoordinates(focused);
+  const mapPoint = providerHasCoordinates
+    ? focused
+    : hasValidCoordinates(userCoords)
+      ? userCoords
+      : BANGLADESH_CENTER;
+  const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
+  const externalUrl = providerHasCoordinates
+    ? `https://www.openstreetmap.org/?mlat=${mapPoint.lat}&mlon=${mapPoint.lng}#map=16/${mapPoint.lat}/${mapPoint.lng}`
+    : hasValidCoordinates(userCoords)
+      ? `https://www.openstreetmap.org/?mlat=${userCoords.lat}&mlon=${userCoords.lng}#map=15/${userCoords.lat}/${userCoords.lng}`
+      : null;
+
+  return (
+    <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
+      <header className="p-3 flex flex-wrap justify-between gap-2 bg-[#091D16] border-b border-[#1A4234] text-sm text-[#C7DFD4]">
+        <span>OpenStreetMap · {providers.length}টি ফলাফল{radiusKm ? ` · ${radiusKm} কিমি` : ''}</span>
+        <button
+          type="button"
+          onClick={onRequestGps}
+          className="min-h-11 px-3 rounded-lg bg-[#133A2C] border border-[#245C47] inline-flex items-center gap-2 text-xs"
+        >
+          <Compass className="w-4 h-4" />আমার বর্তমান লোকেশন
+        </button>
+      </header>
+      {gpsStatus && <p role="status" className="p-2 text-xs text-emerald-300">{gpsStatus}</p>}
+      <div className="grid lg:grid-cols-[2fr_1fr]">
+        {mapUrl ? (
+          <iframe
+            title="প্রোভাইডারের OpenStreetMap লোকেশন"
+            src={mapUrl}
+            className="w-full h-[440px] border-0 bg-white"
+            loading="lazy"
+            allowFullScreen
+          />
+        ) : (
+          <div className="h-[440px] bg-[#081D16] flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <MapPin className="w-10 h-10 text-amber-300" />
+            <p className="text-sm font-semibold text-white">এই প্রোভাইডারের নির্ভরযোগ্য Map Coordinate সংরক্ষিত নেই</p>
+            <p className="text-xs text-[#A7C4B8]">ঠিকানা থেকে অনুমান করে বা ভুল 0,0/Dhaka অবস্থান দেখানো হচ্ছে না। প্রোভাইডারের ঠিকানা যাচাই করে Map Location যোগ করতে হবে।</p>
+          </div>
+        )}
+        <aside className="max-h-[440px] overflow-y-auto p-3 space-y-2">
+          {providers.length ? providers.map((provider) => {
+            const category = categories.find((item) => provider.categoryIds.includes(item.id));
+            const hasCoordinates = hasValidCoordinates(provider);
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                onClick={() => setFocusId(provider.id)}
+                className={`w-full text-left p-3 rounded-xl border ${focused?.id === provider.id ? 'border-emerald-400 bg-[#164331]' : 'border-[#245C47] bg-[#081D16]'}`}
+              >
+                <b className="text-white text-sm">{provider.displayName}</b>
+                <div className="text-xs text-emerald-200 mt-1">{category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}</div>
+                <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
+                <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  {hasCoordinates ? 'Map Coordinate পাওয়া গেছে' : 'সঠিক Map Coordinate নেই'}
+                </div>
+              </button>
+            );
+          }) : <p className="text-sm p-3 text-[#A7C4B8]">কোনো ফল পাওয়া যায়নি।</p>}
+          {focused && (
+            <button
+              type="button"
+              onClick={() => onSelectProvider(focused)}
+              className="w-full min-h-11 bg-amber-700 rounded-lg text-white font-semibold"
+            >
+              প্রোফাইল ও বুকিং
+            </button>
+          )}
+          {externalUrl && (
+            <a href={externalUrl} target="_blank" rel="noreferrer" className="p-2 flex gap-2 text-emerald-300 underline text-xs">
+              <ExternalLink className="w-4 h-4" />বড় ম্যাপে খুলুন
+            </a>
+          )}
+          <p className="text-[10px] text-[#789D8D] px-1">© OpenStreetMap contributors</p>
+        </aside>
+      </div>
+    </section>
+  );
+}

@@ -54,7 +54,7 @@ export function GeminiAssistant({
       setTurns((prev) => [
         ...prev,
         {
-          role: 'assistant',
+          role: 'assistant' as const,
           text: res.reply,
           providers: res.matchedProviders,
           escalate: res.escalateToSupport,
@@ -64,7 +64,7 @@ export function GeminiAssistant({
       setTurns((prev) => [
         ...prev,
         {
-          role: 'assistant',
+          role: 'assistant' as const,
           text:
             err instanceof Error
               ? err.message

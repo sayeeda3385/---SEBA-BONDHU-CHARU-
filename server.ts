@@ -803,6 +803,7 @@ export function createApp() {
     const {
       entityKind,
       displayName,
+      ownerName,
       phone,
       categoryIds,
       serviceMode,
@@ -856,6 +857,7 @@ export function createApp() {
       displayName: displayName.trim().slice(0, 120),
       profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) ? profileImageUrl : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
+      ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
@@ -943,6 +945,7 @@ export function createApp() {
     const {
       entityKind,
       displayName,
+      ownerName,
       phone,
       bioBn,
       bioEn,
@@ -970,6 +973,7 @@ export function createApp() {
       provider.displayName = displayName.trim().slice(0, 120);
       if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
     }
+    if (provider.entityKind === 'shop' && typeof ownerName === 'string') provider.ownerName = ownerName.trim().slice(0, 120) || undefined;
     if (typeof phone === 'string' && phone.trim()) {
       const phoneRes = normalizeBdPhone(phone);
       if (!phoneRes.valid || !phoneRes.normalized) {
@@ -1939,8 +1943,9 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
+    const {displayName,ownerName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
+    if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}

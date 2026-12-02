@@ -26,8 +26,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
-  const [postOffice, setPostOffice] = useState('');
-  const [postOfficeCode, setPostOfficeCode] = useState('');
   const [villageText, setVillageText] = useState('');
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
@@ -119,8 +117,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
             ? location.location.parentId
             : null,
         villageName: villageText.trim(),
-        postOfficeName: postOffice.trim(),
-        postOfficeCode: postOfficeCode.trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,
@@ -411,12 +407,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                   if (nextLocation?.location.type === 'village') setVillageText(nextLocation.location.nameBn);
                 }}
               />
-              <div>
-                <label htmlFor="reg-post-office" className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন / খুঁজুন</label>
-                <input id="reg-post-office" value={postOffice} onChange={(e) => setPostOffice(e.target.value)} placeholder="পোস্ট অফিসের নাম লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-                <label htmlFor="reg-post-code" className="block text-xs font-semibold text-[#C7DFD4] mt-2 mb-1">পোস্ট কোড</label>
-                <input id="reg-post-code" inputMode="numeric" value={postOfficeCode} onChange={(e) => setPostOfficeCode(e.target.value)} placeholder="পোস্ট কোড লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-              </div>
               <div>
                 <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>
                 <input id="reg-village-text" value={villageText} onChange={(e) => setVillageText(e.target.value)} placeholder="তালিকায় না থাকলে গ্রামের নাম লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />

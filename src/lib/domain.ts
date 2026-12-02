@@ -339,7 +339,7 @@ export function canTransitionBookingStatus(
     return actorRole === 'provider' || actorRole === 'shop_owner';
   }
   if (toStatus === 'accepted') {
-    return actorRole === 'customer' || actorRole === 'provider' || actorRole === 'shop_owner';
+    return actorRole === 'customer';
   }
   return true;
 }
@@ -583,4 +583,3 @@ export function computeAdminAnalytics(params: {
     userGrowth,
   };
 }
-

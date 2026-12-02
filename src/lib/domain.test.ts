@@ -86,6 +86,8 @@ test('canTransitionBookingStatus enforces server-side state machine and role con
   assert.equal(canTransitionBookingStatus('pending_provider_response', 'quotation_sent', 'provider'), true);
   assert.equal(canTransitionBookingStatus('pending_provider_response', 'quotation_sent', 'customer'), false);
   assert.equal(canTransitionBookingStatus('quotation_sent', 'accepted', 'customer'), true);
+  assert.equal(canTransitionBookingStatus('quotation_sent', 'accepted', 'provider'), false);
+  assert.equal(canTransitionBookingStatus('quotation_sent', 'accepted', 'shop_owner'), false);
   assert.equal(canTransitionBookingStatus('completed', 'in_progress', 'provider'), false);
   assert.equal(canTransitionBookingStatus('completed', 'in_progress', 'admin'), true);
 });
@@ -234,4 +236,3 @@ test('computeAdminAnalytics aggregates 30d booking trends, top categories, and c
   assert.equal(nov28?.providersJoined, 1);
   assert.equal(nov28?.cumulativeUsers, 4);
 });
-

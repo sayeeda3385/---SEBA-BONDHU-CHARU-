@@ -57,7 +57,7 @@ export function ProviderDetailModal({
   const [selectedArea, setSelectedArea] = useState<LocationSearchResult | null>(null);
   const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [landmark, setLandmark] = useState('');
-  const [scheduledDate, setScheduledDate] = useState('2026-11-30');
+  const [scheduledDate, setScheduledDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [scheduledTime, setScheduledTime] = useState('10:30');
   const [description, setDescription] = useState('');
   const [customValues, setCustomValues] = useState<Record<string, string | boolean>>({});

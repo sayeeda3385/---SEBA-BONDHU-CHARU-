@@ -16,6 +16,9 @@ export interface RegistrationAddressParts {
   localAreaName: string;
   villageName: string;
   stationName: string;
+  postOfficeId?: string;
+  postOfficeName?: string;
+  postOfficeCode?: string;
 }
 interface Props {
   selected: LocationSearchResult | null;
@@ -26,7 +29,7 @@ interface Props {
 const empty: RegistrationAddressParts = {
   divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '',
   cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '',
-  wardName: '', localAreaName: '', villageName: '', stationName: '',
+  wardName: '', localAreaName: '', villageName: '', stationName: '', postOfficeId: '', postOfficeName: '', postOfficeCode: '',
 };
 
 export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts }: Props) {

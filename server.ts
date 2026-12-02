@@ -1197,8 +1197,19 @@ export function createApp() {
     if (serviceMode === 'home' && (!requestedAddress || String(requestedAddress).trim().length < 5)) {
       return res.status(400).json({ error: 'হোম সার্ভিসের জন্য বিস্তারিত ঠিকানা লিখুন।' });
     }
+    const requestedLocation = requestedLocationId ? db.locations.find((location) => location.id === requestedLocationId) : null;
+    if (serviceMode === 'home' && (!requestedLocation || requestedLocation.status !== 'active')) {
+      return res.status(400).json({ error: 'হোম সার্ভিসের জন্য বৈধ এলাকা নির্বাচন করুন।' });
+    }
+    if (serviceMode === 'shop' && selectedBranchId && !provider.branches?.some((branch) => branch.id === selectedBranchId)) {
+      return res.status(400).json({ error: 'নির্বাচিত দোকান/শাখাটি এই প্রোভাইডারের অন্তর্ভুক্ত নয়।' });
+    }
     if (!scheduledDate || !scheduledTime) {
       return res.status(400).json({ error: 'তারিখ ও সময় নির্ধারণ করুন।' });
+    }
+    const scheduledAt = Date.parse(`${String(scheduledDate)}T${String(scheduledTime)}`);
+    if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) {
+      return res.status(400).json({ error: 'ভবিষ্যতের বৈধ তারিখ ও সময় নির্বাচন করুন।' });
     }
     if (!description || String(description).trim().length < 5) {
       return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
@@ -1326,7 +1337,7 @@ export function createApp() {
       timestamp: now,
     });
 
-    if (nextStatus === 'completed' && provider) {
+    if (nextStatus === 'completed' && oldStatus !== 'completed' && provider) {
       provider.completedJobs += 1;
     }
 
@@ -1927,7 +1938,7 @@ export function createApp() {
       skills,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
+      divisionId, districtId, upazilaId, policeStationId, policeStationName, cityCorporationId, unionOrAreaId, municipalityId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
       baseRate,
       travelFeeBase,

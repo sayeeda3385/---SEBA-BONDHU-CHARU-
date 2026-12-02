@@ -85,7 +85,7 @@ function MarketplaceApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
-  const [discoveryAddressParts, setDiscoveryAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [discoveryAddressParts, setDiscoveryAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [serviceModeFilter, setServiceModeFilter] = useState<ServiceLocationType | 'all'>('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);

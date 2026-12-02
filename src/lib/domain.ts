@@ -238,6 +238,8 @@ export function isProviderInLocationScope(
   if (provider.serviceAreaIds.includes(location.id)) return true;
   if (provider.unionOrAreaId === location.id) return true;
   if (provider.policeStationId === location.id) return true;
+  if (provider.cityCorporationId === location.id) return true;
+  if (provider.wardId === location.id) return true;
   if (provider.upazilaId === location.id) return true;
   if (provider.districtId === location.id) return true;
   if (provider.divisionId === location.id) return true;

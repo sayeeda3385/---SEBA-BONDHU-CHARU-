@@ -334,6 +334,7 @@ export function AdminDashboard({
     e.preventDefault();
     setError('');
     setNotice('');
+    if (wrkKind === 'shop' && wrkOwnerName.trim().length < 2) { setError('প্রতিষ্ঠান / দোকানের মালিকের নাম লিখুন।'); return; }
     if (!wrkSelectedLocation) { setError('বিভাগ থেকে গ্রাম পর্যন্ত ঠিকানা নির্বাচন করুন।'); return; }
     if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
@@ -781,7 +782,7 @@ export function AdminDashboard({
               className={inputClass}
             />
             {wrkKind === 'shop' && (
-              <input type="text" value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="প্রতিষ্ঠান / দোকান মালিকের নাম" className={inputClass} />
+              <input type="text" required minLength={2} value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="প্রতিষ্ঠান / দোকানের মালিকের নাম *" className={inputClass} />
             )}
             <input
               type="tel"

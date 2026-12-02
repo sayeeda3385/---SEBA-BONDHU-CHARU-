@@ -738,6 +738,10 @@ export function createApp() {
     const qTokens = q.split(' ').filter(Boolean);
     const categoryId = req.query.category_id ? String(req.query.category_id) : '';
     const locationId = req.query.location_id ? String(req.query.location_id) : '';
+    const areaLocationId = req.query.area_location_id ? String(req.query.area_location_id) : '';
+    const policeStationId = req.query.police_station_id ? String(req.query.police_station_id) : '';
+    const areaLocation = areaLocationId ? db.locations.find((l) => l.id === areaLocationId) || null : null;
+    const policeStation = policeStationId ? db.locations.find((l) => l.id === policeStationId) || null : null;
     const serviceMode = (req.query.service_mode ? String(req.query.service_mode) : 'all') as
       | ServiceLocationType
       | 'all';
@@ -768,6 +772,8 @@ export function createApp() {
         if (!matchesServiceLocationFilter(p.serviceMode, serviceMode)) return false;
         if (minRating > 0 && (p.reviewCount === 0 || p.ratingAvg < minRating)) return false;
         if (maxPrice > 0 && p.baseRate > maxPrice) return false;
+        if (areaLocation && !isProviderInLocationScope(p, areaLocation)) return false;
+        if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
         if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
           if (refLat !== null && refLng !== null && radiusKm) {
             const dist = calculateDistanceKm(refLat, refLng, p.lat, p.lng);

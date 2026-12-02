@@ -776,6 +776,7 @@ export function createApp() {
         if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
         if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
           if (refLat !== null && refLng !== null && radiusKm) {
+            if (p.lat === null || p.lng === null || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || p.lat === 0 || p.lng === 0) return false;
             const dist = calculateDistanceKm(refLat, refLng, p.lat, p.lng);
             if (dist > radiusKm) return false;
           } else {
@@ -804,8 +805,12 @@ export function createApp() {
         return true;
       })
       .map((p) => {
+        const hasProviderCoordinates = p.lat !== null && p.lng !== null &&
+          Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat !== 0 && p.lng !== 0;
         const distanceKm =
-          refLat !== null && refLng !== null ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
+          refLat !== null && refLng !== null && hasProviderCoordinates
+            ? calculateDistanceKm(refLat, refLng, p.lat as number, p.lng as number)
+            : null;
         return { ...p, distanceKm };
       })
       .filter((p) => {
@@ -876,7 +881,12 @@ export function createApp() {
       });
     }
 
-    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const loc = [
+      locationId, wardId, unionOrAreaId, municipalityId, cityCorporationId,
+      policeStationId, upazilaId, districtId, divisionId,
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .map((id) => db.locations.find((item) => item.id === id))
+      .find((item) => Boolean(item)) || null;
     const normalizedMode: ServiceLocationType =
       serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both';
     const now = new Date().toISOString();
@@ -927,8 +937,8 @@ export function createApp() {
           ? addressBn.trim().slice(0, 220)
           : loc?.nameBn || 'বাংলাদেশ',
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc?.lat || 23.8103,
-      lng: loc?.lng || 90.4125,
+      lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+      lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),

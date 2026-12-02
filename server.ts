@@ -1446,7 +1446,7 @@ export function createApp() {
     const now = new Date().toISOString();
     ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];
     ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: replyText, timestamp: now });
-    if (ticket.status === 'open') ticket.status = 'in_review';
+    if (ticket.status === 'open' || ticket.status === 'resolved') ticket.status = 'in_review';
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_MESSAGE_SENT', entity: 'complaint', entityId: ticket.id, summary: 'Sent message on complaint ' + ticket.ticketNo });
     persistDb();

@@ -169,8 +169,9 @@ export interface ProviderProfile {
   stationName?: string;
   addressBn: string;
   addressEn: string;
-  lat: number;
-  lng: number;
+  /** Null until a real location coordinate is known; never fabricate 0,0 or Dhaka coordinates. */
+  lat: number | null;
+  lng: number | null;
   serviceAreaIds: string[];
   maxTravelRadiusKm: number;
   travelFeeBase: number;

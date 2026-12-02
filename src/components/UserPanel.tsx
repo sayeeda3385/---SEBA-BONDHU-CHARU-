@@ -81,7 +81,7 @@ export function UserPanel({
   const [profileEmail, setProfileEmail] = useState('');
   const [profileImageUrl, setProfileImageUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
-  const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
+  const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password Update State
@@ -166,7 +166,6 @@ export function UserPanel({
       const fullAddressBn = [
         selectedLocation?.displayBn || '',
         providerAddressParts.policeStationName ? `থানা: ${providerAddressParts.policeStationName}` : '',
-        providerAddressParts.postOfficeName ? `পোস্ট অফিস: ${providerAddressParts.postOfficeName}` : '',
         providerAddressParts.villageName ? `গ্রাম/এলাকা: ${providerAddressParts.villageName}` : '',
         providerAddressParts.localAreaName ? `পাড়া/মহল্লা: ${providerAddressParts.localAreaName}` : '',
         providerAddressParts.wardName ? `ওয়ার্ড: ${providerAddressParts.wardName}` : '',

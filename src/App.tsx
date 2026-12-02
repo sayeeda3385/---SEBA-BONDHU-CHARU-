@@ -250,7 +250,8 @@ function MarketplaceApp() {
         setGpsStatus(`GPS অবস্থান পাওয়া গেছে (নির্ভুলতা প্রায় ${Math.round(pos.coords.accuracy)} মিটার)`);
       },
       () => {
-        setGpsStatus('GPS অনুমতি দেওয়া হয়নি — ম্যানুয়াল সার্চ ব্যবহার করুন');
+        setUserCoords(null);
+        setGpsStatus('GPS অনুমতি পাওয়া যায়নি — ম্যানুয়াল নির্বাচিত ঠিকানা অনুযায়ী Provider-এর অবস্থান দেখানো হবে।');
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -986,7 +987,12 @@ function MarketplaceApp() {
       <GeminiAssistant
         open={aiOpen}
         onOpenChange={setAiOpen}
-        onSelectProvider={(p) => setSelectedProvider(p)}
+        onSelectProvider={(p) => {
+          setActiveTab('discover');
+          setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]);
+          setViewMode('map');
+          setSelectedProvider(null);
+        }}
         onGoToSupport={() => setActiveTab('support')}
       />
     </div>

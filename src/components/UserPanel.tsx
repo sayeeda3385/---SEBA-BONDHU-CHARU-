@@ -20,7 +20,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 import { LocationSearchInput } from './LocationSearchInput';
-import { RegistrationLocationSelector } from './RegistrationLocationSelector';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
@@ -66,6 +66,7 @@ export function UserPanel({
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
+  const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
   const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
   const [villageText, setVillageText] = useState('');
@@ -85,6 +86,7 @@ export function UserPanel({
   const [profileEmail, setProfileEmail] = useState('');
   const [profileImageUrl, setProfileImageUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
+  const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password Update State
@@ -127,6 +129,7 @@ export function UserPanel({
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
+    setProviderAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
     setSelectedPostOffice(null);
     setSelectedVillage(null);
     setVillageText('');
@@ -187,6 +190,7 @@ export function UserPanel({
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
+          ...providerAddressParts,
           addressBn: fullAddressBn,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
@@ -204,6 +208,7 @@ export function UserPanel({
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id || 'thn-kotwali-ctg',
+          ...providerAddressParts,
           addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
           baseRate: Number(baseRate) || 350,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
@@ -249,6 +254,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
+        ...profileAddressParts,
         profileImageUrl,
       });
       onUserUpdated(res.user);
@@ -606,6 +612,7 @@ export function UserPanel({
                   setSelectedPostOffice(null);
                   setSelectedVillage(null);
                 }}
+                onAddressChange={setProviderAddressParts}
               />
             </div>
 
@@ -867,10 +874,7 @@ export function UserPanel({
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 এলাকা / থানা / ইউনিয়ন পরিবর্তন
               </span>
-              <LocationSearchInput
-                selectedLocation={profileLocation}
-                onSelectLocation={setProfileLocation}
-              />
+              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} />
             </div>
             <button
               type="submit"

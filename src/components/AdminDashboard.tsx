@@ -18,7 +18,7 @@ import type {
 } from '../lib/types';
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
-import { RegistrationLocationSelector } from './RegistrationLocationSelector';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { LocationSearchInput } from './LocationSearchInput';
 
 export type AdminSection =
@@ -85,6 +85,7 @@ export function AdminDashboard({
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
   const [wrkSelectedLocation, setWrkSelectedLocation] = useState<LocationSearchResult | null>(null);
+  const [wrkAddressParts,setWrkAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
   const [wrkSelectedPostOffice, setWrkSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');
@@ -304,6 +305,7 @@ export function AdminDashboard({
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkSelectedLocation.location.id,
+        ...wrkAddressParts,
         addressBn: fullAddress,
         baseRate: wrkRate.trim() ? Number(wrkRate) : 0,
         skills: wrkSkills.split(',').map((item) => item.trim()).filter(Boolean),
@@ -315,6 +317,7 @@ export function AdminDashboard({
       setWrkPhone('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
+      setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
       setWrkSelectedPostOffice(null);
       setWrkVillage('');
       setWrkRate('');
@@ -759,7 +762,7 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} onAddressChange={setWrkAddressParts} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>

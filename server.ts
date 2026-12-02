@@ -729,6 +729,7 @@ export function createApp() {
   app.get('/api/providers/nearby', (req, res) => {
     const db = getDb();
     const q = normalizeSearchText(String(req.query.q || ''));
+    const qTokens = q.split(' ').filter(Boolean);
     const categoryId = req.query.category_id ? String(req.query.category_id) : '';
     const locationId = req.query.location_id ? String(req.query.location_id) : '';
     const serviceMode = (req.query.service_mode ? String(req.query.service_mode) : 'all') as
@@ -784,7 +785,8 @@ export function createApp() {
             matchingLocIds.has(p.upazilaId || '') ||
             matchingLocIds.has(p.unionOrAreaId || '') ||
             p.serviceAreaIds.some((id) => matchingLocIds.has(id));
-          if (!haystack.includes(q) && !locMatch) return false;
+          const textMatch = qTokens.every((token) => haystack.includes(token));
+          if (!textMatch && !locMatch) return false;
         }
         return true;
       })

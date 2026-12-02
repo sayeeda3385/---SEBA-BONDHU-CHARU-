@@ -1840,6 +1840,7 @@ export function createApp() {
     const {
       entityKind,
       displayName,
+      ownerName,
       phone,
       initialPassword,
       categoryIds,
@@ -1892,6 +1893,7 @@ export function createApp() {
       entityKind: entityKind === 'shop' ? 'shop' : 'worker',
       displayName: String(displayName).trim(),
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
+      ownerName: entityKind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
       bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
       bioEn: 'Admin-created & verified local service profile.',

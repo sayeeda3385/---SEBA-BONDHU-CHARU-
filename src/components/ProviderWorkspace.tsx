@@ -19,6 +19,7 @@ export function ProviderWorkspace({
   onOpenAuth,
 }: ProviderWorkspaceProps) {
   const [displayName, setDisplayName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [bioBn, setBioBn] = useState('');
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [baseRate, setBaseRate] = useState('400');
@@ -33,6 +34,7 @@ export function ProviderWorkspace({
   useEffect(() => {
     if (!providerProfile) return;
     setDisplayName(providerProfile.displayName);
+    setOwnerName(providerProfile.ownerName || '');
     setBioBn(providerProfile.bioBn);
     setServiceMode(providerProfile.serviceMode);
     setBaseRate(String(providerProfile.baseRate));
@@ -80,6 +82,7 @@ export function ProviderWorkspace({
     try {
       await api.updateProvider(providerProfile.id, {
         displayName,
+        ownerName: providerProfile.entityKind === 'shop' ? ownerName.trim() : '',
         bioBn,
         serviceMode,
         baseRate: Number(baseRate) || 0,
@@ -138,6 +141,11 @@ export function ProviderWorkspace({
             className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"
           />
         </div>
+
+        {providerProfile.entityKind === 'shop' && <div>
+          <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রতিষ্ঠান / দোকান মালিকের নাম</label>
+          <input type="text" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="মালিকের পূর্ণ নাম" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+        </div>}
 
         <div>
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা প্রদানের ধরন (Service Location Type)</label>

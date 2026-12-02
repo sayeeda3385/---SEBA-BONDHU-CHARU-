@@ -771,8 +771,15 @@ export function createApp() {
     const radiusKm = req.query.radius_km ? Number(req.query.radius_km) : null;
 
     const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
-    const refLat = lat ?? selectedLocation?.lat ?? null;
-    const refLng = lng ?? selectedLocation?.lng ?? null;
+    const selectedPointIsValid = Boolean(selectedLocation &&
+      Number.isFinite(selectedLocation.lat) && Number.isFinite(selectedLocation.lng) &&
+      selectedLocation.lat >= 20.5 && selectedLocation.lat <= 26.8 &&
+      selectedLocation.lng >= 88 && selectedLocation.lng <= 93);
+    const refLat = lat ?? (selectedPointIsValid ? selectedLocation!.lat : null);
+    const refLng = lng ?? (selectedPointIsValid ? selectedLocation!.lng : null);
+    // A selected address should return its nearby providers by default, not only
+    // providers whose hierarchy ID is an exact match.
+    const effectiveRadiusKm = radiusKm ?? (selectedLocation ? 25 : null);
 
     const matchingLocIds = q
       ? new Set(searchLocations(db.locations, q).map((r) => r.location.id))
@@ -791,13 +798,11 @@ export function createApp() {
         if (areaLocation && !isProviderInLocationScope(p, areaLocation)) return false;
         if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
         if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
-          if (refLat !== null && refLng !== null && radiusKm) {
-            if (p.lat === null || p.lng === null || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || p.lat === 0 || p.lng === 0) return false;
-            const dist = calculateDistanceKm(refLat, refLng, p.lat, p.lng);
-            if (dist > radiusKm) return false;
-          } else {
-            return false;
-          }
+          if (refLat === null || refLng === null) return false;
+          const resolved = resolveProviderMapCoordinates(p, db.locations);
+          if (resolved.lat === null || resolved.lng === null) return false;
+          const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
+          if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
         }
         if (q) {
           const catNames = db.categories
@@ -836,8 +841,8 @@ export function createApp() {
         };
       })
       .filter((p) => {
-        if (radiusKm && p.distanceKm !== null) {
-          return p.distanceKm <= radiusKm;
+        if (effectiveRadiusKm !== null && p.distanceKm !== null) {
+          return p.distanceKm <= effectiveRadiusKm;
         }
         return true;
       })
@@ -853,7 +858,26 @@ export function createApp() {
 
   app.get('/api/shops/nearby', (req, res) => {
     const db = getDb();
-    const shops = db.providers.filter((p) => p.entityKind === 'shop' && p.verificationStatus !== 'suspended');
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
+    const hasReference = lat !== null && lng !== null &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93;
+    const shops = db.providers
+      .filter((p) => p.entityKind === 'shop' && p.verificationStatus !== 'suspended' && p.verificationStatus !== 'rejected')
+      .map((p) => {
+        const point = resolveProviderMapCoordinates(p, db.locations);
+        const distanceKm = hasReference && point.lat !== null && point.lng !== null
+          ? calculateDistanceKm(lat as number, lng as number, point.lat, point.lng)
+          : null;
+        return { ...p, lat: point.lat, lng: point.lng, mapLocationPrecision: point.precision, distanceKm };
+      })
+      .sort((a, b) => {
+        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
+        if (a.distanceKm !== null) return -1;
+        if (b.distanceKm !== null) return 1;
+        return b.ratingAvg - a.ratingAvg;
+      });
     res.json({ items: shops });
   });
 

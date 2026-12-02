@@ -1910,6 +1910,14 @@ export function createApp() {
         return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
       }
       existingProvider.userId = user.id;
+      if (divisionId) existingProvider.divisionId = divisionId;
+      if (districtId) existingProvider.districtId = districtId;
+      if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;
+      if (policeStationId !== undefined) existingProvider.policeStationId = policeStationId || null;
+      if (cityCorporationId !== undefined) existingProvider.cityCorporationId = cityCorporationId || null;
+      if (unionOrAreaId !== undefined) existingProvider.unionOrAreaId = unionOrAreaId || null;
+      if (wardId !== undefined) existingProvider.wardId = wardId || null;
+      if (typeof villageName === 'string') existingProvider.villageName = villageName.trim().slice(0,160);
       if (user.role === 'customer') user.role = kind === 'shop' ? 'shop_owner' : 'provider';
       if (kind === 'shop' && typeof ownerName === 'string' && ownerName.trim()) existingProvider.ownerName = ownerName.trim().slice(0, 120);
       if (Array.isArray(categoryIds)) existingProvider.categoryIds = [...new Set([...existingProvider.categoryIds, ...categoryIds])];

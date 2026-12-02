@@ -344,6 +344,8 @@ export const api = {
 
   replyComplaint: (id: string, message: string) => requestJson<{ ticket: ComplaintTicket }>(`/api/complaints/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) }),
 
+  completeComplaint: (id: string) => requestJson<{ ticket: ComplaintTicket }>(`/api/complaints/${id}/complete`, { method: 'POST' }),
+
   createComplaint: (body: {
     customerName: string;
     phone: string;

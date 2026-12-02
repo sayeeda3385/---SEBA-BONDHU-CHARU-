@@ -928,13 +928,16 @@ export function createApp() {
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
       return res.status(400).json({ error: 'কর্মী বা প্রতিষ্ঠানের নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
     }
+    const kind = entityKind === 'shop' ? 'shop' : 'worker';
+    if (kind === 'shop' && (typeof ownerName !== 'string' || ownerName.trim().length < 2)) {
+      return res.status(400).json({ error: 'প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম কমপক্ষে ২ অক্ষরে লিখুন।' });
+    }
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
 
     const db = getDb();
-    const kind = entityKind === 'shop' ? 'shop' : 'worker';
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
     );

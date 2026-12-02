@@ -140,7 +140,7 @@ function MarketplaceApp() {
     } else {
       setNearbyAreas([]);
     }
-  }, [userCoords, selectedLocation]);
+  }, [userCoords, selectedLocation, discoveryAreaLocation, discoveryPoliceStation]);
 
   useEffect(() => {
     if (currentUser) {
@@ -178,7 +178,7 @@ function MarketplaceApp() {
   async function loadProviders() {
     setLoadingProviders(true);
     try {
-      const selectedPoint = selectedLocation?.location;
+      const selectedPoint = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
       const referenceLat = userCoords?.lat ?? selectedPoint?.lat;
       const referenceLng = userCoords?.lng ?? selectedPoint?.lng;
       const res = await api.searchProviders({

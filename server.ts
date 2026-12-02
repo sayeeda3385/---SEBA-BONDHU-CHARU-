@@ -229,7 +229,8 @@ export function createApp() {
 
     // If registering as provider/shop_owner, first claim a previously community-added profile by normalized phone.
     if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
-      const unclaimedMatch = db.providers.find((p) => p.phoneNormalized === userRecord.phoneNormalized && (!p.userId || p.userId === 'community-unclaimed') && p.verificationStatus !== 'suspended');
+      const expectedEntityKind = requestedRole === 'shop_owner' ? 'shop' : 'worker';
+      const unclaimedMatch = db.providers.find((p) => p.phoneNormalized === userRecord.phoneNormalized && p.entityKind === expectedEntityKind && (!p.userId || p.userId === 'community-unclaimed') && p.verificationStatus !== 'suspended');
       if (unclaimedMatch) {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
@@ -1884,6 +1885,31 @@ export function createApp() {
         updatedAt: now,
       };
       db.users.push(user);
+    }
+
+    const kind = entityKind === 'shop' ? 'shop' : 'worker';
+    const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
+    if (existingProvider) {
+      if (existingProvider.userId && existingProvider.userId !== 'community-unclaimed' && existingProvider.userId !== user.id) {
+        return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
+      }
+      existingProvider.userId = user.id;
+      if (user.role === 'customer') user.role = kind === 'shop' ? 'shop_owner' : 'provider';
+      if (kind === 'shop' && typeof ownerName === 'string' && ownerName.trim()) existingProvider.ownerName = ownerName.trim().slice(0, 120);
+      if (Array.isArray(categoryIds)) existingProvider.categoryIds = [...new Set([...existingProvider.categoryIds, ...categoryIds])];
+      if (Array.isArray(skills)) existingProvider.skills = [...new Set([...existingProvider.skills, ...skills.map(String).map((value) => value.trim()).filter(Boolean)])];
+      existingProvider.updatedAt = now;
+      appendAuditLog({
+        actorId: req.authUser!.userId,
+        actorName: req.authUser!.fullName,
+        actorRole: req.authUser!.role,
+        action: 'ADMIN_PROVIDER_PROFILE_REUSED',
+        entity: 'provider_profile',
+        entityId: existingProvider.id,
+        summary: `Reused existing ${kind} profile for phone-matched account; preserved original Provider ID and history.`,
+      });
+      persistDb();
+      return res.status(200).json({ provider: existingProvider, deduplicated: true });
     }
 
     const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];

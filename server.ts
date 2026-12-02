@@ -1537,7 +1537,7 @@ export function createApp() {
       if (!message || typeof message !== 'string' || message.trim().length > 1000) {
         return res.status(400).json({ error: 'Please enter a message.' });
       }
-      if (history !== undefined && (!Array.isArray(history) || history.length > 6)) {
+      if (history !== undefined && (!Array.isArray(history) || history.length > 30)) {
         return res.status(400).json({ error: 'Conversation history is too long.' });
       }
       const result = await runGroundedAiAssistant({ message: message.trim(), history });

@@ -158,6 +158,7 @@ export function UserPanel({
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
     setBioBn(item.bioBn);
+    setProviderAddressParts({divisionId:item.divisionId||'',districtId:item.districtId||'',upazilaId:item.upazilaId||'',policeStationId:item.policeStationId||'',cityCorporationId:item.cityCorporationId||'',unionOrAreaId:item.unionOrAreaId||'',wardId:item.wardId||'',villageName:item.villageName||''});
     setError('');
     setNotice('');
   }

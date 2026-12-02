@@ -18,8 +18,6 @@ interface ServiceMapViewProps {
   userCoords: { lat: number; lng: number } | null;
 }
 
-const BANGLADESH_CENTER = { lat: 23.685, lng: 90.3563 };
-
 function hasValidCoordinates(point?: { lat: number | null; lng: number | null } | null): point is { lat: number; lng: number } {
   return Boolean(
     point &&
@@ -44,6 +42,12 @@ function buildMapUrl(provider?: ProviderProfile | null, user?: { lat: number; ln
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${point.lat},${point.lng}`;
 }
 
+function safePopupText(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char] || char);
+}
+
 export function ServiceMapView({
   providers,
   categories,
@@ -54,7 +58,9 @@ export function ServiceMapView({
   userCoords,
 }: ServiceMapViewProps) {
   const [focusId, setFocusId] = useState(providers[0]?.id || '');
+  const [leafletReady, setLeafletReady] = useState(() => typeof window !== 'undefined' && Boolean(window.L));
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasValidCoordinates(focused);
   const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
@@ -64,55 +70,108 @@ export function ServiceMapView({
     ? `https://www.openstreetmap.org/?mlat=${externalPoint.lat}&mlon=${externalPoint.lng}#map=16/${externalPoint.lat}/${externalPoint.lng}`
     : null;
 
+  // The Leaflet script is deferred by the document. Wait for it instead of silently
+  // abandoning map initialization when React mounts a little earlier.
   useEffect(() => {
-    const leaflet = window.L;
-    const container = mapContainerRef.current;
-    if (!leaflet || !container) return;
+    if (typeof window === 'undefined') return;
+    if (window.L) {
+      setLeafletReady(true);
+      return;
+    }
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (window.L) {
+        setLeafletReady(true);
+        window.clearInterval(timer);
+      } else if (attempts >= 80) {
+        window.clearInterval(timer);
+      }
+    }, 125);
+    const onLoad = () => {
+      if (window.L) setLeafletReady(true);
+    };
+    window.addEventListener('load', onLoad);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('load', onLoad);
+    };
+  }, []);
 
-    const center = providerHasCoordinates
-      ? [focused!.lat as number, focused!.lng as number]
-      : hasValidCoordinates(userCoords)
-        ? [userCoords.lat, userCoords.lng]
-        : [BANGLADESH_CENTER.lat, BANGLADESH_CENTER.lng];
-    const map = leaflet.map(container, { scrollWheelZoom: true }).setView(center, providerHasCoordinates ? 15 : 7);
+  // Keep focus valid when a search replaces the provider result set.
+  useEffect(() => {
+    if (focused && focused.id !== focusId) setFocusId(focused.id);
+    if (!providers.length && focusId) setFocusId('');
+  }, [providers, focused?.id, focusId]);
+
+  useEffect(() => {
+    const leaflet = typeof window !== 'undefined' ? window.L : undefined;
+    const container = mapContainerRef.current;
+    if (!leafletReady || !leaflet || !container) return;
+
+    const markers: any[] = [];
+    const map = leaflet.map(container, { scrollWheelZoom: true, tap: true });
+    mapRef.current = map;
     leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
     }).addTo(map);
 
-    const markers: any[] = [];
     providers.forEach((provider) => {
       if (!hasValidCoordinates(provider)) return;
       const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
       const category = categories.find((item) => provider.categoryIds.includes(item.id));
-      const precision = provider.mapLocationPrecision === 'area' ? 'এলাকার আনুমানিক অবস্থান' : 'প্রোফাইলের Map Coordinate';
+      const precision = provider.mapLocationPrecision === 'area'
+        ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান'
+        : 'প্রোভাইডারের সংরক্ষিত সঠিক Map Coordinate';
       marker.bindPopup(
-        `<strong>${String(provider.displayName).replace(/[&<>"']/g, '')}</strong><br/>${String(category?.nameBn || 'সেবা').replace(/[&<>"']/g, '')}<br/>${String(provider.addressBn || '').replace(/[&<>"']/g, '')}<br/><small>${precision}</small>`
+        `<strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')}<br/>${safePopupText(provider.addressBn || '')}<br/><small>${precision}</small>`
       );
       marker.on('click', () => setFocusId(provider.id));
-      markers.push(marker);
-      if (provider.id === focused?.id) marker.openPopup();
+      markers.push({ id: provider.id, marker });
     });
 
     if (hasValidCoordinates(userCoords)) {
       leaflet.circleMarker([userCoords.lat, userCoords.lng], {
-        radius: 8,
-        color: '#2563eb',
-        fillColor: '#60a5fa',
-        fillOpacity: 0.9,
+        radius: 8, color: '#2563eb', fillColor: '#60a5fa', fillOpacity: 0.9,
       }).addTo(map).bindPopup('আপনার বর্তমান GPS অবস্থান');
     }
 
-    if (!providerHasCoordinates && markers.length > 1) {
-      const group = leaflet.featureGroup(markers);
-      map.fitBounds(group.getBounds().pad(0.18), { maxZoom: 14 });
+    const focusedMarker = markers.find((entry) => entry.id === focused?.id);
+    if (focusedMarker) {
+      map.setView(focusedMarker.marker.getLatLng(), 16);
+      focusedMarker.marker.openPopup();
+    } else if (markers.length) {
+      const group = leaflet.featureGroup(markers.map((entry: any) => entry.marker));
+      map.fitBounds(group.getBounds().pad(0.18), { maxZoom: markers.length === 1 ? 15 : 14 });
+    } else if (hasValidCoordinates(userCoords)) {
+      map.setView([userCoords.lat, userCoords.lng], 15);
+    } else {
+      // No fabricated Bangladesh/Dhaka pin: keep the map uncentered and explain missing data.
+      map.setView([23.685, 90.3563], 5);
     }
-    return () => map.remove();
-  }, [providers, categories, focused?.id, providerHasCoordinates, userCoords]);
+
+    const invalidate = () => map.invalidateSize({ pan: false });
+    window.requestAnimationFrame(invalidate);
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(invalidate)
+      : null;
+    resizeObserver?.observe(container);
+
+    return () => {
+      resizeObserver?.disconnect();
+      map.remove();
+      if (mapRef.current === map) mapRef.current = null;
+    };
+  }, [leafletReady, providers, categories, focused?.id, userCoords]);
 
   function handleFullscreen() {
     const target = mapContainerRef.current;
-    if (target?.requestFullscreen) void target.requestFullscreen().catch(() => {});
+    if (target?.requestFullscreen) {
+      void target.requestFullscreen().then(() => {
+        window.setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 150);
+      }).catch(() => {});
+    }
   }
 
   return (
@@ -132,19 +191,24 @@ export function ServiceMapView({
       <div className="grid lg:grid-cols-[2fr_1fr]">
         <div className="relative min-h-[440px] bg-[#081D16]">
           <div ref={mapContainerRef} className="absolute inset-0 h-[440px] w-full z-0" />
-          {!window.L && mapUrl && (
+          {!leafletReady && mapUrl && (
             <iframe title="প্রোভাইডারের OpenStreetMap লোকেশন" src={mapUrl} className="absolute inset-0 w-full h-[440px] border-0 bg-white" loading="lazy" allowFullScreen />
           )}
-          {!window.L && !mapUrl && (
-            <div className="h-[440px] flex flex-col items-center justify-center gap-3 p-6 text-center">
+          {!leafletReady && !mapUrl && (
+            <div className="absolute inset-0 z-10 h-[440px] flex flex-col items-center justify-center gap-3 p-6 text-center">
               <MapPin className="w-10 h-10 text-amber-300" />
-              <p className="text-sm font-semibold text-white">এই প্রোভাইডারের নির্ভরযোগ্য Map Coordinate সংরক্ষিত নেই</p>
-              <p className="text-xs text-[#A7C4B8]">ঠিকানা থেকে অনুমান করে বা ভুল 0,0/Dhaka অবস্থান দেখানো হচ্ছে না। প্রোভাইডারের ঠিকানা যাচাই করে Map Location যোগ করতে হবে।</p>
+              <p className="text-sm font-semibold text-white">Location Missing — নির্ভরযোগ্য Map Coordinate পাওয়া যায়নি</p>
+              <p className="text-xs text-[#A7C4B8]">ভুল পিন, 0,0 বা ডিফল্ট ঢাকা অবস্থান দেখানো হচ্ছে না। Admin-কে ঠিকানা যাচাই করে Map Location সংশোধন করতে হবে।</p>
             </div>
           )}
-          {providers.length > 0 && validProviders.length === 0 && (
+          {leafletReady && providers.length > 0 && validProviders.length === 0 && (
             <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-[#081D16]/95 border border-amber-500/50 p-3 text-xs text-amber-200">
-              এই ফলাফলগুলোর নির্ভরযোগ্য Map Coordinate নেই। ভুল অবস্থান দেখানো হচ্ছে না; ঠিকানা যাচাই করে লোকেশন যোগ করতে হবে।
+              Location Missing — এই Provider-দের নির্ভরযোগ্য Map Coordinate নেই। Admin-এর মাধ্যমে ঠিকানা ও লোকেশন সংশোধন করতে হবে।
+            </div>
+          )}
+          {leafletReady && providers.length === 0 && !hasValidCoordinates(userCoords) && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-amber-200">
+              কোনো Provider-এর অবস্থান বা আপনার GPS অবস্থান পাওয়া যায়নি।
             </div>
           )}
         </div>
@@ -164,8 +228,8 @@ export function ServiceMapView({
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {hasCoordinates
-                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার অবস্থান' : 'প্রোভাইডারের Map Coordinate পাওয়া গেছে'
-                    : 'সঠিক Map Coordinate নেই'}
+                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান' : 'প্রোভাইডারের Map Coordinate পাওয়া গেছে'
+                    : 'Location Missing — সঠিক Map Coordinate নেই'}
                 </div>
               </button>
             );

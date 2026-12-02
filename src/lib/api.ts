@@ -111,6 +111,7 @@ export const api = {
     districtId?: string | null;
     upazilaId?: string | null;
     policeStationId?: string | null;
+    policeStationName?: string;
     cityCorporationId?: string | null;
     unionOrAreaId?: string | null;
     wardId?: string | null;
@@ -140,7 +141,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string }) =>
+  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string }) =>
     requestJson<{ user: UserAccount }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),

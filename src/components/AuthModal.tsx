@@ -26,7 +26,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
-  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -111,6 +111,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         districtId: addressParts.districtId || null,
         upazilaId: addressParts.upazilaId || null,
         policeStationId: addressParts.policeStationId || null,
+        policeStationName: addressParts.policeStationName,
         cityCorporationId: addressParts.cityCorporationId || null,
         unionOrAreaId: addressParts.unionOrAreaId || null,
         wardId: addressParts.wardId || null,

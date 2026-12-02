@@ -473,6 +473,7 @@ export const api = {
     }),
 
   adminUpdateProvider: (id:string,body:Partial<ProviderProfile> & {phone?:string;locationId?:string}) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
+  adminMergeProviders: (body:{sourceProviderId:string;targetProviderId:string;confirmation:string}) => requestJson<{provider:ProviderProfile;mergedProviderId:string;transferredBookings:number;transferredReviews:number}>('/api/admin/workers/merge',{method:'POST',body:JSON.stringify(body)}),
 
   adminAssignProviderReviewer: (id: string, reviewerUserId: string | null) =>
     requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/reviewer`, {

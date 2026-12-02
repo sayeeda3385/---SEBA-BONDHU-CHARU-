@@ -769,6 +769,8 @@ export function createApp() {
           );
           const locMatch =
             matchingLocIds.has(p.policeStationId || '') ||
+            matchingLocIds.has(p.cityCorporationId || '') ||
+            matchingLocIds.has(p.wardId || '') ||
             matchingLocIds.has(p.upazilaId || '') ||
             matchingLocIds.has(p.unionOrAreaId || '') ||
             p.serviceAreaIds.some((id) => matchingLocIds.has(id));

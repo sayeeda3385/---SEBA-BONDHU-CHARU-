@@ -28,6 +28,7 @@ export type AdminSection =
   | 'analytics'
   | 'bookings'
   | 'inbox'
+  | 'branches'
   | 'notices'
   | 'categories'
   | 'providers'
@@ -459,6 +460,7 @@ export function AdminDashboard({
     ['analytics', 'অ্যানালিটিক্স', 'ব্যবহার, বুকিং ও কার্যক্রম বিশ্লেষণ', '▥'],
     ['bookings', 'বুকিং ও কোটেশন', 'বুকিং, কোটেশন ও কাজের অগ্রগতি পর্যবেক্ষণ', '▣'],
     ['inbox', 'যোগাযোগ ইনবক্স', 'বুকিংভিত্তিক গ্রাহক ও সেবাদাতার বার্তা', '✉'],
+    ['branches', 'শাখা ও সার্ভিস টিম', 'প্রতিষ্ঠানের শাখা, ঠিকানা ও কর্মী তালিকা', '⌂'],
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
@@ -583,6 +585,31 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'branches' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-extrabold text-[#F1F7F4]">শাখা ও সার্ভিস টিম ব্যবস্থাপনা</h3><p className="text-xs text-[#9CC0B1]">প্রতিষ্ঠানের শাখা, কর্মী এবং সেবা পরিচালনার তথ্য এক জায়গায় দেখুন</p></div><button type="button" onClick={onRefreshCatalog} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-200">তালিকা রিফ্রেশ</button></div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              {label:'মোট প্রতিষ্ঠান',value:providers.filter(p=>p.entityKind==='shop').length},
+              {label:'নিবন্ধিত শাখা',value:providers.filter(p=>p.entityKind==='shop').reduce((n,p)=>n+(p.branches?.length||0),0)},
+              {label:'তালিকাভুক্ত কর্মী',value:providers.reduce((n,p)=>n+(p.staffNames?.length||0),0)},
+              {label:'একাধিক শাখা',value:providers.filter(p=>p.entityKind==='shop'&&(p.branches?.length||0)>1).length},
+            ].map(k=><div key={k.label} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-xl font-black text-emerald-200">{k.value}</div><div className="text-[10px] text-[#9CC0B1]">{k.label}</div></div>)}
+          </div>
+          <div className="space-y-2">{providers.filter(p=>p.entityKind==='shop').map(shop=><article key={shop.id} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h4 className="text-sm font-bold text-white">{shop.displayName}</h4><p className="mt-1 text-[10px] text-[#9CC0B1]">Provider ID: {shop.id} · {shop.phoneNormalized}</p></div><button type="button" onClick={()=>handleEditProvider(shop)} className="shrink-0 rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-200">শাখা / টিম সম্পাদনা</button></div>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#C7DFD4]"><div><span className="text-emerald-300">শাখা:</span> {shop.branches?.length||0}টি</div><div><span className="text-emerald-300">কর্মী:</span> {shop.staffNames?.length||0} জন</div></div>
+            {(shop.branches||[]).length>0&&<div className="mt-2 space-y-1">{shop.branches!.map(branch=><div key={branch.id} className="rounded-lg border border-emerald-950 bg-[#0B2119] px-3 py-2 text-[11px]"><span className="font-semibold text-white">{branch.name}</span><span className="text-[#9CC0B1]"> · {branch.address} · {branch.openingHours}</span></div>)}</div>}
+            {(shop.staffNames||[]).length>0&&<p className="mt-2 text-[11px] text-[#9CC0B1]">কর্মী: {shop.staffNames!.join(' · ')}</p>}
+            {(shop.branches?.length||0)===0&&(shop.staffNames?.length||0)===0&&<p className="mt-2 text-[11px] text-[#8EAD9F]">এখনো শাখা বা কর্মীর তথ্য যুক্ত হয়নি।</p>}
+          </article>)}
+          {providers.filter(p=>p.entityKind==='shop').length===0&&<p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-sm text-[#9CC0B1]">কোনো প্রতিষ্ঠান পাওয়া যায়নি।</p>}</div>
+          <p className="text-[10px] text-[#8EAD9F]">শাখা/টিম সম্পাদনা করলে প্রতিষ্ঠানের বিদ্যমান প্রোফাইল সম্পাদনা ফর্ম খুলবে। শাখার লোকেশন ও কোঅর্ডিনেট সঠিকভাবে যাচাই করে সংরক্ষণ করুন।</p>
+        </section>
+      )}
+
+
 
       {section === 'inbox' && (
         <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">

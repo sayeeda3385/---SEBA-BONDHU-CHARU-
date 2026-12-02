@@ -241,6 +241,13 @@ export function isProviderInLocationScope(
   if (provider.cityCorporationId === location.id) return true;
   if (provider.municipalityId === location.id) return true;
   if (provider.wardId === location.id) return true;
+  if (location.type === 'village') {
+    const target = normalizeSearchText(`${location.nameBn} ${location.nameEn}`);
+    const providerVillage = normalizeSearchText(provider.villageName || '');
+    const providerArea = normalizeSearchText(provider.localAreaName || '');
+    if (target && (providerVillage === target || providerVillage.includes(target) || providerArea === target || providerArea.includes(target))) return true;
+  }
+  if (location.type === 'ward' && normalizeSearchText(provider.wardName || '').includes(normalizeSearchText(location.nameBn))) return true;
   if (provider.upazilaId === location.id) return true;
   if (provider.districtId === location.id) return true;
   if (provider.divisionId === location.id) return true;

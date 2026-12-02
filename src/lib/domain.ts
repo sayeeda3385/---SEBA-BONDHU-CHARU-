@@ -308,7 +308,7 @@ export function resolveProviderMapCoordinates(
     return {
       lat: provider.lat,
       lng: provider.lng,
-      precision: provider.mapLocationPrecision || 'exact',
+      precision: provider.mapLocationPrecision === 'exact' ? 'exact' : 'area',
     };
   }
   if (areaLocation) {

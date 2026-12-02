@@ -455,7 +455,7 @@ export const api = {
     skills?: string[];
     serviceMode: ServiceLocationType;
     locationId: string;
-    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string;
+    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string;
     addressBn: string;
     baseRate: number;
     travelFeeBase: number;

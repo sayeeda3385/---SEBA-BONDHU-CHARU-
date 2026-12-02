@@ -7,6 +7,7 @@ export interface RegistrationAddressParts {
   districtId: string;
   upazilaId: string;
   policeStationId: string;
+  policeStationName?: string;
   cityCorporationId: string;
   unionOrAreaId: string;
   municipalityId?: string;
@@ -26,7 +27,7 @@ interface Props {
   initialParts?: RegistrationAddressParts;
 }
 const empty: RegistrationAddressParts = {
-  divisionId: '', districtId: '', upazilaId: '', policeStationId: '',
+  divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '',
   cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '',
   wardName: '', localAreaName: '', villageName: '', stationName: '',
   postOfficeId: '', postOfficeName: '', postOfficeCode: '',
@@ -68,6 +69,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         districtId: loc.districtId || prev.districtId,
         upazilaId: loc.upazilaId || (loc.type === 'upazila' ? loc.id : prev.upazilaId),
         policeStationId: loc.type === 'police_station' ? loc.id : prev.policeStationId,
+        policeStationName: loc.type === 'police_station' ? loc.nameBn : prev.policeStationName,
         cityCorporationId: loc.type === 'city_corporation' ? loc.id : prev.cityCorporationId,
         unionOrAreaId: loc.type === 'union' ? loc.id : prev.unionOrAreaId,
         municipalityId: loc.type === 'municipality' ? loc.id : prev.municipalityId,
@@ -174,9 +176,9 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     {field('বিভাগ', parts.divisionId, divisions, false, 'সকল বিভাগের নাম থেকে নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
     {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', postOfficeId: '', postOfficeName: '', villageName: '' }, x))}
     {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলার নাম নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', unionOrAreaId: '', municipalityId: '', wardId: '', postOfficeId: '', postOfficeName: '', villageName: '' }, x))}
-    {field('থানা', parts.policeStationId, stations, !parts.districtId, 'সংশ্লিষ্ট থানার নাম নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '' }, x))}
+    {field('থানা', parts.policeStationId, stations, !parts.districtId, 'সংশ্লিষ্ট থানার নাম নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '', policeStationName: x?.location.nameBn || '' }, x))}
     {field('ইউনিয়ন', parts.unionOrAreaId, unions, !parts.upazilaId, 'সংশ্লিষ্ট ইউনিয়নের নাম নির্বাচন করুন', x => commit({ ...parts, unionOrAreaId: x?.location.id || '', municipalityId: '', wardId: '', villageName: '' }, x))}
-    {field('পৌরসভা', parts.municipalityId || '', municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: '', wardId: '', villageName: '' }, x))}
+    {field('পৌরসভা', parts.municipalityId || '', municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: x?.location.id || '', wardId: '', villageName: '' }, x))}
     {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', unionOrAreaId: '', municipalityId: '', wardId: '', villageName: '' }, x))}
     {field('ওয়ার্ড নম্বর', parts.wardId, wards, !parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId, 'সংশ্লিষ্ট ওয়ার্ড নম্বর নির্বাচন করুন', x => commit({ ...parts, wardId: x?.location.id || '', wardName: x?.location.nameBn || '' }, x))}
     {field('পোস্ট অফিস', parts.postOfficeId || '', postOffices, !parts.districtId, 'সংশ্লিষ্ট পোস্ট অফিস নির্বাচন করুন', x => commit({ ...parts, postOfficeId: x?.location.id || '', postOfficeName: x?.location.nameBn || '', postOfficeCode: x?.location.code || '' }, null))}
@@ -190,7 +192,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}
       </select>
       <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
-      <p className="text-[11px] text-[#8BB3A3]">তালিকায় নাম না থাকলেও লিখে ঠিকানা সম্পন্ন করতে পারবেন। নতুন নাম প্রশাসকের যাচাইয়ের জন্য প্রস্তাব করা যাবে।</p>
+      <p className="text-[11px] text-[#8BB3A3]">তালিকায় নাম না থাকলেও লিখে ঠিকানা সম্পন্ন করতে পারবেন।</p>
     </div>
     {textField('ওয়ার্ড নম্বর (তালিকায় না থাকলে লিখুন)', parts.wardName, value => commit({ ...parts, wardId: '', wardName: value }), 'যেমন: ১ নং ওয়ার্ড')}
     {textField('এলাকা / পাড়া / মৌজা', parts.localAreaName, value => commit({ ...parts, localAreaName: value }), 'এলাকার নাম লিখুন')}

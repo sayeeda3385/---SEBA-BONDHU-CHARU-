@@ -36,7 +36,7 @@ function hasValidCoordinates(point?: { lat: number | null; lng: number | null } 
 }
 
 function buildMapUrl(provider?: ProviderProfile | null, user?: { lat: number; lng: number } | null): string | null {
-  const point = hasValidCoordinates(provider) ? provider : hasValidCoordinates(user) ? user : null;
+  const point = provider ? (hasValidCoordinates(provider) ? provider : null) : hasValidCoordinates(user) ? user : null;
   if (!point) return null;
   const span = 0.018;
   const bbox = [point.lng - span, point.lat - span, point.lng + span, point.lat + span].join(',');
@@ -68,7 +68,7 @@ export function ServiceMapView({
   const providerHasCoordinates = hasValidCoordinates(focused);
   const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
   const validProviders = providers.filter((provider) => hasValidCoordinates(provider));
-  const externalPoint = providerHasCoordinates ? focused : hasValidCoordinates(userCoords) ? userCoords : null;
+  const externalPoint = focused ? (providerHasCoordinates ? focused : null) : hasValidCoordinates(userCoords) ? userCoords : null;
   const externalUrl = externalPoint
     ? `https://www.openstreetmap.org/?mlat=${externalPoint.lat}&mlon=${externalPoint.lng}#map=16/${externalPoint.lat}/${externalPoint.lng}`
     : null;

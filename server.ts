@@ -1378,7 +1378,17 @@ export function createApp() {
     }
     if (ctx) {
       const user = db.users.find((u) => u.id === ctx.userId);
-      const mine = db.complaints.filter((c) => c.customerUserId === ctx.userId || c.providerUserId === ctx.userId || (!c.customerUserId && c.phoneNormalized === user?.phoneNormalized));
+      const mine = db.complaints.filter((c) => {
+        const linkedBooking = c.bookingId ? db.bookings.find((b) => b.id === c.bookingId) : undefined;
+        const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+        return c.customerUserId === ctx.userId || c.providerUserId === ctx.userId ||
+          linkedBooking?.customerId === ctx.userId || linkedProvider?.userId === ctx.userId ||
+          (!c.customerUserId && c.phoneNormalized === user?.phoneNormalized);
+      }).map((c) => {
+        const linkedBooking = c.bookingId ? db.bookings.find((b) => b.id === c.bookingId) : undefined;
+        const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+        return { ...c, customerUserId: c.customerUserId || linkedBooking?.customerId, providerUserId: c.providerUserId || linkedProvider?.userId, providerName: c.providerName || linkedBooking?.providerName };
+      });
       return res.json({ items: mine });
     }
     res.json({ items: [] });

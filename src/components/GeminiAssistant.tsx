@@ -43,13 +43,13 @@ export function GeminiAssistant({
     if (!input.trim() || loading) return;
     const msg = input.trim();
     setInput('');
-    const nextHistory = [...turns, { role: 'user' as const, text: msg }];
+    const nextHistory = [...turns, { role: 'user' as const, text: msg }].slice(-24);
     setTurns(nextHistory);
     setLoading(true);
     try {
       const res = await api.aiChat(
         msg,
-        nextHistory.map((t) => ({ role: t.role, text: t.text }))
+        nextHistory.slice(-12).map((t) => ({ role: t.role, text: t.text }))
       );
       setTurns((prev) => [
         ...prev,
@@ -59,7 +59,7 @@ export function GeminiAssistant({
           providers: res.matchedProviders,
           escalate: res.escalateToSupport,
         },
-      ]);
+      ].slice(-24));
     } catch (err: unknown) {
       setTurns((prev) => [
         ...prev,
@@ -71,7 +71,7 @@ export function GeminiAssistant({
               : 'AI সহকারী সাময়িকভাবে অনুপলব্ধ। সরাসরি সার্চ ফিল্টার ব্যবহার করুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।',
           escalate: true,
         },
-      ]);
+      ].slice(-24));
     } finally {
       setLoading(false);
     }
@@ -143,6 +143,11 @@ export function GeminiAssistant({
                         <div className="text-[#9CC0B1] mt-0.5 tabular-nums">
                           {p.addressBn} · ৳{p.baseRate} শুরু
                         </div>
+                        {'publicPhoneNumber' in p && typeof p.publicPhoneNumber === 'string' && p.publicPhoneNumber && (
+                          <a href={`tel:${p.publicPhoneNumber}`} onClick={(event) => event.stopPropagation()} className="inline-flex mt-1 text-[#6EE7B7] underline" aria-label={`${p.displayName} ফোন করুন`}>
+                            ফোন: {p.publicPhoneNumber}
+                          </a>
+                        )}
                       </button>
                     ))}
                   </div>

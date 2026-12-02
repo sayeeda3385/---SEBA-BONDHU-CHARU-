@@ -2001,6 +2001,8 @@ export function createApp() {
       districtId: districtId || loc?.districtId || 'dist-ctg',
       upazilaId: upazilaId || loc?.upazilaId || null,
       policeStationId: policeStationId || (loc?.type === 'police_station' ? loc.id : null),
+      policeStationName: typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '',
+      municipalityId: typeof municipalityId === 'string' ? municipalityId : null,
       cityCorporationId: cityCorporationId || null,
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' ? loc.id : null),
       wardId: wardId || null,

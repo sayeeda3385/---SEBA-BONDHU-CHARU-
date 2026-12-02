@@ -263,7 +263,7 @@ export const api = {
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId: string;
-    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string;
+    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string;
     addressBn: string;
     baseRate: number;
     skills?: string[];
@@ -279,7 +279,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string }
+    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',
@@ -458,7 +458,7 @@ export const api = {
     skills?: string[];
     serviceMode: ServiceLocationType;
     locationId: string;
-    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string;
+    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string;
     addressBn: string;
     baseRate: number;
     travelFeeBase: number;

@@ -7,18 +7,15 @@ export interface RegistrationAddressParts {
   districtId: string;
   upazilaId: string;
   policeStationId: string;
-  policeStationName?: string;
+  policeStationName: string;
   cityCorporationId: string;
   unionOrAreaId: string;
-  municipalityId?: string;
+  municipalityId: string;
   wardId: string;
   wardName: string;
   localAreaName: string;
   villageName: string;
   stationName: string;
-  postOfficeId?: string;
-  postOfficeName?: string;
-  postOfficeCode?: string;
 }
 interface Props {
   selected: LocationSearchResult | null;
@@ -30,7 +27,6 @@ const empty: RegistrationAddressParts = {
   divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '',
   cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '',
   wardName: '', localAreaName: '', villageName: '', stationName: '',
-  postOfficeId: '', postOfficeName: '', postOfficeCode: '',
 };
 
 export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts }: Props) {
@@ -43,44 +39,47 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   const [municipalities, setMunicipalities] = useState<LocationSearchResult[]>([]);
   const [cities, setCities] = useState<LocationSearchResult[]>([]);
   const [wards, setWards] = useState<LocationSearchResult[]>([]);
-  const [postOffices, setPostOffices] = useState<LocationSearchResult[]>([]);
   const [villages, setVillages] = useState<LocationSearchResult[]>([]);
   const [loading, setLoading] = useState<string[]>([]);
 
   const cls = 'w-full min-w-0 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] focus:outline-none focus:border-emerald-400 disabled:opacity-50';
-  const allItems = useMemo(() => [...wards, ...unions, ...municipalities, ...cities, ...postOffices, ...villages, ...stations, ...upazilas, ...districts, ...divisions], [wards, unions, municipalities, cities, postOffices, villages, stations, upazilas, districts, divisions]);
+  const allItems = useMemo(() => [...wards, ...unions, ...municipalities, ...cities, ...villages, ...stations, ...upazilas, ...districts, ...divisions], [wards, unions, municipalities, cities, villages, stations, upazilas, districts, divisions]);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(v => [...v, 'বিভাগ']);
+    setLoading(v => [...v, 'division']);
     api.getLocationChildren(null, ['division']).then(r => { if (!cancelled) setDivisions(r.items); })
       .catch(() => { if (!cancelled) setDivisions([]); })
-      .finally(() => { if (!cancelled) setLoading(v => v.filter(x => x !== 'বিভাগ')); });
+      .finally(() => { if (!cancelled) setLoading(v => v.filter(x => x !== 'division')); });
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
+    if (initialParts) setParts({ ...empty, ...initialParts });
+  }, [initialParts]);
+
+  useEffect(() => {
     if (!selected) return;
     const loc = selected.location;
-    setParts(prev => {
-      const next = {
-        ...prev,
-        divisionId: loc.divisionId || prev.divisionId,
-        districtId: loc.districtId || prev.districtId,
-        upazilaId: loc.upazilaId || (loc.type === 'upazila' ? loc.id : prev.upazilaId),
-        policeStationId: loc.type === 'police_station' ? loc.id : prev.policeStationId,
-        policeStationName: loc.type === 'police_station' ? loc.nameBn : prev.policeStationName,
-        cityCorporationId: loc.type === 'city_corporation' ? loc.id : prev.cityCorporationId,
-        unionOrAreaId: loc.type === 'union' ? loc.id : prev.unionOrAreaId,
-        municipalityId: loc.type === 'municipality' ? loc.id : prev.municipalityId,
-        wardId: loc.type === 'ward' ? loc.id : prev.wardId,
-        villageName: loc.type === 'village' ? loc.nameBn : prev.villageName,
-        postOfficeId: loc.type === 'post_office' ? loc.id : prev.postOfficeId,
-        postOfficeName: loc.type === 'post_office' ? loc.nameBn : prev.postOfficeName,
-      };
-      onAddressChange?.(next);
-      return next;
-    });
+    const next: RegistrationAddressParts = {
+      ...parts,
+      divisionId: loc.divisionId || parts.divisionId,
+      districtId: loc.districtId || parts.districtId,
+      upazilaId: loc.type === 'upazila' ? loc.id : (loc.upazilaId || parts.upazilaId),
+      policeStationId: loc.type === 'police_station' ? loc.id : parts.policeStationId,
+      policeStationName: loc.type === 'police_station' ? loc.nameBn : parts.policeStationName,
+      cityCorporationId: loc.type === 'city_corporation' ? loc.id : parts.cityCorporationId,
+      unionOrAreaId: loc.type === 'union' ? loc.id : parts.unionOrAreaId,
+      municipalityId: loc.type === 'municipality' ? loc.id : parts.municipalityId,
+      wardId: loc.type === 'ward' ? loc.id : parts.wardId,
+      wardName: loc.type === 'ward' ? loc.nameBn : parts.wardName,
+      villageName: loc.type === 'village' ? loc.nameBn : parts.villageName,
+      stationName: loc.type === 'village'
+        ? ((loc.nameBn === 'দক্ষিণ হুলাইন' || loc.nameEn === 'South Hulaine') ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট' ? '' : parts.stationName))
+        : parts.stationName,
+    };
+    setParts(next);
+    onAddressChange?.(next);
   }, [selected]);
 
   useEffect(() => {
@@ -93,7 +92,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   useEffect(() => {
     if (!parts.districtId) { setUpazilas([]); setStations([]); setCities([]); return; }
     let cancelled = false;
-    setLoading(v => [...v, 'জেলা-পরবর্তী']);
+    setLoading(v => [...v, 'district']);
     Promise.all([
       api.getLocationChildren(parts.districtId, ['upazila']),
       api.getLocationChildren(parts.districtId, ['police_station']),
@@ -102,7 +101,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
       if (!cancelled) { setUpazilas(u.items); setStations(p.items); setCities(c.items); }
     }).catch(() => {
       if (!cancelled) { setUpazilas([]); setStations([]); setCities([]); }
-    }).finally(() => { if (!cancelled) setLoading(v => v.filter(x => x !== 'জেলা-পরবর্তী')); });
+    }).finally(() => { if (!cancelled) setLoading(v => v.filter(x => x !== 'district')); });
     return () => { cancelled = true; };
   }, [parts.districtId]);
 
@@ -127,17 +126,6 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   }, [parts.cityCorporationId, parts.municipalityId, parts.unionOrAreaId]);
 
   useEffect(() => {
-    const parentIds = [parts.unionOrAreaId, parts.municipalityId, parts.cityCorporationId, parts.upazilaId, parts.districtId].filter(Boolean) as string[];
-    if (!parentIds.length) { setPostOffices([]); return; }
-    let cancelled = false;
-    Promise.all(parentIds.map(id => api.getLocationChildren(id, ['post_office']).catch(() => ({ items: [] as LocationSearchResult[] }))))
-      .then(results => {
-        if (!cancelled) setPostOffices(Array.from(new Map(results.flatMap(r => r.items).map(x => [x.location.id, x])).values()));
-      });
-    return () => { cancelled = true; };
-  }, [parts.unionOrAreaId, parts.municipalityId, parts.cityCorporationId, parts.upazilaId, parts.districtId]);
-
-  useEffect(() => {
     const parentIds = [parts.wardId, parts.unionOrAreaId, parts.municipalityId, parts.cityCorporationId, parts.upazilaId, parts.policeStationId].filter(Boolean) as string[];
     if (!parentIds.length) { setVillages([]); return; }
     let cancelled = false;
@@ -151,8 +139,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   function commit(next: RegistrationAddressParts, item?: LocationSearchResult | null) {
     setParts(next);
     onAddressChange?.(next);
-    const id = next.wardId || next.unionOrAreaId || next.municipalityId || next.cityCorporationId || next.policeStationId || next.upazilaId || next.districtId || next.divisionId;
-    onChange(item || allItems.find(x => x.location.id === id) || null);
+    onChange(item === undefined ? selected : item);
   }
 
   function field(label: string, value: string, items: LocationSearchResult[], disabled: boolean, placeholder: string, pick: (item: LocationSearchResult | null) => void) {
@@ -173,33 +160,29 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   }
 
   return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-    {field('বিভাগ', parts.divisionId, divisions, false, 'সকল বিভাগের নাম থেকে নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
-    {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', postOfficeId: '', postOfficeName: '', villageName: '' }, x))}
-    {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলার নাম নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', unionOrAreaId: '', municipalityId: '', wardId: '', postOfficeId: '', postOfficeName: '', villageName: '' }, x))}
-    {field('থানা', parts.policeStationId, stations, !parts.districtId, 'সংশ্লিষ্ট থানার নাম নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '', policeStationName: x?.location.nameBn || '' }, x))}
-    {field('ইউনিয়ন', parts.unionOrAreaId, unions, !parts.upazilaId, 'সংশ্লিষ্ট ইউনিয়নের নাম নির্বাচন করুন', x => commit({ ...parts, unionOrAreaId: x?.location.id || '', municipalityId: '', wardId: '', villageName: '' }, x))}
-    {field('পৌরসভা', parts.municipalityId || '', municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: x?.location.id || '', wardId: '', villageName: '' }, x))}
-    {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', unionOrAreaId: '', municipalityId: '', wardId: '', villageName: '' }, x))}
-    {field('ওয়ার্ড নম্বর', parts.wardId, wards, !parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId, 'সংশ্লিষ্ট ওয়ার্ড নম্বর নির্বাচন করুন', x => commit({ ...parts, wardId: x?.location.id || '', wardName: x?.location.nameBn || '' }, x))}
-    {field('পোস্ট অফিস', parts.postOfficeId || '', postOffices, !parts.districtId, 'সংশ্লিষ্ট পোস্ট অফিস নির্বাচন করুন', x => commit({ ...parts, postOfficeId: x?.location.id || '', postOfficeName: x?.location.nameBn || '', postOfficeCode: x?.location.code || '' }, null))}
+    {field('বিভাগ', parts.divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
+    {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলা নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('পুলিশ থানা', parts.policeStationId, stations, !parts.districtId, 'সংশ্লিষ্ট পুলিশ থানা নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '', policeStationName: x?.location.nameBn || '' }, x))}
+    {field('ইউনিয়ন', parts.unionOrAreaId, unions, !parts.upazilaId, 'সংশ্লিষ্ট ইউনিয়ন নির্বাচন করুন', x => commit({ ...parts, unionOrAreaId: x?.location.id || '', municipalityId: '', cityCorporationId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('পৌরসভা', parts.municipalityId, municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: '', cityCorporationId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', upazilaId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('ওয়ার্ড', parts.wardId, wards, !parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId, 'সংশ্লিষ্ট ওয়ার্ড নির্বাচন করুন', x => commit({ ...parts, wardId: x?.location.id || '', wardName: x?.location.nameBn || '', localAreaName: '', villageName: '', stationName: '' }, x))}
     <div className="block min-w-0 space-y-1">
       <span className="block text-xs font-semibold text-[#C7DFD4]">গ্রাম / এলাকা</span>
       <select className={cls} value={villages.some(x => x.location.nameBn === parts.villageName) ? villages.find(x => x.location.nameBn === parts.villageName)?.location.id || '' : ''} disabled={!parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId && !parts.upazilaId} onChange={e => {
         const item = villages.find(x => x.location.id === e.target.value);
-        commit({ ...parts, villageName: item?.location.nameBn || '' }, null);
+        const name = item?.location.nameBn || '';
+        commit({ ...parts, villageName: name, stationName: name === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট' ? '' : parts.stationName) }, item || null);
       }}>
         <option value="">তালিকা থেকে গ্রাম/এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
         {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}
       </select>
-      <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
-      <p className="text-[11px] text-[#8BB3A3]">তালিকায় নাম না থাকলেও লিখে ঠিকানা সম্পন্ন করতে পারবেন।</p>
+      <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value, stationName: e.target.value === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট' ? '' : parts.stationName) })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
     </div>
-    {textField('ওয়ার্ড নম্বর (তালিকায় না থাকলে লিখুন)', parts.wardName, value => commit({ ...parts, wardId: '', wardName: value }), 'যেমন: ১ নং ওয়ার্ড')}
-    {textField('এলাকা / পাড়া / মৌজা', parts.localAreaName, value => commit({ ...parts, localAreaName: value }), 'এলাকার নাম লিখুন')}
+    {textField('ওয়ার্ড নম্বর (তালিকায় না থাকলে লিখুন)', parts.wardName, value => commit({ ...parts, wardId: '', wardName: value, localAreaName: '', villageName: '', stationName: '' }), 'যেমন: ১ নং ওয়ার্ড')}
+    {textField('এলাকা / পাড়া / মৌজা', parts.localAreaName, value => commit({ ...parts, localAreaName: value }), 'যেমন: আয়াকুবদণ্ডী')}
     {textField('স্টেশন / বাজার / পরিচিত স্থান', parts.stationName, value => commit({ ...parts, stationName: value }), 'যেমন: নয়াহাট')}
-    {textField('পোস্ট অফিসের নাম (তালিকায় না থাকলে)', parts.postOfficeName || '', value => commit({ ...parts, postOfficeId: '', postOfficeName: value }), 'পোস্ট অফিসের নাম লিখুন')}
-    {textField('পোস্ট কোড (ঐচ্ছিক)', parts.postOfficeCode || '', value => commit({ ...parts, postOfficeCode: value }), 'পোস্ট কোড')}
-    <div className="sm:col-span-2 text-[11px] text-[#8BB3A3]">প্রতিটি তালিকা নির্বাচিত এলাকার অধীনেই দেখানো হয়। যেসব প্রশাসনিক ধাপ কোনো এলাকায় প্রযোজ্য নয়, সেগুলো ঐচ্ছিক।</div>
-    {selected && <button type="button" onClick={() => commit({ ...empty }, null)} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start">ঠিকানা নির্বাচন মুছুন</button>}
+    {selected && <button type="button" onClick={() => { const next = { ...empty }; setParts(next); onAddressChange?.(next); onChange(null); }} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start">ঠিকানা নির্বাচন মুছুন</button>}
   </div>;
 }

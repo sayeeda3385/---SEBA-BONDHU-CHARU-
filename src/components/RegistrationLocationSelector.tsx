@@ -1,164 +1,31 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { LocationSearchResult, LocationType } from '../lib/types';
-
-interface RegistrationLocationSelectorProps {
-  selected: LocationSearchResult | null;
-  onChange: (location: LocationSearchResult | null) => void;
-}
-
-const subdistrictTypes: LocationType[] = ['upazila', 'police_station', 'city_corporation'];
-const localTypes: LocationType[] = ['union', 'municipality', 'ward'];
-
-export function RegistrationLocationSelector({ selected, onChange }: RegistrationLocationSelectorProps) {
-  const [divisions, setDivisions] = useState<LocationSearchResult[]>([]);
-  const [districts, setDistricts] = useState<LocationSearchResult[]>([]);
-  const [subdistricts, setSubdistricts] = useState<LocationSearchResult[]>([]);
-  const [locals, setLocals] = useState<LocationSearchResult[]>([]);
-  const [villages, setVillages] = useState<LocationSearchResult[]>([]);
-  const [divisionId, setDivisionId] = useState('');
-  const [districtId, setDistrictId] = useState('');
-  const [subdistrictId, setSubdistrictId] = useState('');
-  const [localId, setLocalId] = useState('');
-  const [villageId, setVillageId] = useState('');
-  const [loading, setLoading] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading('division');
-    api.getLocationChildren(null, ['division'])
-      .then((res) => { if (!cancelled) setDivisions(res.items); })
-      .catch(() => { if (!cancelled) setDivisions([]); })
-      .finally(() => { if (!cancelled) setLoading(''); });
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    if (!selected) {
-      setDivisionId('');
-      setDistrictId('');
-      setSubdistrictId('');
-      setLocalId('');
-      setVillageId('');
-    }
-  }, [selected]);
-
-  useEffect(() => {
-    if (!divisionId) { setDistricts([]); return; }
-    let cancelled = false;
-    setLoading('district');
-    api.getLocationChildren(divisionId, ['district'])
-      .then((res) => { if (!cancelled) setDistricts(res.items); })
-      .catch(() => { if (!cancelled) setDistricts([]); })
-      .finally(() => { if (!cancelled) setLoading(''); });
-    return () => { cancelled = true; };
-  }, [divisionId]);
-
-  useEffect(() => {
-    if (!districtId) { setSubdistricts([]); return; }
-    let cancelled = false;
-    setLoading('subdistrict');
-    api.getLocationChildren(districtId, subdistrictTypes)
-      .then((res) => { if (!cancelled) setSubdistricts(res.items); })
-      .catch(() => { if (!cancelled) setSubdistricts([]); })
-      .finally(() => { if (!cancelled) setLoading(''); });
-    return () => { cancelled = true; };
-  }, [districtId]);
-
-  useEffect(() => {
-    const parentId = subdistrictId || districtId;
-    if (!parentId) { setLocals([]); return; }
-    let cancelled = false;
-    setLoading('local');
-    api.getLocationChildren(parentId, localTypes)
-      .then((res) => { if (!cancelled) setLocals(res.items); })
-      .catch(() => { if (!cancelled) setLocals([]); })
-      .finally(() => { if (!cancelled) setLoading(''); });
-    return () => { cancelled = true; };
-  }, [districtId, subdistrictId]);
-
-  useEffect(() => {
-    const parentId = localId || subdistrictId || districtId;
-    if (!parentId) { setVillages([]); return; }
-    let cancelled = false;
-    setLoading('village');
-    api.getLocationChildren(parentId, ['village'])
-      .then((res) => { if (!cancelled) setVillages(res.items); })
-      .catch(() => { if (!cancelled) setVillages([]); })
-      .finally(() => { if (!cancelled) setLoading(''); });
-    return () => { cancelled = true; };
-  }, [districtId, subdistrictId, localId]);
-
-  const inputClass = 'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] focus:outline-none focus:border-emerald-400';
-
-  function chooseDivision(item: LocationSearchResult | null) {
-    setDivisionId(item?.location.id || '');
-    setDistrictId(''); setSubdistrictId(''); setLocalId(''); setVillageId('');
-    setDistricts([]); setSubdistricts([]); setLocals([]); setVillages([]);
-    onChange(item);
-  }
-
-  function chooseDistrict(item: LocationSearchResult | null) {
-    setDistrictId(item?.location.id || '');
-    setSubdistrictId(''); setLocalId(''); setVillageId('');
-    setSubdistricts([]); setLocals([]); setVillages([]);
-    onChange(item);
-  }
-
-  function chooseSubdistrict(item: LocationSearchResult | null) {
-    setSubdistrictId(item?.location.id || '');
-    setLocalId(''); setVillageId(''); setLocals([]); setVillages([]);
-    onChange(item);
-  }
-
-  function chooseLocal(item: LocationSearchResult | null) {
-    setLocalId(item?.location.id || '');
-    setVillageId(''); setVillages([]);
-    onChange(item);
-  }
-
-  function chooseVillage(item: LocationSearchResult | null) {
-    setVillageId(item?.location.id || '');
-    onChange(item);
-  }
-
-  function field(
-    key: string,
-    label: string,
-    value: string,
-    options: LocationSearchResult[],
-    disabled: boolean,
-    placeholder: string,
-    handleChange: (item: LocationSearchResult | null) => void,
-  ) {
-    return (
-      <label className="block space-y-1" key={key}>
-        <span className="block text-xs font-semibold text-[#C7DFD4]">{label}</span>
-        <select
-          className={inputClass}
-          value={value}
-          disabled={disabled || loading === key}
-          onChange={(event) => handleChange(options.find((item) => item.location.id === event.target.value) || null)}
-        >
-          <option value="">{loading === key ? 'লোড হচ্ছে...' : placeholder}</option>
-          {options.map((item) => (
-            <option key={item.location.id} value={item.location.id}>
-              {item.location.nameBn}{item.typeLabelBn && key === 'subdistrict' ? ` — ${item.typeLabelBn}` : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {field('division', 'বিভাগ', divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', chooseDivision)}
-      {field('district', 'জেলা', districtId, districts, !divisionId, 'জেলা নির্বাচন করুন', chooseDistrict)}
-      {field('subdistrict', 'উপজেলা / থানা / সিটি কর্পোরেশন', subdistrictId, subdistricts, !districtId, 'উপজেলা / থানা নির্বাচন করুন', chooseSubdistrict)}
-      {field('local', 'ইউনিয়ন / পৌরসভা / ওয়ার্ড', localId, locals, !subdistrictId && !districtId, 'ইউনিয়ন / পৌরসভা / ওয়ার্ড নির্বাচন করুন', chooseLocal)}
-      {field('village', 'গ্রাম (তালিকা থেকে নির্বাচন করুন)', villageId, villages, !localId && !subdistrictId && !districtId, 'গ্রাম নির্বাচন করুন', chooseVillage)}
-      {selected && <button type="button" onClick={() => onChange(null)} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start self-end">ঠিকানা নির্বাচন মুছুন</button>}
-    </div>
-  );
+import type { LocationSearchResult } from '../lib/types';
+export interface RegistrationAddressParts {divisionId:string;districtId:string;upazilaId:string;policeStationId:string;cityCorporationId:string;unionOrAreaId:string;wardId:string;villageName:string}
+interface Props {selected:LocationSearchResult|null;onChange:(location:LocationSearchResult|null)=>void;onAddressChange?:(parts:RegistrationAddressParts)=>void}
+const empty:RegistrationAddressParts={divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''};
+export function RegistrationLocationSelector({selected,onChange,onAddressChange}:Props){
+ const [parts,setParts]=useState(empty),[divisions,setDivisions]=useState<LocationSearchResult[]>([]),[districts,setDistricts]=useState<LocationSearchResult[]>([]),[upazilas,setUpazilas]=useState<LocationSearchResult[]>([]),[stations,setStations]=useState<LocationSearchResult[]>([]),[cities,setCities]=useState<LocationSearchResult[]>([]),[locals,setLocals]=useState<LocationSearchResult[]>([]),[wards,setWards]=useState<LocationSearchResult[]>([]),[villages,setVillages]=useState<LocationSearchResult[]>([]),[loading,setLoading]=useState('');
+ useEffect(()=>{let stop=false;setLoading('division');api.getLocationChildren(null,['division']).then(r=>{if(!stop)setDivisions(r.items)}).catch(()=>{if(!stop)setDivisions([])}).finally(()=>{if(!stop)setLoading('')});return()=>{stop=true}},[]);
+ useEffect(()=>{if(!selected){setParts(empty);onAddressChange?.(empty)}},[selected]);
+ useEffect(()=>{if(!parts.divisionId){setDistricts([]);return}let stop=false;setLoading('district');api.getLocationChildren(parts.divisionId,['district']).then(r=>{if(!stop)setDistricts(r.items)}).catch(()=>{if(!stop)setDistricts([])}).finally(()=>{if(!stop)setLoading('')});return()=>{stop=true}},[parts.divisionId]);
+ useEffect(()=>{if(!parts.districtId){setUpazilas([]);setStations([]);setCities([]);return}let stop=false;setLoading('districtChildren');Promise.all([api.getLocationChildren(parts.districtId,['upazila']),api.getLocationChildren(parts.districtId,['police_station']),api.getLocationChildren(parts.districtId,['city_corporation'])]).then(([u,p,c])=>{if(!stop){setUpazilas(u.items);setStations(p.items);setCities(c.items)}}).catch(()=>{if(!stop){setUpazilas([]);setStations([]);setCities([])}}).finally(()=>{if(!stop)setLoading('')});return()=>{stop=true}},[parts.districtId]);
+ useEffect(()=>{if(!parts.upazilaId){setLocals([]);return}let stop=false;api.getLocationChildren(parts.upazilaId,['union','municipality']).then(r=>{if(!stop)setLocals(r.items)}).catch(()=>{if(!stop)setLocals([])});return()=>{stop=true}},[parts.upazilaId]);
+ useEffect(()=>{const p=parts.cityCorporationId||parts.unionOrAreaId;if(!p){setWards([]);return}let stop=false;api.getLocationChildren(p,['ward']).then(r=>{if(!stop)setWards(r.items)}).catch(()=>{if(!stop)setWards([])});return()=>{stop=true}},[parts.cityCorporationId,parts.unionOrAreaId]);
+ useEffect(()=>{const p=parts.wardId||parts.unionOrAreaId||parts.policeStationId||parts.upazilaId;if(!p){setVillages([]);return}let stop=false;api.getLocationChildren(p,['village']).then(r=>{if(!stop)setVillages(r.items)}).catch(()=>{if(!stop)setVillages([])});return()=>{stop=true}},[parts.upazilaId,parts.policeStationId,parts.unionOrAreaId,parts.wardId]);
+ const cls='w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] focus:outline-none focus:border-emerald-400 disabled:opacity-50';
+ function commit(next:RegistrationAddressParts,item?:LocationSearchResult|null){setParts(next);onAddressChange?.(next);const id=next.wardId||next.unionOrAreaId||next.cityCorporationId||next.policeStationId||next.upazilaId||next.districtId||next.divisionId;onChange(item||[...wards,...locals,...cities,...stations,...upazilas,...districts,...divisions].find(x=>x.location.id===id)||null)}
+ function field(key:string,label:string,value:string,items:LocationSearchResult[],disabled:boolean,placeholder:string,pick:(x:LocationSearchResult|null)=>void){return <label key={key} className="block space-y-1"><span className="block text-xs font-semibold text-[#C7DFD4]">{label}</span><select className={cls} value={value} disabled={disabled||loading===key||loading==='districtChildren'} onChange={e=>pick(items.find(x=>x.location.id===e.target.value)||null)}><option value="">{loading===key?'লোড হচ্ছে...':placeholder}</option>{items.map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}</select></label>}
+ return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ {field('division','বিভাগ',parts.divisionId,divisions,false,'বিভাগ নির্বাচন করুন',x=>commit({...empty,divisionId:x?.location.id||''},x))}
+ {field('district','জেলা',parts.districtId,districts,!parts.divisionId,'আগে বিভাগ নির্বাচন করুন',x=>commit({...parts,districtId:x?.location.id||'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''},x))}
+ {field('upazila','উপজেলা',parts.upazilaId,upazilas,!parts.districtId,'আগে জেলা নির্বাচন করুন',x=>commit({...parts,upazilaId:x?.location.id||'',unionOrAreaId:'',wardId:'',villageName:''},x))}
+ {field('station','পুলিশ থানা',parts.policeStationId,stations,!parts.districtId,'জেলা নির্বাচন করে থানা বাছুন',x=>commit({...parts,policeStationId:x?.location.id||''},x))}
+ {field('city','সিটি কর্পোরেশন',parts.cityCorporationId,cities,!parts.districtId,'প্রযোজ্য হলে নির্বাচন করুন',x=>commit({...parts,cityCorporationId:x?.location.id||'',unionOrAreaId:'',wardId:'',villageName:''},x))}
+ {field('union','ইউনিয়ন / পৌরসভা',parts.unionOrAreaId,locals,!parts.upazilaId,'আগে উপজেলা নির্বাচন করুন',x=>commit({...parts,unionOrAreaId:x?.location.id||'',wardId:'',villageName:''},x))}
+ {field('ward','ওয়ার্ড',parts.wardId,wards,!parts.unionOrAreaId&&!parts.cityCorporationId,'ইউনিয়ন/সিটি কর্পোরেশন নির্বাচন করুন',x=>commit({...parts,wardId:x?.location.id||''},x))}
+ {field('village','গ্রাম / মহল্লা',parts.villageName,villages,!parts.unionOrAreaId&&!parts.policeStationId&&!parts.upazilaId&&!parts.wardId,'প্রযোজ্য হলে নির্বাচন করুন',x=>commit({...parts,villageName:x?.location.nameBn||''},x))}
+ <label className="block space-y-1"><span className="block text-xs font-semibold text-[#C7DFD4]">গ্রাম / স্থানীয় এলাকার নাম (তালিকায় না থাকলে লিখুন)</span><input className={cls} value={parts.villageName} onChange={e=>{const n={...parts,villageName:e.target.value};setParts(n);onAddressChange?.(n)}} placeholder="গ্রাম বা মহল্লার নাম লিখুন"/></label>
+ {selected&&<button type="button" onClick={()=>{setParts(empty);onAddressChange?.(empty);onChange(null)}} className="text-xs text-emerald-300 underline underline-offset-2 justify-self-start self-end">ঠিকানা নির্বাচন মুছুন</button>}
+ </div>
 }

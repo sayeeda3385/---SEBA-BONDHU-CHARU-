@@ -142,7 +142,7 @@ export function BookingWorkspace({
     try {
       const linkedTicket = [...complaintTickets].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
       if (linkedTicket) {
-        if (currentUser.role === 'admin' || currentUser.role === 'super_admin') {
+        if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) {
           const result = await api.adminReplyComplaint(linkedTicket.id, newMsg.trim(), 'in_review');
           setComplaintTickets((items) => items.map((ticket) => ticket.id === linkedTicket.id ? result.ticket : ticket));
         } else {

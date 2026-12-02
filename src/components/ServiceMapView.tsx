@@ -58,6 +58,7 @@ export function ServiceMapView({
   userCoords,
 }: ServiceMapViewProps) {
   const [focusId, setFocusId] = useState(providers[0]?.id || '');
+  const [hasUserFocused, setHasUserFocused] = useState(false);
   const [leafletReady, setLeafletReady] = useState(() => typeof window !== 'undefined' && Boolean(window.L));
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
@@ -100,6 +101,7 @@ export function ServiceMapView({
 
   // Keep focus valid when a search replaces the provider result set.
   useEffect(() => {
+    setHasUserFocused(false);
     if (focused && focused.id !== focusId) setFocusId(focused.id);
     if (!providers.length && focusId) setFocusId('');
   }, [providers, focused?.id, focusId]);
@@ -127,7 +129,7 @@ export function ServiceMapView({
       marker.bindPopup(
         `<strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')}<br/>${safePopupText(provider.addressBn || '')}<br/><small>${precision}</small>`
       );
-      marker.on('click', () => setFocusId(provider.id));
+      marker.on('click', () => { setFocusId(provider.id); setHasUserFocused(true); });
       markers.push({ id: provider.id, marker });
     });
 
@@ -138,7 +140,7 @@ export function ServiceMapView({
     }
 
     const focusedMarker = markers.find((entry) => entry.id === focused?.id);
-    if (focusedMarker) {
+    if (markers.length && hasUserFocused && focusedMarker) {
       map.setView(focusedMarker.marker.getLatLng(), 16);
       focusedMarker.marker.openPopup();
     } else if (markers.length) {
@@ -163,7 +165,7 @@ export function ServiceMapView({
       map.remove();
       if (mapRef.current === map) mapRef.current = null;
     };
-  }, [leafletReady, providers, categories, focused?.id, userCoords]);
+  }, [leafletReady, providers, categories, focused?.id, userCoords, hasUserFocused]);
 
   function handleFullscreen() {
     const target = mapContainerRef.current;
@@ -220,7 +222,7 @@ export function ServiceMapView({
               <button
                 key={provider.id}
                 type="button"
-                onClick={() => setFocusId(provider.id)}
+                onClick={() => { setFocusId(provider.id); setHasUserFocused(true); }}
                 className={`w-full text-left p-3 rounded-xl border ${focused?.id === provider.id ? 'border-emerald-400 bg-[#164331]' : 'border-[#245C47] bg-[#081D16]'}`}
               >
                 <b className="text-white text-sm">{provider.displayName}</b>

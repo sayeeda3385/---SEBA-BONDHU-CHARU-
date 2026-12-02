@@ -231,6 +231,51 @@ export function matchesServiceLocationFilter(
   return providerMode === 'both';
 }
 
+export function resolveProviderMapCoordinates(
+  provider: ProviderProfile,
+  locations: BangladeshLocation[]
+): { lat: number | null; lng: number | null; precision: 'exact' | 'area' } {
+  const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
+    typeof lat === 'number' && typeof lng === 'number' &&
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93 &&
+    lat !== 0 && lng !== 0;
+
+  const locationIds = [
+    provider.wardId,
+    provider.unionOrAreaId,
+    provider.municipalityId,
+    provider.cityCorporationId,
+    provider.policeStationId,
+    provider.upazilaId,
+    provider.districtId,
+    provider.divisionId,
+    ...(provider.serviceAreaIds || []),
+  ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const areaLocation = locationIds
+    .map((id) => locations.find((location) => location.id === id))
+    .find((location) => Boolean(location && isValid(location.lat, location.lng)));
+
+  const currentIsValid = isValid(provider.lat, provider.lng);
+  const looksLikeLegacyDhakaDefault = currentIsValid &&
+    Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
+    Math.abs((provider.lng as number) - 90.4125) < 0.0002;
+  const areaIsDhaka = Boolean(areaLocation &&
+    /dhaka|ঢাকা/i.test(`${areaLocation.nameBn} ${areaLocation.nameEn}`));
+
+  if (currentIsValid && !(looksLikeLegacyDhakaDefault && areaLocation && !areaIsDhaka)) {
+    return {
+      lat: provider.lat,
+      lng: provider.lng,
+      precision: provider.mapLocationPrecision || 'exact',
+    };
+  }
+  if (areaLocation) {
+    return { lat: areaLocation.lat, lng: areaLocation.lng, precision: 'area' };
+  }
+  return { lat: null, lng: null, precision: 'area' };
+}
+
 export function isProviderInLocationScope(
   provider: ProviderProfile,
   location: BangladeshLocation

@@ -118,6 +118,8 @@ export interface UserAccount {
   cityCorporationId?: string | null;
   unionOrAreaId?: string | null;
   wardId?: string | null;
+  wardName?: string;
+  localAreaName?: string;
   villageName?: string;
   stationName?: string;
   postOfficeName?: string;

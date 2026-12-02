@@ -101,6 +101,7 @@ export const api = {
   // Auth (No OTP)
   register: (body: {
     fullName: string;
+    shopName?: string;
     profileImageUrl?: string;
     phone: string;
     password: string;

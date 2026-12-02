@@ -2484,22 +2484,45 @@ function repairVerifiedLocationEntityMismatches() {
       console.log(`[location-migration] Corrected ${id} from ward to union; preserved its ID and parent.`);
     }
   }
-  // Habilas Dwip's Ward 1 is confirmed by the Union Parishad's own project register.
+  // Habilas Dwip Ward 1 is confirmed by the Union Parishad's own project register.
   const habilasUnion = db.locations.find((item) => item.id === 'uni-habilasdwip');
-  let habilasWard1 = db.locations.find((item) => item.id === 'ward-habilas-01');
+  const preferredHabilasWard1 = db.locations.find((item) => item.id === 'ward-habilasdwip-01');
+  const provisionalHabilasWard1 = db.locations.find((item) => item.id === 'ward-habilas-01');
+  let habilasWard1 = preferredHabilasWard1 || provisionalHabilasWard1;
   if (habilasUnion && !habilasWard1) {
     habilasWard1 = {
-      id: 'ward-habilas-01', type: 'ward', nameBn: '১ নং ওয়ার্ড', nameEn: 'Ward 1',
+      id: 'ward-habilasdwip-01', type: 'ward', nameBn: '১ নং ওয়ার্ড', nameEn: 'Ward 1',
       parentId: habilasUnion.id, divisionId: habilasUnion.divisionId, districtId: habilasUnion.districtId,
       upazilaId: habilasUnion.upazilaId, aliases: ['ওয়ার্ড ১','১ নং ওয়ার্ড','Ward No. 1'],
-      code: 'WARD-CTG-PAT-HAB-01', lat: habilasUnion.lat, lng: habilasUnion.lng, status: 'active',
+      code: 'WARD-HAB-01', lat: habilasUnion.lat, lng: habilasUnion.lng, status: 'active',
     };
     db.locations.push(habilasWard1);
     changed = true;
     console.log('[location-migration] Added Habilas Dwip Ward 1 using the Union Parishad ward reference.');
   }
+  if (habilasUnion && habilasWard1 && habilasWard1.parentId !== habilasUnion.id) {
+    habilasWard1.parentId = habilasUnion.id;
+    changed = true;
+  }
+  if (preferredHabilasWard1 && provisionalHabilasWard1 && preferredHabilasWard1.id !== provisionalHabilasWard1.id) {
+    for (const child of db.locations) if (child.parentId === provisionalHabilasWard1.id) child.parentId = preferredHabilasWard1.id;
+    for (const user of db.users) {
+      if (user.locationId === provisionalHabilasWard1.id) user.locationId = preferredHabilasWard1.id;
+      if (user.wardId === provisionalHabilasWard1.id) user.wardId = preferredHabilasWard1.id;
+    }
+    for (const provider of db.providers) {
+      if (provider.wardId === provisionalHabilasWard1.id) provider.wardId = preferredHabilasWard1.id;
+      if (Array.isArray(provider.serviceAreaIds)) provider.serviceAreaIds = provider.serviceAreaIds.map((id) => id === provisionalHabilasWard1.id ? preferredHabilasWard1.id : id);
+    }
+    for (const booking of db.bookings) if (booking.locationId === provisionalHabilasWard1.id) booking.locationId = preferredHabilasWard1.id;
+    const duplicateIndex = db.locations.findIndex((item) => item.id === provisionalHabilasWard1.id);
+    if (duplicateIndex >= 0) db.locations.splice(duplicateIndex, 1);
+    habilasWard1 = preferredHabilasWard1;
+    changed = true;
+    console.log('[location-migration] Consolidated duplicate Ward 1 into the original permanent location ID.');
+  }
   const southHulaine = db.locations.find((item) => item.id === 'village-south-hulaine');
-  if (habilasWard1 && southHulaine && southHulaine.parentId === 'uni-habilasdwip') {
+  if (habilasWard1 && southHulaine && (southHulaine.parentId === 'uni-habilasdwip' || southHulaine.parentId === 'ward-habilas-01')) {
     southHulaine.parentId = habilasWard1.id;
     changed = true;
     console.log('[location-migration] Linked South Hulaine village to Habilas Dwip Ward 1; preserved its ID.');
@@ -2517,7 +2540,7 @@ function repairVerifiedLocationEntityMismatches() {
   if (changed) {
     // Recalculate cached ancestors for descendants while preserving every location ID and reference.
     const byId = new Map(db.locations.map((item) => [item.id, item]));
-    const affected = new Set<string>(['bd-area-1322','bd-area-3592','bd-area-4229','bd-area-4296','ward-jamalkhan','ward-habilas-01','village-south-hulaine']);
+    const affected = new Set<string>(['bd-area-1322','bd-area-3592','bd-area-4229','bd-area-4296','ward-jamalkhan','ward-habilasdwip-01','ward-habilas-01','village-south-hulaine']);
     let expanded = true;
     while (expanded) {
       expanded = false;

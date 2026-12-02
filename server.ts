@@ -1002,12 +1002,14 @@ export function createApp() {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const mapPoint = resolveProviderMapCoordinates(provider, db.locations);
+    const publicProvider = { ...provider, lat: mapPoint.lat, lng: mapPoint.lng, mapLocationPrecision: mapPoint.precision };
     const allProviderReviews = db.reviews.filter((r) => r.providerId === provider.id);
     const stats = calculateProviderRatingStats(allProviderReviews);
     const reviews = allProviderReviews
       .filter((r) => r.moderationStatus === 'approved')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    res.json({ provider, reviews, ratingDistribution: stats.distribution });
+    res.json({ provider: publicProvider, reviews, ratingDistribution: stats.distribution });
   });
 
   app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {

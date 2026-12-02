@@ -26,7 +26,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
-  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
+  const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:'',stationName:''});
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -115,6 +115,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         unionOrAreaId: addressParts.unionOrAreaId || null,
         wardId: addressParts.wardId || null,
         villageName: addressParts.villageName.trim(),
+        stationName: addressParts.stationName.trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,

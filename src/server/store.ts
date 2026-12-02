@@ -212,6 +212,31 @@ export async function initializePersistentStore(): Promise<void> {
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 
+    // Restore the known disputed booking ticket if it is missing from the canonical Preview state.
+    // This startup migration is idempotent and preserves all existing booking/customer history.
+    const disputedBooking = cachedState.bookings.find((booking) => booking.id === 'bk-7c90d7' && booking.status === 'disputed');
+    const existingDisputeTicket = cachedState.complaints.find((ticket) => ticket.id === 'cmp-dispute-bk-7c90d7');
+    if (disputedBooking && !existingDisputeTicket) {
+      const customer = cachedState.users.find((user) => user.id === disputedBooking.customerId);
+      const now = new Date().toISOString();
+      cachedState.complaints.unshift({
+        id: 'cmp-dispute-bk-7c90d7',
+        ticketNo: 'SBC-2026-DISPUTE-7C90D7',
+        customerName: customer?.fullName || 'গ্রাহক',
+        phoneNormalized: customer?.phoneNormalized || '',
+        bookingId: disputedBooking.id,
+        subject: 'বুকিং বিরোধ নিষ্পত্তি — ইলেকট্রিক ওয়ারিং',
+        message: 'বুকিংটি বিরোধপূর্ণ (disputed) অবস্থায় রয়েছে। গ্রাহকের অভিযোগ: ওয়ারিংয়ের লাইন ঠিক করতে হবে। বুকিংয়ের বর্তমান অবস্থা ও সংশ্লিষ্ট কোটেশন/কাজের ইতিহাস যাচাই করে প্রশাসনিক সিদ্ধান্ত দেওয়ার অনুরোধ করা হচ্ছে।',
+        status: 'open',
+        replies: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      persistDb();
+      await flushPersistentStore();
+      console.log('Restored missing dispute ticket SBC-2026-DISPUTE-7C90D7.');
+    }
+
     // Add newly introduced built-in locations to an existing Preview database.
     // This is deliberately additive: existing/admin-managed locations are never overwritten or deleted.
     const existingLocationIds = new Set(cachedState.locations.map((location) => location.id));

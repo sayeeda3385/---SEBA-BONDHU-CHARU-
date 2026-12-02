@@ -253,6 +253,7 @@ export function ProviderDetailModal({
           <div className="lg:col-span-2 space-y-5">
             <div className="space-y-2">
               <h3 className="text-sm font-bold text-[#F1F7F4]">পরিচিতি ও দক্ষতা</h3>
+              {provider.entityKind === 'shop' && provider.ownerName && <p className="text-xs text-[#9CC0B1]">প্রতিষ্ঠান / দোকান মালিক: <span className="font-semibold text-[#E8F3EE]">{provider.ownerName}</span></p>}
               <p className="text-sm text-[#C7DFD4] leading-relaxed">{provider.bioBn}</p>
               {provider.skills.length > 0 && (
                 <div className="text-xs text-[#6EE7B7] pt-1">

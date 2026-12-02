@@ -265,7 +265,23 @@ export async function runGroundedAiAssistant(params: {
             },
           },
         });
-      if (intentResult.response.text) intent = { ...fallbackIntent, ...JSON.parse(intentResult.response.text) };
+      if (intentResult.response.text) {
+        const modelIntent = JSON.parse(intentResult.response.text) as Partial<ExtractedSearchIntent>;
+        intent = {
+          ...fallbackIntent,
+          ...modelIntent,
+          categorySlugs: [...new Set([
+            ...fallbackIntent.categorySlugs,
+            ...(Array.isArray(modelIntent.categorySlugs) ? modelIntent.categorySlugs : []),
+          ])],
+          locationQuery: modelIntent.locationQuery || fallbackIntent.locationQuery,
+        };
+        const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
+        if (intent.categorySlugs.length > 0 || transportRequest) {
+          intent.needsClarification = false;
+          intent.clarifyingQuestions = [];
+        }
+      }
       aiUsed = true;
     } catch {
       intent = fallbackIntent;

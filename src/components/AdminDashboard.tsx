@@ -336,7 +336,7 @@ export function AdminDashboard({
     if (!wrkSelectedLocation) { setError('বিভাগ থেকে গ্রাম পর্যন্ত ঠিকানা নির্বাচন করুন।'); return; }
     if (!wrkAddr.trim()) { setError('বিস্তারিত ঠিকানা লিখুন।'); return; }
     try {
-      const fullAddress = [wrkSelectedLocation.displayBn, wrkAddressParts.policeStationName ? `থানা: ${wrkAddressParts.policeStationName}` : '', wrkAddressParts.postOfficeName ? `পোস্ট অফিস: ${wrkAddressParts.postOfficeName}` : '', wrkAddressParts.villageName ? `গ্রাম/এলাকা: ${wrkAddressParts.villageName}` : '', wrkAddressParts.localAreaName ? `পাড়া/মহল্লা: ${wrkAddressParts.localAreaName}` : '', wrkAddressParts.wardName ? `ওয়ার্ড: ${wrkAddressParts.wardName}` : '', wrkAddressParts.stationName ? `স্টেশন/বাজার: ${wrkAddressParts.stationName}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
+      const fullAddress = [wrkSelectedLocation.displayBn, wrkAddressParts.policeStationName ? `থানা: ${wrkAddressParts.policeStationName}` : '', wrkAddressParts.villageName ? `গ্রাম/এলাকা: ${wrkAddressParts.villageName}` : '', wrkAddressParts.localAreaName ? `পাড়া/মহল্লা: ${wrkAddressParts.localAreaName}` : '', wrkAddressParts.wardName ? `ওয়ার্ড: ${wrkAddressParts.wardName}` : '', wrkAddressParts.stationName ? `স্টেশন/বাজার: ${wrkAddressParts.stationName}` : '', wrkAddr.trim()].filter(Boolean).join(' · ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
@@ -357,7 +357,7 @@ export function AdminDashboard({
       setWrkPhone('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
-      setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
+      setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
       setWrkRate('');
       setWrkSkills('');
       setNotice(
@@ -812,7 +812,7 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা *</span>

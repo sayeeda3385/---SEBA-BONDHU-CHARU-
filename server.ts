@@ -22,6 +22,7 @@ import type {
   BookingStatus,
   ComplaintTicket,
   LocationType,
+  BangladeshLocation,
   NoticeItem,
   NoticePriority,
   PasswordResetRequest,
@@ -167,7 +168,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, unionOrAreaId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -215,7 +216,9 @@ export function createApp() {
       districtId: typeof districtId === 'string' ? districtId : null,
       upazilaId: typeof upazilaId === 'string' ? upazilaId : null,
       policeStationId: typeof policeStationId === 'string' ? policeStationId : null,
+      cityCorporationId: typeof cityCorporationId === 'string' ? cityCorporationId : null,
       unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
+      wardId: typeof wardId === 'string' ? wardId : null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0, 160) : '',
       postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
       postOfficeCode: typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0, 20) : '',
@@ -673,12 +676,11 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.get('/api/locations/hierarchy', (_req, res) => {
+  app.get('/api/locations/hierarchy', (req, res) => {
     const db = getDb();
     const map = new Map(db.locations.map((l) => [l.id, l]));
-    res.json({
-      items: db.locations.filter((l) => l.status === 'active').map((l) => formatLocationResult(l, map)),
-    });
+    const includeAll = req.query.include_all === '1' && isAdminRole(getAuthContext(req)?.role || 'customer');
+    res.json({ items: db.locations.filter((l) => includeAll || l.status === 'active').map((l) => formatLocationResult(l, map)) });
   });
 
   // ---------------------------------------------------------------------------
@@ -2198,71 +2200,40 @@ export function createApp() {
   });
 
   // Admin Location Management
-  app.post('/api/admin/locations', requireAdmin, (req: AuthedRequest, res) => {
-    const { type, nameBn, nameEn, parentId, aliases, lat, lng } = req.body || {};
-    if (!type || !nameBn || !nameEn) {
-      return res.status(400).json({ error: 'লোকেশনের ধরন, বাংলা নাম ও ইংরেজি নাম দিন।' });
-    }
-    const db = getDb();
-    const parent = parentId ? db.locations.find((l) => l.id === parentId) : null;
-    const duplicate = db.locations.find(
-      (l) =>
-        l.type === type &&
-        l.parentId === (parent?.id || null) &&
-        normalizeSearchText(l.nameEn) === normalizeSearchText(String(nameEn))
-    );
-    if (duplicate) {
-      return res.status(409).json({ error: 'এই parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।' });
-    }
-
-    const loc = {
-      id: `loc-${crypto.randomUUID().slice(0, 6)}`,
-      type: type as LocationType,
-      nameBn: String(nameBn).trim(),
-      nameEn: String(nameEn).trim(),
-      parentId: parent?.id || null,
-      divisionId: parent?.divisionId || (type === 'division' ? null : 'div-ctg'),
-      districtId: parent?.districtId || (parent?.type === 'district' ? parent.id : null),
-      upazilaId: parent?.upazilaId || (parent?.type === 'upazila' ? parent.id : null),
-      aliases: Array.isArray(aliases)
-        ? aliases
-        : String(aliases || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-      code: `BD-${Math.floor(1000 + Math.random() * 9000)}`,
-      lat: Number(lat) || parent?.lat || 23.8103,
-      lng: Number(lng) || parent?.lng || 90.4125,
-      status: 'active' as const,
-    };
-    db.locations.push(loc);
-    appendAuditLog({
-      actorId: req.authUser!.userId,
-      actorName: req.authUser!.fullName,
-      actorRole: req.authUser!.role,
-      action: 'LOCATION_ADDED',
-      entity: 'location',
-      entityId: loc.id,
-      summary: `Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`,
-    });
-    res.status(201).json({ location: loc });
+const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],district:['division'],upazila:['district'],police_station:['district'],union:['upazila'],municipality:['upazila'],city_corporation:['district'],ward:['union','municipality','city_corporation'],village:['union','municipality','ward','police_station','upazila'],post_office:['district','upazila','union']};
+  const validLocationTypes=Object.keys(locationParentTypes) as LocationType[];
+  const resolveLocationAncestors=(db:ReturnType<typeof getDb>,parent:BangladeshLocation|null)=>{
+    let cursor=parent;let divisionId:string|null=null,districtId:string|null=null,upazilaId:string|null=null;const seen=new Set<string>();
+    while(cursor&&!seen.has(cursor.id)){seen.add(cursor.id);if(cursor.type==='division')divisionId=cursor.id;if(cursor.type==='district')districtId=cursor.id;if(cursor.type==='upazila')upazilaId=cursor.id;cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
+    return {divisionId,districtId,upazilaId};
+  };
+  app.post('/api/admin/locations',requireAdmin,(req:AuthedRequest,res)=>{
+    const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
+    if(!validLocationTypes.includes(type))return res.status(400).json({error:'সঠিক লোকেশন Entity নির্বাচন করুন।'});
+    if(!String(nameBn||'').trim()||!String(nameEn||'').trim())return res.status(400).json({error:'বাংলা ও ইংরেজি নাম আবশ্যক।'});
+    const db=getDb(),parent=parentId?db.locations.find(l=>l.id===parentId)||null:null,expected=locationParentTypes[type as LocationType];
+    if(expected.length&&(!parent||!expected.includes(parent.type)))return res.status(400).json({error:`${type} Entity-এর জন্য সঠিক Parent নির্বাচন করুন: ${expected.join(', ')}`});
+    if(!expected.length&&parent)return res.status(400).json({error:'বিভাগের কোনো Parent থাকবে না।'});
+    const duplicate=db.locations.find(l=>l.type===type&&l.parentId===(parent?.id||null)&&normalizeSearchText(l.nameEn)===normalizeSearchText(String(nameEn)));
+    if(duplicate)return res.status(409).json({error:'এই Parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।'});
+    const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):parent?.lat??0,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):parent?.lng??0,status:'active'};
+    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});res.status(201).json({location:loc});
+  });
+  app.put('/api/admin/locations/:id',requireAdmin,(req:AuthedRequest,res)=>{
+    const db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
+    const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};const nextType=(type??loc.type) as LocationType;
+    if(!validLocationTypes.includes(nextType))return res.status(400).json({error:'Invalid location type'});
+    const nextParentId=parentId===undefined?loc.parentId:(parentId||null),parent=nextParentId?db.locations.find(x=>x.id===nextParentId)||null:null,expected=locationParentTypes[nextType],hierarchyChanged=nextType!==loc.type||nextParentId!==loc.parentId;
+    if(hierarchyChanged&&expected.length&&(!parent||!expected.includes(parent.type)))return res.status(400).json({error:`${nextType} Entity-এর জন্য সঠিক Parent নির্বাচন করুন: ${expected.join(', ')}`});
+    if(hierarchyChanged&&!expected.length&&parent)return res.status(400).json({error:'বিভাগের কোনো Parent থাকবে না।'});
+    let cursor=parent;const seen=new Set<string>([loc.id]);while(cursor){if(seen.has(cursor.id))return res.status(400).json({error:'Parent পরিবর্তনে circular hierarchy তৈরি হবে।'});seen.add(cursor.id);cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
+    loc.type=nextType;if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();if(code!==undefined)loc.code=String(code).trim();loc.parentId=parent?.id||null;Object.assign(loc,resolveLocationAncestors(db,parent));
+    if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined&&Number.isFinite(Number(lat)))loc.lat=Number(lat);if(lng!==undefined&&Number.isFinite(Number(lng)))loc.lng=Number(lng);
+    const descendants=new Set<string>([loc.id]);let changed=true;while(changed){changed=false;for(const child of db.locations){if(child.parentId&&descendants.has(child.parentId)&&!descendants.has(child.id)){descendants.add(child.id);Object.assign(child,resolveLocationAncestors(db,db.locations.find(x=>x.id===child.parentId)||null));changed=true;}}}
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});res.json({location:loc});
   });
 
-  app.put('/api/admin/locations/:id', requireAdmin, (req:AuthedRequest,res)=>{
-    const db=getDb(), loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
-    const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};
-    if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();
-    const validLocationTypes=['division','district','upazila','police_station','union','municipality','city_corporation','ward','village','post_office'];
-    if(type!==undefined){if(!validLocationTypes.includes(type))return res.status(400).json({error:'Invalid location type'});loc.type=type;}
-    if(code!==undefined)loc.code=String(code).trim();
-    if(parentId!==undefined){const parent=parentId?db.locations.find(x=>x.id===parentId):null;if(parentId&&!parent)return res.status(400).json({error:'Parent location missing'});loc.parentId=parent?.id||null;loc.divisionId=parent?.divisionId||loc.divisionId;loc.districtId=parent?.districtId||(parent?.type==='district'?parent.id:loc.districtId);loc.upazilaId=parent?.upazilaId||(parent?.type==='upazila'?parent.id:null);}
-    if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases:String(aliases).split(',').map(x=>x.trim()).filter(Boolean);
-    if(status==='active'||status==='inactive')loc.status=status;
-    if(lat!==undefined)loc.lat=Number(lat)||loc.lat;if(lng!==undefined)loc.lng=Number(lng)||loc.lng;
-    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});
-    res.json({location:loc});
-  });
-  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+    app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((c) => c.id === req.params.id);

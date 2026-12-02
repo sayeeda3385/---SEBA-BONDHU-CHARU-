@@ -1672,15 +1672,52 @@ export function createApp() {
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
-  // Admin-only review queue: never depend on public discovery/search filters.
+  // Admin-only review queue. Backfill unassigned pending records to the least-loaded active Admin.
+  // Super Admin always sees every pending record, including records assigned to another reviewer.
   app.get('/api/admin/providers/pending-review', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const actor = req.authUser!;
+    const activeAdmins = db.users.filter((user) =>
+      user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt
+    );
+    const openCounts = new Map<string, number>();
+    for (const admin of activeAdmins) openCounts.set(admin.id, 0);
+    for (const provider of db.providers) {
+      if (provider.verificationStatus === 'pending_review' && provider.reviewAssignedToUserId && openCounts.has(provider.reviewAssignedToUserId)) {
+        openCounts.set(provider.reviewAssignedToUserId, (openCounts.get(provider.reviewAssignedToUserId) || 0) + 1);
+      }
+    }
+    let assignmentsChanged = false;
+    const unassigned = db.providers
+      .filter((provider) => provider.verificationStatus === 'pending_review' && !provider.reviewAssignedToUserId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    for (const provider of unassigned) {
+      const reviewer = [...activeAdmins].sort((a, b) =>
+        (openCounts.get(a.id) || 0) - (openCounts.get(b.id) || 0) || a.createdAt.localeCompare(b.createdAt)
+      )[0];
+      if (!reviewer) break;
+      provider.reviewAssignedToUserId = reviewer.id;
+      provider.reviewAssignedToName = reviewer.fullName;
+      provider.reviewAssignedAt = new Date().toISOString();
+      provider.updatedAt = new Date().toISOString();
+      openCounts.set(reviewer.id, (openCounts.get(reviewer.id) || 0) + 1);
+      assignmentsChanged = true;
+      appendAuditLog({
+        actorId: actor.userId,
+        actorName: actor.fullName,
+        actorRole: actor.role,
+        action: 'PROVIDER_REVIEW_AUTO_ASSIGNED',
+        entity: 'provider_profile',
+        entityId: provider.id,
+        summary: 'Automatically assigned pending provider review to ' + reviewer.fullName,
+      });
+    }
+    if (assignmentsChanged) persistDb();
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
       .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    res.json({ items });
+    res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });
 
   // Admin Worker / Shop Creation (with phone deduplication)

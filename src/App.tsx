@@ -6,7 +6,7 @@ import { BookingWorkspace } from './components/BookingWorkspace';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GeminiAssistant } from './components/GeminiAssistant';
 import { type AppTab, Header } from './components/Header';
-import { LocationSearchInput } from './components/LocationSearchInput';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './components/RegistrationLocationSelector';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NoticeTicker } from './components/NoticeTicker';
 import { ProviderCard } from './components/ProviderCard';
@@ -85,6 +85,7 @@ function MarketplaceApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
+  const [discoveryAddressParts, setDiscoveryAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
   const [serviceModeFilter, setServiceModeFilter] = useState<ServiceLocationType | 'all'>('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
@@ -392,10 +393,13 @@ function MarketplaceApp() {
                     className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#081D16] border border-[#1E4A3A] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:ring-2 focus:ring-emerald-400/25 focus:border-emerald-400"
                   />
                 </div>
-                <div className="md:col-span-7">
-                  <LocationSearchInput
-                    selectedLocation={selectedLocation}
-                    onSelectLocation={setSelectedLocation}
+                <div className="md:col-span-7 rounded-xl border border-[#235643] bg-[#081D16] p-3">
+                  <div className="text-xs font-semibold text-[#C7DFD4] mb-2">সেবা খোঁজার ঠিকানা — বিভাগ থেকে গ্রাম/এলাকা পর্যন্ত নির্বাচন করুন</div>
+                  <RegistrationLocationSelector
+                    selected={selectedLocation}
+                    onChange={setSelectedLocation}
+                    onAddressChange={setDiscoveryAddressParts}
+                    initialParts={discoveryAddressParts}
                   />
                 </div>
               </div>

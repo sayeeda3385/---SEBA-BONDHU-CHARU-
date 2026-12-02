@@ -11,8 +11,8 @@ import { getDb, persistDb } from './store';
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
 const MAX_MESSAGE_LENGTH = 1000;
-const MAX_HISTORY_TURNS = 6;
-const MAX_HISTORY_TEXT_LENGTH = 500;
+const MAX_HISTORY_TURNS = 12;
+const MAX_HISTORY_TEXT_LENGTH = 700;
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -119,8 +119,8 @@ function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
 }
 
-function inferIntent(message: string, db: ReturnType<typeof getDb>): ExtractedSearchIntent {
-  const query = normalizeSearchText(message);
+function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText = ''): ExtractedSearchIntent {
+  const query = normalizeSearchText(`${historyText} ${message}`);
   const activeCategories = db.categories.filter((c) => c.status === 'active');
   const categoryAliases: Record<string, string[]> = {
     electrical: ['electrician', 'electrical', 'ইলেকট্রিশিয়ান', 'ইলেকট্রিশিয়ান', 'বিদ্যুৎ', 'ইলেকট্রিক'],
@@ -130,10 +130,13 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>): ExtractedSe
     ac_repair: ['ac repair', 'air conditioner', 'এসি', 'এয়ার কন্ডিশনার', 'এয়ার কন্ডিশনার'],
     painter: ['painter', 'painting', 'রং মিস্ত্রি', 'পেইন্টার', 'রং'],
     mechanic: ['mechanic', 'মেকানিক', 'গাড়ি মেরামত', 'গাড়ি মেরামত', 'বাইক মেরামত'],
+    transport: ['cng', 'সিএনজি', 'ভাড়ার সিএনজি', 'ভাড়ায় চালিত সিএনজি', 'ড্রাইভার', 'চালক', 'ভাড়ায় গাড়ি', 'ভাড়ায় গাড়ি'],
+    driver: ['cng', 'সিএনজি', 'ড্রাইভার', 'চালক', 'ভাড়ায় চালিত', 'ভাড়ায় চালিত'],
   };
   const categorySlugs = activeCategories
     .filter((category) => {
-      const candidates = [category.slug, category.nameBn, category.nameEn, ...(categoryAliases[category.slug] || [])];
+      const slugHints = /transport|driver|vehicle|cng|car|rent|যানবাহন|পরিবহন|চালক|ড্রাইভার/.test(normalizeSearchText(category.slug + ' ' + category.nameBn + ' ' + category.nameEn)) ? (categoryAliases.transport || []) : [];
+      const candidates = [category.slug, category.nameBn, category.nameEn, ...(categoryAliases[category.slug] || []), ...slugHints];
       return candidates.some((candidate) => candidate && query.includes(normalizeSearchText(candidate)));
     })
     .map((category) => category.slug);
@@ -234,7 +237,8 @@ export async function runGroundedAiAssistant(params: {
 
   const activeCategories = db.categories.filter((c) => c.status === 'active');
   const ai = getAiClient();
-  const fallbackIntent = inferIntent(message, db);
+  const recentContext = safeHistory(params.history).filter((turn) => turn.role === 'user').map((turn) => turn.text).join(' ');
+  const fallbackIntent = inferIntent(message, db, recentContext);
   let intent = fallbackIntent;
   let aiUsed = false;
 
@@ -273,14 +277,14 @@ export async function runGroundedAiAssistant(params: {
   const locMatches = intent.locationQuery ? searchLocations(db.locations, intent.locationQuery) : [];
   const primaryLoc = locMatches[0]?.location || null;
   const matchedProviders = db.providers.filter((provider) => {
-    if (provider.verificationStatus === 'suspended' || provider.verificationStatus === 'rejected') return false;
+    if (provider.verificationStatus !== 'verified') return false;
     if (matchedCatIds.length > 0 && !provider.categoryIds.some((id) => matchedCatIds.includes(id))) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;
     if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;
     return true;
   });
 
-  const publicProviders = matchedProviders.slice(0, 6).map(sanitizeProvider);
+  const publicProviders = matchedProviders.slice(0, 6).map((provider) => ({ ...sanitizeProvider(provider), publicPhoneNumber: provider.phoneNormalized || null } as ProviderProfile));
   let reply = buildLocalReply(message, intent, matchedProviders, locMatches[0]?.displayBn || null);
 
   if (ai && !intent.needsClarification) {

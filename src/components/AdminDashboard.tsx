@@ -117,7 +117,7 @@ export function AdminDashboard({
   const [mergeTargetId,setMergeTargetId]=useState('');
   const [mergeConfirmation,setMergeConfirmation]=useState('');
   const [mergeBusy,setMergeBusy]=useState(false);
-  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:''});
+  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:''});
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [providerPostOffice,setProviderPostOffice]=useState({name:'',code:''});
@@ -290,7 +290,7 @@ export function AdminDashboard({
     setProviderSelectedLocation(locations.find(item=>item.location.id===selectedId)||null);
     setProviderAddressParts({divisionId:p.divisionId||'',districtId:p.districtId||'',upazilaId:p.upazilaId||'',policeStationId:p.policeStationId||'',policeStationName:p.policeStationName||'',municipalityId:p.municipalityId||'',cityCorporationId:p.cityCorporationId||'',unionOrAreaId:p.unionOrAreaId||'',wardId:p.wardId||'',wardName:p.wardName||'',localAreaName:p.localAreaName||'',villageName:p.villageName||'',stationName:p.stationName||''});
     setProviderPostOffice({name:'',code:''});
-    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:p.altPhone||'',addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:JSON.stringify(p.branches||[],null,2),staffNames:(p.staffNames||[]).join(', ')});
+    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:p.altPhone||'',addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:JSON.stringify(p.branches||[],null,2),staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):''});
   }
   async function handleSaveProviderEdit(e:React.FormEvent){
     e.preventDefault(); if(!editingProvider)return;
@@ -307,6 +307,7 @@ export function AdminDashboard({
         divisionId:providerAddressParts.divisionId,districtId:providerAddressParts.districtId,upazilaId:providerAddressParts.upazilaId||null,policeStationId:providerAddressParts.policeStationId||null,policeStationName:providerAddressParts.policeStationName,
         municipalityId:providerAddressParts.municipalityId||null,cityCorporationId:providerAddressParts.cityCorporationId||null,unionOrAreaId:providerAddressParts.unionOrAreaId||null,wardId:providerAddressParts.wardId||null,wardName:providerAddressParts.wardName,localAreaName:providerAddressParts.localAreaName,villageName:providerAddressParts.villageName,stationName:providerAddressParts.stationName,
         locationId:providerSelectedLocation?.location.id||providerDraft.locationId||undefined,
+        mapLat:providerDraft.mapLat.trim()===''?null:Number(providerDraft.mapLat),mapLng:providerDraft.mapLng.trim()===''?null:Number(providerDraft.mapLng),
         baseRate:Math.max(0,Number(providerDraft.baseRate)||0),travelFeeBase:Math.max(0,Number(providerDraft.travelFeeBase)||0),maxTravelRadiusKm:Math.max(0,Number(providerDraft.maxTravelRadiusKm)||0),
         bioBn:providerDraft.bioBn,bioEn:providerDraft.bioEn,profileImageUrl:providerDraft.profileImageUrl,experienceYears:Math.max(0,Number(providerDraft.experienceYears)||0),
         skills:providerDraft.skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:providerDraft.openingHours,availableNow:providerDraft.availableNow,
@@ -1785,6 +1786,14 @@ export function AdminDashboard({
                     <label className="text-xs text-[#BBD8CB]">পোস্ট কোড<input value={providerPostOffice.code} onChange={e=>setProviderPostOffice({...providerPostOffice,code:e.target.value})} className={inputClass}/></label>
                     <label className="text-xs text-[#BBD8CB] sm:col-span-2">বিস্তারিত ঠিকানা (বাংলা)<textarea rows={2} value={providerDraft.addressBn} onChange={e=>setProviderDraft({...providerDraft,addressBn:e.target.value})} className={inputClass}/></label>
                     <label className="text-xs text-[#BBD8CB] sm:col-span-2">Detailed Address (English)<textarea rows={2} value={providerDraft.addressEn} onChange={e=>setProviderDraft({...providerDraft,addressEn:e.target.value})} className={inputClass}/></label>
+                    <div className="sm:col-span-2 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 space-y-2">
+                      <p className="text-xs font-semibold text-amber-200">Admin Map Location Correction (Bangladesh coordinates)</p>
+                      <p className="text-[11px] text-[#BBD8CB]">সঠিক Latitude ও Longitude জানা থাকলে দিন। দুটো ঘর খালি রাখলে নির্বাচিত ঠিকানার এলাকার আনুমানিক অবস্থান ব্যবহার হবে; ভুল পিন বসাবেন না।</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label className="text-xs text-[#BBD8CB]">Latitude<input type="number" step="any" min="20.5" max="26.8" value={providerDraft.mapLat} onChange={e=>setProviderDraft({...providerDraft,mapLat:e.target.value})} className={inputClass} placeholder="যেমন 22.3569"/></label>
+                        <label className="text-xs text-[#BBD8CB]">Longitude<input type="number" step="any" min="88" max="93" value={providerDraft.mapLng} onChange={e=>setProviderDraft({...providerDraft,mapLng:e.target.value})} className={inputClass} placeholder="যেমন 91.7832"/></label>
+                      </div>
+                    </div>
                   </div>
                 </section>
                 <section className="bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">

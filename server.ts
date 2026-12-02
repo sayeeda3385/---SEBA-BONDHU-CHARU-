@@ -168,7 +168,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -217,6 +217,7 @@ export function createApp() {
       upazilaId: typeof upazilaId === 'string' ? upazilaId : null,
       policeStationId: typeof policeStationId === 'string' ? policeStationId : null,
       policeStationName: typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '',
+      municipalityId: typeof municipalityId === 'string' ? municipalityId : null,
       cityCorporationId: typeof cityCorporationId === 'string' ? cityCorporationId : null,
       unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
       wardId: typeof wardId === 'string' ? wardId : null,
@@ -250,6 +251,7 @@ export function createApp() {
         if (userRecord.upazilaId) unclaimedMatch.upazilaId = userRecord.upazilaId;
         if (userRecord.policeStationId) unclaimedMatch.policeStationId = userRecord.policeStationId;
         if (userRecord.policeStationName) unclaimedMatch.policeStationName = userRecord.policeStationName;
+        if (userRecord.municipalityId) unclaimedMatch.municipalityId = userRecord.municipalityId;
         if (userRecord.cityCorporationId) unclaimedMatch.cityCorporationId = userRecord.cityCorporationId;
         if (userRecord.unionOrAreaId) unclaimedMatch.unionOrAreaId = userRecord.unionOrAreaId;
         if (userRecord.wardId) unclaimedMatch.wardId = userRecord.wardId;
@@ -507,7 +509,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
+    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -517,6 +519,7 @@ export function createApp() {
     if (locationId === null || typeof locationId === 'string') user.locationId = locationId || null;
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
     if (typeof policeStationName === 'string') user.policeStationName = policeStationName.trim().slice(0,120);
+    if (municipalityId !== undefined) user.municipalityId = municipalityId || null;
     if (typeof wardName === 'string') user.wardName = wardName.trim().slice(0,80);
     if (typeof localAreaName === 'string') user.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
@@ -779,11 +782,12 @@ export function createApp() {
             .map((c) => `${c.nameBn} ${c.nameEn}`)
             .join(' ');
           const haystack = normalizeSearchText(
-            `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.wardName || ''} ${p.localAreaName || ''} ${p.villageName || ''} ${p.stationName || ''} ${p.skills.join(' ')} ${catNames}`
+            `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.wardName || ''} ${p.municipalityId || ''} ${p.localAreaName || ''} ${p.villageName || ''} ${p.stationName || ''} ${p.skills.join(' ')} ${catNames}`
           );
           const locMatch =
             matchingLocIds.has(p.policeStationId || '') ||
             matchingLocIds.has(p.cityCorporationId || '') ||
+            matchingLocIds.has(p.municipalityId || '') ||
             matchingLocIds.has(p.wardId || '') ||
             matchingLocIds.has(p.upazilaId || '') ||
             matchingLocIds.has(p.unionOrAreaId || '') ||
@@ -904,6 +908,7 @@ export function createApp() {
       upazilaId: upazilaId || loc?.upazilaId || (loc?.type === 'upazila' ? loc.id : null),
       policeStationId: policeStationId || (loc?.type === 'police_station' ? loc.id : null),
       policeStationName: typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '',
+      municipalityId: typeof municipalityId === 'string' ? municipalityId : null,
       cityCorporationId: cityCorporationId || null,
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null),
       wardId: wardId || null,
@@ -1039,6 +1044,7 @@ export function createApp() {
     if (upazilaId !== undefined) provider.upazilaId = upazilaId || null;
     if (policeStationId !== undefined) provider.policeStationId = policeStationId || null;
     if (typeof policeStationName === 'string') provider.policeStationName = policeStationName.trim().slice(0,120);
+    if (municipalityId !== undefined) provider.municipalityId = municipalityId || null;
     if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
     if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
     if (wardId !== undefined) provider.wardId = wardId || null;
@@ -1950,6 +1956,7 @@ export function createApp() {
       if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;
       if (policeStationId !== undefined) existingProvider.policeStationId = policeStationId || null;
       if (typeof policeStationName === 'string') existingProvider.policeStationName = policeStationName.trim().slice(0,120);
+      if (municipalityId !== undefined) existingProvider.municipalityId = municipalityId || null;
       if (cityCorporationId !== undefined) existingProvider.cityCorporationId = cityCorporationId || null;
       if (unionOrAreaId !== undefined) existingProvider.unionOrAreaId = unionOrAreaId || null;
       if (wardId !== undefined) existingProvider.wardId = wardId || null;
@@ -2047,7 +2054,7 @@ export function createApp() {
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
-    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(typeof policeStationName==='string')p.policeStationName=policeStationName.trim().slice(0,120);if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);if(typeof stationName==='string')p.stationName=stationName.trim().slice(0,120);
+    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(typeof policeStationName==='string')p.policeStationName=policeStationName.trim().slice(0,120);if(municipalityId!==undefined)p.municipalityId=municipalityId||null;if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);if(typeof stationName==='string')p.stationName=stationName.trim().slice(0,120);
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
     if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);

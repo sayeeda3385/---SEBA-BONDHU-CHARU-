@@ -188,15 +188,10 @@ export function ProviderDetailModal({
       const chosenMode = !canHome && canShop ? 'shop' : !canShop && canHome ? 'home' : serviceMode;
       const fullRequestedAddress = [
         selectedArea?.displayBn || '',
-        bookingAddressParts.policeStationId ? `থানা: ${bookingAddressParts.policeStationId}` : '',
-        bookingAddressParts.unionOrAreaId ? `ইউনিয়ন: ${bookingAddressParts.unionOrAreaId}` : '',
-        bookingAddressParts.municipalityId ? `পৌরসভা: ${bookingAddressParts.municipalityId}` : '',
-        bookingAddressParts.cityCorporationId ? `সিটি কর্পোরেশন: ${bookingAddressParts.cityCorporationId}` : '',
-        bookingAddressParts.wardName ? `ওয়ার্ড: ${bookingAddressParts.wardName}` : '',
         bookingAddressParts.postOfficeName ? `পোস্ট অফিস: ${bookingAddressParts.postOfficeName}` : '',
         bookingAddressParts.villageName ? `গ্রাম/এলাকা: ${bookingAddressParts.villageName}` : '',
-        bookingAddressParts.localAreaName ? `এলাকা: ${bookingAddressParts.localAreaName}` : '',
-        bookingAddressParts.stationName ? `স্টেশন: ${bookingAddressParts.stationName}` : '',
+        bookingAddressParts.localAreaName ? `পাড়া/মহল্লা: ${bookingAddressParts.localAreaName}` : '',
+        bookingAddressParts.stationName ? `স্টেশন/বাজার: ${bookingAddressParts.stationName}` : '',
         address.trim(),
       ].filter(Boolean).join(', ');
       const res = await api.createBooking({

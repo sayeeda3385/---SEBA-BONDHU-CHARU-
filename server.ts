@@ -15,6 +15,7 @@ import {
   normalizeBdPhone,
   normalizeSearchText,
   searchLocations,
+  resolveProviderMapCoordinates,
   validateReviewSubmission,
 } from './src/lib/domain';
 import type {
@@ -805,13 +806,19 @@ export function createApp() {
         return true;
       })
       .map((p) => {
-        const hasProviderCoordinates = p.lat !== null && p.lng !== null &&
-          Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat !== 0 && p.lng !== 0;
+        const mapCoordinates = resolveProviderMapCoordinates(p, db.locations);
+        const hasResolvedCoordinates = mapCoordinates.lat !== null && mapCoordinates.lng !== null;
         const distanceKm =
-          refLat !== null && refLng !== null && hasProviderCoordinates
-            ? calculateDistanceKm(refLat, refLng, p.lat as number, p.lng as number)
+          refLat !== null && refLng !== null && hasResolvedCoordinates
+            ? calculateDistanceKm(refLat, refLng, mapCoordinates.lat as number, mapCoordinates.lng as number)
             : null;
-        return { ...p, distanceKm };
+        return {
+          ...p,
+          lat: mapCoordinates.lat,
+          lng: mapCoordinates.lng,
+          mapLocationPrecision: mapCoordinates.precision,
+          distanceKm,
+        };
       })
       .filter((p) => {
         if (radiusKm && p.distanceKm !== null) {
@@ -939,6 +946,7 @@ export function createApp() {
       addressEn: loc?.nameEn || 'Bangladesh',
       lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
       lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+      mapLocationPrecision: loc ? 'area' : undefined,
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),

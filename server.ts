@@ -2514,7 +2514,7 @@ function repairVerifiedLocationEntityMismatches() {
       if (provider.wardId === provisionalHabilasWard1.id) provider.wardId = preferredHabilasWard1.id;
       if (Array.isArray(provider.serviceAreaIds)) provider.serviceAreaIds = provider.serviceAreaIds.map((id) => id === provisionalHabilasWard1.id ? preferredHabilasWard1.id : id);
     }
-    for (const booking of db.bookings) if (booking.locationId === provisionalHabilasWard1.id) booking.locationId = preferredHabilasWard1.id;
+    for (const booking of db.bookings) if (booking.requestedLocationId === provisionalHabilasWard1.id) booking.requestedLocationId = preferredHabilasWard1.id;
     const duplicateIndex = db.locations.findIndex((item) => item.id === provisionalHabilasWard1.id);
     if (duplicateIndex >= 0) db.locations.splice(duplicateIndex, 1);
     habilasWard1 = preferredHabilasWard1;

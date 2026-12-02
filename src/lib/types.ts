@@ -136,6 +136,8 @@ export interface ProviderProfile {
   displayName: string;
   profileImageUrl?: string;
   shopName?: string;
+  /** Name of the owner/contact person for shop profiles only. */
+  ownerName?: string;
   shopType?: string;
   phoneNormalized: string;
   altPhone?: string;

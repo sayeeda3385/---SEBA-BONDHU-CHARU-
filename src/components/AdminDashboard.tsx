@@ -762,7 +762,7 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} onAddressChange={setWrkAddressParts} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); setWrkSelectedPostOffice(null); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">পোস্ট অফিস নির্বাচন</span>

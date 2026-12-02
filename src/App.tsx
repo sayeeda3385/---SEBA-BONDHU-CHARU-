@@ -159,7 +159,7 @@ function MarketplaceApp() {
     setLoadingProviders(true);
     try {
       const res = await api.searchProviders({
-        q: searchQuery,
+        q: [searchQuery, discoveryAddressParts.wardName, discoveryAddressParts.localAreaName, discoveryAddressParts.villageName, discoveryAddressParts.stationName].filter(Boolean).join(' '),
         categoryId: selectedCategoryId,
         locationId: selectedLocation?.location.id,
         serviceMode: serviceModeFilter,
@@ -189,7 +189,7 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     try {
       const res = await api.getLocationsHierarchy();
-      const eligibleTypes = new Set(['upazila', 'police_station', 'union', 'ward', 'village', 'post_office']);
+      const eligibleTypes = new Set(['upazila', 'police_station', 'city_corporation', 'municipality', 'union', 'ward', 'village']);
       const distance = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
         const dLat = rad(aLat - lat);

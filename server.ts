@@ -2217,8 +2217,11 @@ export function createApp() {
 
   app.put('/api/admin/locations/:id', requireAdmin, (req:AuthedRequest,res)=>{
     const db=getDb(), loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
-    const {nameBn,nameEn,parentId,aliases,status,lat,lng}=req.body||{};
+    const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};
     if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();
+    const validLocationTypes=['division','district','upazila','police_station','union','municipality','city_corporation','ward','village','post_office'];
+    if(type!==undefined){if(!validLocationTypes.includes(type))return res.status(400).json({error:'Invalid location type'});loc.type=type;}
+    if(code!==undefined)loc.code=String(code).trim();
     if(parentId!==undefined){const parent=parentId?db.locations.find(x=>x.id===parentId):null;if(parentId&&!parent)return res.status(400).json({error:'Parent location missing'});loc.parentId=parent?.id||null;loc.divisionId=parent?.divisionId||loc.divisionId;loc.districtId=parent?.districtId||(parent?.type==='district'?parent.id:loc.districtId);loc.upazilaId=parent?.upazilaId||(parent?.type==='upazila'?parent.id:null);}
     if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases:String(aliases).split(',').map(x=>x.trim()).filter(Boolean);
     if(status==='active'||status==='inactive')loc.status=status;

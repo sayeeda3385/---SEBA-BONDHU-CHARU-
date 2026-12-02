@@ -103,7 +103,7 @@ function classifyAssistantIntent(message: string): AssistantIntent {
   if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit/.test(q)) return 'capabilities';
   if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
   if (/(কিভাবে কাজ|কীভাবে কাজ|কিভাবে ব্যবহার|কীভাবে ব্যবহার|কিভাবে বুকিং|বুকিং কিভাবে|how does it work|how to use|how do i book)/.test(q)) return 'how_it_works';
-  if (/(সেবা|সার্ভিস|মিস্ত্রি|ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|প্লাম্বার|প্লাম্বিং|এসি|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|বাসায়|বাড়িতে|বাড়িতে|দোকানে|need|looking for|find|book|electrician|plumber|technician|repair)/.test(q)) return 'service_search';
+  if (/(সেবা|সার্ভিস|মিস্ত্রি|ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|প্লাম্বার|প্লাম্বিং|এসি|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|সিএনজি|cng|ড্রাইভার|চালক|ভাড়ায়|ভাড়ায়|বাসায়|বাড়িতে|বাড়িতে|দোকানে|need|looking for|find|book|electrician|plumber|technician|repair)/.test(q)) return 'service_search';
   return 'other';
 }
 

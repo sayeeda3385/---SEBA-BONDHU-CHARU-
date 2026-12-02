@@ -152,7 +152,7 @@ export function AdminDashboard({
       const [ov, usr, locs, cmp, aud, ntc, rev] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
-        api.getLocationsHierarchy(),
+        api.getLocationsHierarchy(true),
         api.getComplaints(),
         api.adminAuditLogs(),
         api.getNotices(true),
@@ -893,15 +893,19 @@ export function AdminDashboard({
             </p>
             <select
               value={locType}
-              onChange={(e) => setLocType(e.target.value)}
+              onChange={(e) => { setLocType(e.target.value); setLocParentId(""); }}
               className={inputClass}
             >
-              <option value="police_station">থানা / পুলিশ স্টেশন (Police Station)</option>
+              <option value="division">বিভাগ (Division)</option>
+              <option value="district">জেলা (District)</option>
+              <option value="police_station">পুলিশ থানা (Police Station)</option>
               <option value="upazila">উপজেলা (Upazila)</option>
               <option value="union">ইউনিয়ন (Union)</option>
               <option value="municipality">পৌরসভা (Municipality)</option>
+              <option value="city_corporation">সিটি কর্পোরেশন (City Corporation)</option>
               <option value="ward">ওয়ার্ড (Ward)</option>
-              <option value="village">গ্রাম / এলাকা (Village)</option>
+              <option value="village">গ্রাম (Village)</option>
+              <option value="post_office">পোস্ট অফিস (Master Data)</option>
             </select>
             <input
               type="text"
@@ -924,10 +928,8 @@ export function AdminDashboard({
               onChange={(e) => setLocParentId(e.target.value)}
               className={inputClass}
             >
-              {locations.map((l) => (
-                <option key={l.location.id} value={l.location.id}>
-                  Parent: {l.displayBn}
-                </option>
+              {locations.filter((l) => ({division:[],district:["division"],upazila:["district"],police_station:["district"],union:["upazila"],municipality:["upazila"],city_corporation:["district"],ward:["union","municipality","city_corporation"],village:["union","municipality","ward","police_station","upazila"],post_office:["district","upazila","union"]} as Record<string,string[]>)[locType]?.includes(l.location.type)).map((l) => (
+                <option key={l.location.id} value={l.location.id}>Parent: {l.displayBn}</option>
               ))}
             </select>
             <input

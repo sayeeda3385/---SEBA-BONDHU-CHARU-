@@ -759,7 +759,7 @@ export function createApp() {
             .map((c) => `${c.nameBn} ${c.nameEn}`)
             .join(' ');
           const haystack = normalizeSearchText(
-            `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.villageName || ''} ${p.skills.join(' ')} ${catNames}`
+            `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.villageName || ''} ${p.stationName || ''} ${p.skills.join(' ')} ${catNames}`
           );
           const locMatch =
             matchingLocIds.has(p.policeStationId || '') ||

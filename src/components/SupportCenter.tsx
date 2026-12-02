@@ -209,6 +209,13 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
                     ))}
                   </div>
                 )}
+                {t.workCompletedAt && <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-2 text-xs text-emerald-200">সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন হয়েছে · {new Date(t.workCompletedAt).toLocaleString('bn-BD')}</div>}
+                {currentUser && (t.customerUserId === currentUser.id || t.providerUserId === currentUser.id) && t.status === 'resolved' && !t.workCompletedAt && (
+                  <div className="pt-2 space-y-1">
+                    <button type="button" disabled={(t.completionConfirmedByUserIds || []).includes(currentUser.id)} onClick={async () => { try { const result = await api.completeComplaint(t.id); setTickets(items => items.map(item => item.id === t.id ? result.ticket : item)); } catch (err) { setError(err instanceof Error ? err.message : 'কাজ সম্পন্ন নিশ্চিত করা যায়নি।'); } }} className="w-full px-3 py-2 text-xs font-bold bg-emerald-500 text-emerald-950 rounded-lg disabled:opacity-50">{(t.completionConfirmedByUserIds || []).includes(currentUser.id) ? 'আপনার নিশ্চিতকরণ গ্রহণ করা হয়েছে' : 'সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন'}</button>
+                    <p className="text-[11px] text-[#9CC0B1]">উভয় পক্ষ নিশ্চিত করলে কাজ সম্পন্ন হিসেবে চূড়ান্ত হবে।</p>
+                  </div>
+                )}
                 {currentUser && (t.customerUserId === currentUser.id || t.providerUserId === currentUser.id) && (
                   <div className="pt-2 flex gap-2">
                     <input value={replyDrafts[t.id] || ''} onChange={(e) => setReplyDrafts((items) => ({ ...items, [t.id]: e.target.value }))} placeholder="এই টিকেটে উত্তর লিখুন..." className="min-w-0 flex-1 px-3 py-2 text-xs bg-[#0D261D] border border-[#235643] rounded-lg text-[#F1F7F4]" />

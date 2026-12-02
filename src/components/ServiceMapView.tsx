@@ -101,13 +101,17 @@ export function ServiceMapView({
     };
   }, []);
 
-  // Keep focus valid when a search replaces the provider result set.
+  // Reset focus only when the result set or an AI-requested focus changes.
+  // User marker/list clicks must remain focused across the resulting map redraw.
   useEffect(() => {
-    setHasUserFocused(Boolean(focusProviderId));
-    if (focusProviderId && providers.some((provider) => provider.id === focusProviderId)) setFocusId(focusProviderId);
-    else if (focused && focused.id !== focusId) setFocusId(focused.id);
-    if (!providers.length && focusId) setFocusId('');
-  }, [providers, focused?.id, focusId, focusProviderId]);
+    const requestedFocusExists = Boolean(focusProviderId && providers.some((provider) => provider.id === focusProviderId));
+    setHasUserFocused(requestedFocusExists);
+    setFocusId((current) => {
+      if (requestedFocusExists) return focusProviderId as string;
+      if (providers.some((provider) => provider.id === current)) return current;
+      return providers[0]?.id || '';
+    });
+  }, [providers, focusProviderId]);
 
   useEffect(() => {
     const leaflet = typeof window !== 'undefined' ? window.L : undefined;

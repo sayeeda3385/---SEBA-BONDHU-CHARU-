@@ -502,6 +502,8 @@ export function createApp() {
     }
     if (locationId === null || typeof locationId === 'string') user.locationId = locationId || null;
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
+    if (typeof wardName === 'string') user.wardName = wardName.trim().slice(0,80);
+    if (typeof localAreaName === 'string') user.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
     if (typeof stationName === 'string') user.stationName = stationName.trim().slice(0,120);
     if (typeof detailedAddress === 'string') user.detailedAddress = detailedAddress.trim().slice(0,500);
@@ -818,7 +820,7 @@ export function createApp() {
       categoryIds,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
       baseRate,
       skills,
@@ -1021,6 +1023,8 @@ export function createApp() {
     if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
     if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
     if (wardId !== undefined) provider.wardId = wardId || null;
+    if (typeof wardName === 'string') provider.wardName = wardName.trim().slice(0,80);
+    if (typeof localAreaName === 'string') provider.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof wardName === 'string') provider.wardName = wardName.trim().slice(0,80);
     if (typeof localAreaName === 'string') provider.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
@@ -1929,6 +1933,8 @@ export function createApp() {
       if (cityCorporationId !== undefined) existingProvider.cityCorporationId = cityCorporationId || null;
       if (unionOrAreaId !== undefined) existingProvider.unionOrAreaId = unionOrAreaId || null;
       if (wardId !== undefined) existingProvider.wardId = wardId || null;
+      if (typeof wardName === 'string') existingProvider.wardName = wardName.trim().slice(0,80);
+      if (typeof localAreaName === 'string') existingProvider.localAreaName = localAreaName.trim().slice(0,160);
       if (typeof villageName === 'string') existingProvider.villageName = villageName.trim().slice(0,160);
       if (typeof stationName === 'string') existingProvider.stationName = stationName.trim().slice(0,120);
       if (user.role === 'customer') user.role = kind === 'shop' ? 'shop_owner' : 'provider';
@@ -1971,6 +1977,8 @@ export function createApp() {
       cityCorporationId: cityCorporationId || null,
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' ? loc.id : null),
       wardId: wardId || null,
+      wardName: typeof wardName === 'string' ? wardName.trim().slice(0,80) : '',
+      localAreaName: typeof localAreaName === 'string' ? localAreaName.trim().slice(0,160) : '',
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0,160) : '',
       stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
@@ -2019,7 +2027,7 @@ export function createApp() {
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
-    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);if(typeof stationName==='string')p.stationName=stationName.trim().slice(0,120);
+    if(divisionId!==undefined)p.divisionId=divisionId||p.divisionId;if(districtId!==undefined)p.districtId=districtId||p.districtId;if(upazilaId!==undefined)p.upazilaId=upazilaId||null;if(policeStationId!==undefined)p.policeStationId=policeStationId||null;if(cityCorporationId!==undefined)p.cityCorporationId=cityCorporationId||null;if(unionOrAreaId!==undefined)p.unionOrAreaId=unionOrAreaId||null;if(wardId!==undefined)p.wardId=wardId||null;if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof wardName==='string')p.wardName=wardName.trim().slice(0,80);if(typeof localAreaName==='string')p.localAreaName=localAreaName.trim().slice(0,160);if(typeof villageName==='string')p.villageName=villageName.trim().slice(0,160);if(typeof stationName==='string')p.stationName=stationName.trim().slice(0,120);
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);
     if(travelFeeBase!==undefined)p.travelFeeBase=p.serviceMode==='shop'?0:Math.max(0,Number(travelFeeBase)||0);

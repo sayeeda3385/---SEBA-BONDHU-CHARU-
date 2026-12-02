@@ -772,11 +772,13 @@ export function createApp() {
 
     const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
     const selectedPointIsValid = Boolean(selectedLocation &&
+      typeof selectedLocation.lat === 'number' && typeof selectedLocation.lng === 'number' &&
       Number.isFinite(selectedLocation.lat) && Number.isFinite(selectedLocation.lng) &&
       selectedLocation.lat >= 20.5 && selectedLocation.lat <= 26.8 &&
       selectedLocation.lng >= 88 && selectedLocation.lng <= 93);
-    const refLat = lat ?? (selectedPointIsValid ? selectedLocation!.lat : null);
-    const refLng = lng ?? (selectedPointIsValid ? selectedLocation!.lng : null);
+    const selectedPoint = selectedPointIsValid ? selectedLocation : null;
+    const refLat = lat ?? selectedPoint?.lat ?? null;
+    const refLng = lng ?? selectedPoint?.lng ?? null;
     // A selected address should return its nearby providers by default, not only
     // providers whose hierarchy ID is an exact match.
     const effectiveRadiusKm = radiusKm ?? (selectedLocation ? 25 : null);

@@ -19,7 +19,6 @@ import type {
   ServiceLocationType,
   UserAccount,
 } from '../lib/types';
-import { LocationSearchInput } from './LocationSearchInput';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
@@ -67,11 +66,7 @@ export function UserPanel({
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
-  const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
-  const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
-  const [villageText, setVillageText] = useState('');
   const [addressBn, setAddressBn] = useState('');
-  const [stationName, setStationName] = useState('');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
@@ -132,11 +127,7 @@ export function UserPanel({
     setServiceMode('both');
     setSelectedLocation(null);
     setProviderAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
-    setSelectedPostOffice(null);
-    setSelectedVillage(null);
-    setVillageText('');
     setAddressBn('');
-    setStationName('');
     setBaseRate('400');
     setTravelFeeBase('100');
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
@@ -154,7 +145,6 @@ export function UserPanel({
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
-    setStationName('');
     setBaseRate(String(item.baseRate));
     setTravelFeeBase(String(item.travelFeeBase));
     setOpeningHours(item.openingHours);
@@ -174,14 +164,14 @@ export function UserPanel({
     setSubmittingProvider(true);
     try {
       const fullAddressBn = [
-        stationName.trim() ? `স্টেশন: ${stationName.trim()}` : '',
-        selectedPostOffice?.location.nameBn ? `পোস্ট অফিস: ${selectedPostOffice.location.nameBn}` : '',
-        selectedVillage?.location.nameBn ? `গ্রাম: ${selectedVillage.location.nameBn}` : '',
-        villageText.trim() ? `গ্রাম/মহল্লা: ${villageText.trim()}` : '',
+        selectedLocation?.displayBn || '',
+        providerAddressParts.postOfficeName ? `পোস্ট অফিস: ${providerAddressParts.postOfficeName}` : '',
+        providerAddressParts.villageName ? `গ্রাম/এলাকা: ${providerAddressParts.villageName}` : '',
+        providerAddressParts.localAreaName ? `পাড়া/মহল্লা: ${providerAddressParts.localAreaName}` : '',
+        providerAddressParts.wardName ? `ওয়ার্ড: ${providerAddressParts.wardName}` : '',
+        providerAddressParts.stationName ? `স্টেশন/বাজার: ${providerAddressParts.stationName}` : '',
         addressBn.trim(),
-      ]
-        .filter(Boolean)
-        .join(', ');
+      ].filter(Boolean).join(', ');
       const skillsArr = skillsText
         .split(',')
         .map((s) => s.trim())
@@ -482,20 +472,6 @@ export function UserPanel({
               গ্রাহক বা যেকোনো ব্যবহারকারী আপনার এলাকার পরিচিত মিস্ত্রি, টেকনিশিয়ান বা সার্ভিস প্রতিষ্ঠানের তথ্য এখানে যুক্ত, এডিট ও প্রয়োজনে বিয়োজন করতে পারবেন।
             </p>
 
-            <div>
-              <label htmlFor="comm-station" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                স্টেশন (যেমন: নয়াহাট)
-              </label>
-              <input
-                id="comm-station"
-                type="text"
-                value={stationName}
-                onChange={(e) => setStationName(e.target.value)}
-                placeholder="স্টেশনের নাম লিখুন"
-                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -614,46 +590,8 @@ export function UserPanel({
                 selected={selectedLocation}
                 onChange={(location) => {
                   setSelectedLocation(location);
-                  setSelectedPostOffice(null);
-                  setSelectedVillage(null);
                 }}
                 onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">পোস্ট অফিস নির্বাচন</span>
-              <LocationSearchInput
-                selectedLocation={selectedPostOffice}
-                onSelectLocation={setSelectedPostOffice}
-                locationType="post_office"
-                parentLocation={selectedLocation}
-                placeholder="পোস্ট অফিসের নাম বা পোস্ট কোড খুঁজুন..."
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লা নির্বাচন</span>
-              <LocationSearchInput
-                selectedLocation={selectedVillage}
-                onSelectLocation={setSelectedVillage}
-                locationType="village"
-                parentLocation={selectedLocation}
-                placeholder="গ্রামের নাম খুঁজুন; না পেলে নিচে লিখুন..."
-              />
-            </div>
-
-            <div>
-              <label htmlFor="comm-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                তালিকায় না থাকলে গ্রাম / মহল্লার নাম লিখুন
-              </label>
-              <input
-                id="comm-village-text"
-                type="text"
-                value={villageText}
-                onChange={(e) => setVillageText(e.target.value)}
-                placeholder="যেমন: দক্ষিণ হুলাইন"
-                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
 

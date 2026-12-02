@@ -1138,3 +1138,177 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 6. Preview verification report-এ commit SHA, deploy ID, test result এবং database row/read-back evidence সংরক্ষণ।
 
 **নিরাপত্তা সীমা:** এই কাজের লক্ষ্য শুধু Preview। Production service, database, secrets, DNS বা live cutover পরিবর্তন করা যাবে না। কোনো কাজ পরীক্ষা ছাড়া Complete হিসেবে চিহ্নিত করা যাবে না।
+
+
+---
+
+## ২৯. ২০২৬-১১-৩০ থেকে ২০২৬-১২-০৩ পর্যন্ত সংযোজিত Master Requirements
+
+এই বিভাগটি ৩০ নভেম্বর–৩ ডিসেম্বরের অতিরিক্ত নির্দেশনা এবং ৩ ডিসেম্বরের Gap Audit-এ পাওয়া ঘাটতি একত্র করে। আগের Sections ১–২৮-এর সঙ্গে বিরোধ হলে নতুন ও অধিক নির্দিষ্ট শর্ত প্রাধান্য পাবে। Requirement লেখা মানেই Feature Implemented বা Tested নয়।
+
+### ২৯.১ Registration ও Location Cascade
+
+- Customer Registration এবং Admin-এর New Worker/Shop Form—দুটিতেই একই পূর্ণাঙ্গ Cascade থাকতে হবে: Division → District → Upazila/Thana/City Corporation (প্রযোজ্য Type অনুযায়ী) → Union/Municipality/Ward → Village → Detailed Address।
+- Parent নির্বাচন না করা পর্যন্ত Child Dropdown ফাঁকা/নিষ্ক্রিয় থাকবে; Parent পরিবর্তনে অসামঞ্জস্যপূর্ণ Child Selection reset হবে।
+- Upazila, Police Station/Thana, City Corporation, Union, Municipality ও Ward-কে এক Entity বা অস্পষ্ট “Area” Dropdown-এ একত্র করা যাবে না।
+- Customer Registration-এ Post Office Selector বাধ্যতামূলক নয়; ব্যবহারকারীর চাহিদা ছাড়া যোগ করা যাবে না।
+- Location Management-এ Parent ও Child—পুরোনো সব Location খুঁজতে Search থাকবে। বাংলা/ইংরেজি নাম, Code, Type ও Parent Context দিয়ে খোঁজা যাবে।
+- Admin প্রতিটি Location Entry-এর সব প্রাসঙ্গিক Field Edit করতে পারবেন; Parent-Child সম্পর্ক, Duplicate Validation ও Referenced Location-এর নিরাপত্তা বজায় রাখতে হবে।
+- উদাহরণ: South Hulaine / Ayakubdandi / Habilasdwip / Ward 1 / Patiya / Chattogram। “Noyahat” Station Name আলাদা প্রাসঙ্গিক Field-এ দেখাতে হবে; ভুল Hierarchy Level-এ বসানো যাবে না।
+
+### ২৯.২ Admin CRUD ও Pending Review
+
+- Admin Dashboard থেকে Customer, Worker, Provider ও Shop-এর পূর্ণ Profile View/Edit করতে হবে; অনুমোদিত সব Profile, Location, Service, Image ও Status Field সম্পাদনা করা যাবে।
+- Admin-created ও Self-registered—উভয় ধরনের Worker/Provider/Shop-এর জন্য একই Review Workflow থাকতে হবে।
+- “যাচাই অপেক্ষমাণ” প্রতিটি Record Pending Review Inbox-এ দৃশ্যমান হবে। শুধু Status Label দেখানোকে Review Workflow বলা যাবে না।
+- Inbox-এ Entity পরিচিতি, Profile তথ্য, Submission Time, Status, Assigned Reviewer ও Review History থাকবে।
+- Pending Item স্বয়ংক্রিয়ভাবে সক্রিয় Admin-কে Assign হবে; Super Admin নির্দিষ্ট Reviewer Assign/পরিবর্তন করতে পারবেন।
+- Reviewer Approve, Reject বা More Information Required করতে পারবেন; কারণ, Actor, Timestamp ও Status History সংরক্ষণ করতে হবে।
+- Admin Control Center আধুনিক, সুসংগঠিত ও Mobile-first হবে; UI পরিবর্তনে বিদ্যমান কার্যকারিতা বাদ দেওয়া যাবে না।
+- প্রতিটি Customer/Provider/Shop/Worker-এর স্থায়ী Unique ID থাকতে হবে; ID পুনর্ব্যবহার নয়। একই Mobile Number থাকা পৃথক ব্যক্তি/প্রতিষ্ঠানকে যাচাই ছাড়া Merge করা যাবে না; Identity Conflict হলে Admin Review আবশ্যক।
+- Profile Card-এ সঠিক Unique ID ও Role দেখাতে হবে; ভুল Role বা অন্য Profile-এর ID দেখানো যাবে না।
+
+### ২৯.৩ Multiple Contact Numbers
+
+- Customer, Worker, Provider ও Shop Profile-এ একাধিক Contact Number যোগ করা যাবে; UI-তে “+ নম্বর যোগ করুন” Action থাকবে।
+- প্রতিটি নম্বরের Type: Personal, Alternate, Office অথবা WhatsApp।
+- একটি Primary Contact নির্বাচন করা যাবে; প্রতিটি নম্বর Add/Edit/Delete/Set Primary করা যাবে।
+- একই Profile-এ Duplicate Number যোগ করা যাবে না।
+- Call Action সংশ্লিষ্ট নম্বরের Dialer খুলবে; WhatsApp Action কেবল WhatsApp-উপযোগী নম্বরের জন্য থাকবে।
+- Login-এর Account Mobile Number অপরিবর্তিত থাকবে; অতিরিক্ত Contact Number Login Number নীরবে পরিবর্তন করবে না।
+- OTP/Phone Verification চালু করা যাবে না; যাচাই না হওয়া নম্বর Unverified দেখাতে হবে।
+- Backend Schema, API, Validation, UI ও Audit Log-এ Contact Type, Primary Flag, Owner এবং Change History সমর্থন করতে হবে।
+
+### ২৯.৪ Interactive Map ও Provider Location
+
+- পূর্ণাঙ্গ Interactive Map-এর জন্য OpenStreetMap Tiles ও Leaflet ব্যবহার করতে হবে; Static Map বা Iframe পূর্ণ Map Feature নয়।
+- Zoom, Pan, Fullscreen, OSM Attribution, Worker/Provider/Shop Marker, Map/List Toggle এবং Category-wise Marker থাকতে হবে।
+- Marker ও Result List Sync হবে; Marker নির্বাচন করলে Profile/কার্ড এবং List Item নির্বাচন করলে সংশ্লিষ্ট Marker Highlight হবে।
+- GPS অনুমতি থাকলে Customer-এর Current Location ব্যবহার করা যাবে। Provider GPS বন্ধ থাকলেও Address থেকে Geocoding করে Map Location নির্ধারণের চেষ্টা করতে হবে।
+- Geocoding ব্যর্থ হলে ভুল Location বা Default 0,0 দেখানো যাবে না; Location অনির্ধারিত দেখিয়ে Manual Correction দিতে হবে।
+- GPS বন্ধ থাকলেও Manual Location Search ও List View সচল থাকবে।
+- Preview Device-এ Zoom/Pan/Fullscreen/Attribution, Marker Sync, GPS-off Provider Address এবং 0,0 নিষেধাজ্ঞা পরীক্ষা করতে হবে।
+
+### ২৯.৫ Profile ও Category Image Upload
+
+- Android File Manager/Gallery থেকে ছবি নির্বাচন এবং Camera দিয়ে ছবি তোলার—দুই সুবিধাই Profile ও Category Image Upload-এ থাকতে হবে।
+- File Picker বন্ধ হওয়া, ছবি নির্বাচন করেও Save না হওয়া, ভুল URI/MIME Type বা Permission সমস্যায় স্পষ্ট Error ও Retry দিতে হবে।
+- Android বাস্তব ডিভাইসে File Manager এবং Camera—দুই পথ পরীক্ষা করতে হবে; Desktop Test যথেষ্ট নয়।
+- Category Builder-এ Category Image Upload/Replace/Preview/Remove ও Validation থাকবে। AC & Refrigeration-সহ Category Image প্রদর্শন করতে হবে।
+- Unauthorized User অন্যের ছবি পরিবর্তন করতে পারবেন না; File Size, MIME Type, Access Control ও Storage Failure Handle করতে হবে।
+
+### ২৯.৬ Quotation-এর স্বতন্ত্র Line Items
+
+- Quotation-এ একাধিক Line Item যোগ/অপসারণের জন্য “লাইন যোগ করুন” ও Remove Action থাকবে।
+- প্রতিটি Item-এর Description/Name, Quantity, Unit, Unit Price ও Line Total আলাদাভাবে সংরক্ষণ ও দেখাতে হবে।
+- Labour, Materials/Parts, Travel এবং অন্যান্য Charge পৃথক থাকবে; Item Amount-কে Materials Total বা Terms Text-এ মিশিয়ে Line Item-এর বিকল্প করা যাবে না।
+- Subtotal, Discount, Tax (প্রযোজ্য হলে), Travel Charge ও Grand Total Server-side-এ হিসাব/যাচাই করতে হবে।
+- In-App Details, PDF Preview/Download ও Print Output-এ একই Revision-এর সব Item পৃথক Row-তে দেখাতে হবে।
+- Item Add/Remove/Edit, Draft Save, Send, Accept/Reject ও Revision History Preview Test-এ যাচাই করতে হবে।
+
+### ২৯.৭ Persistent Login Session
+
+- Login-এর পর নিরাপদ Server-managed Session Cookie ব্যবহার করতে হবে; Cookie-তে HttpOnly, HTTPS-এ Secure, উপযুক্ত SameSite ও সীমিত Expiry Policy থাকবে।
+- Refresh, Tab পুনরায় খোলা এবং Preview Server Restart/Redeploy-এর পর বৈধ Session Policy অনুযায়ী Login বজায় থাকবে।
+- Session ID Rotation, Logout/Revocation, Expiry, CSRF Protection (প্রযোজ্য ক্ষেত্রে), Cookie Scope ও Server-side Session Validation পরীক্ষা করতে হবে।
+- OTP নিষিদ্ধ; Mobile + Password, Duplicate Mobile Prevention ও Unverified Phone Label অপরিবর্তিত থাকবে।
+
+### ২৯.৮ Runtime Error ও Full Software QA
+
+- শুধু একটি Button ঠিক করাকে QA Complete বলা যাবে না। সব Page/Route/Modal/Form/Action-এ Runtime Error, Undefined Variable/Setter, Null Handling, API Error ও Broken Navigation পরীক্ষা করতে হবে।
+- React Component-এর State Setter/Variable/Callback ব্যবহারের আগে সঠিকভাবে Declare/Import/Define থাকতে হবে।
+- API Route-এ Request Body-এর প্রতিটি Field সঠিকভাবে Parse/Destructure/Validate করতে হবে; Undeclared Variable থেকে ReferenceError চলবে না।
+- TypeScript Check, Lint (configured থাকলে), Unit Test, API/Integration Test, Production Build ও বাস্তব Preview Browser/Android Device Test আলাদা Evidence-সহ সম্পন্ন করতে হবে।
+- Nullable User/Session, Message Role Union, Location Type, Form Reset ও Async API Failure Type-safe হতে হবে।
+- Error গোপন করে ভুল Success State দেখানো যাবে না; Regression Test-এ পুরোনো Feature অক্ষত আছে কি না পরীক্ষা করতে হবে।
+
+### ২৯.৯ Preview-only Release Safety
+
+- Canonical Repository: sayeeda3385/---SEBA-BONDHU-CHARU-।
+- Target Preview Branch: fix/preview-map-category-booking-security-audit-2026-12-01।
+- Canonical Preview URL: https://seba-bondhu-charu-preview.onrender.com।
+- Preview কাজের সময় Production, Production Database, PRINT CHARU এবং অন্য Preview Environment অপরিবর্তিত থাকবে।
+- GitHub Commit থাকা মানেই Render Deploy হয়েছে নয়। প্রতিটি Release-এ Source Commit SHA, GitHub Actions Result, Render Deploy ID/Status ও Live Commit মিলিয়ে যাচাই করতে হবে।
+- TypeScript/Build/Test ব্যর্থ হলে Render Deploy Live হলেও Release Fully Verified নয়।
+- Database Migration, Destructive Data Change, Secret/Environment Variable Change বা Production Action-এর আগে পৃথক অনুমোদন ও Backup/Recovery Plan আবশ্যক।
+
+---
+
+## ৩০. ২০২৬-১২-০৩ Software Gap Audit — Evidence ও অসম্পূর্ণতা
+
+**Audit Scope:** Canonical Repository-এর Preview Branch এবং সংশ্লিষ্ট GitHub Actions/Render তথ্য। এটি পূর্ণাঙ্গ Device-level End-to-End Test নয়।
+
+### ৩০.১ Preview ও CI Evidence
+
+| বিষয় | ২০২৬-১২-০৩ তারিখে পাওয়া অবস্থা |
+|---|---|
+| Repository | sayeeda3385/---SEBA-BONDHU-CHARU- |
+| Preview Branch | fix/preview-map-category-booking-security-audit-2026-12-01 |
+| সর্বশেষ যাচাইকৃত Preview Commit | 7b9d8167a5124e689649499edd70d2ec22769a19 |
+| Preview URL | https://seba-bondhu-charu-preview.onrender.com |
+| Render Deploy ID | dep-dc86ufkipgvc73a8f6l0 |
+| Render Deploy Status | live |
+| GitHub Actions Run | 46950506749 |
+| TypeScript Check | Failed; ২০টি TypeScript Error রিপোর্ট হয়েছে |
+| Unit Tests | TypeScript Step ব্যর্থ হওয়ায় পরবর্তী ধাপ চালানো হয়নি |
+| Production Build | TypeScript Step ব্যর্থ হওয়ায় CI-তে চালানো হয়নি |
+| Render Logs | Audit-এর সময় Log Retrieval-এ 503; Live UI-এর সব Flow সফল—এমন প্রমাণ নেই |
+| Full Android/Browser E2E | সম্পন্ন হয়নি |
+
+### ৩০.২ Source-level Blockers ও যাচাই-প্রয়োজনীয় Gap
+
+1. server.ts-এর Admin /api/admin/workers Route-এ policeStationName, municipalityId, wardName ও localAreaName-সহ Request Body Variable সঠিকভাবে Destructure/Declare না করায় TypeScript Error এবং Worker/Shop Create Flow-এ Runtime ReferenceError-এর ঝুঁকি পাওয়া গেছে।
+2. src/components/AdminDashboard.tsx-এ setWrkSelectedPostOffice(null)-এর মতো Undefined Setter Reference ও Post Office Type Mismatch পাওয়া গেছে।
+3. src/components/UserPanel.tsx-এ Post Office Type Mismatch পাওয়া গেছে।
+4. src/components/BookingWorkspace.tsx-এ currentUser Null হতে পারে—এমন Type Safety Error পাওয়া গেছে।
+5. src/components/GeminiAssistant.tsx-এ Chat Message Role Type Mismatch পাওয়া গেছে।
+6. BookingWorkspace.tsx-এ অতিরিক্ত Quotation Amount পৃথক Line Item হিসেবে না থেকে Materials Amount ও Terms Text-এ মিশে যাওয়ার Gap পাওয়া গেছে।
+7. ServiceMapView.tsx-এ OSM Iframe দেখা গেছে; পূর্ণ Leaflet Interactive Map, Marker/List Sync, Fullscreen ও Provider Address Geocoding পূরণের প্রমাণ নেই।
+8. src/server/store.ts-এর persistenceQueue Promise Chain-এ একটি Write Reject হলে পরবর্তী Write আটকে যাওয়ার সম্ভাব্য Error-Recovery Gap রয়েছে; এটি নিশ্চিত Runtime Failure নয়, পরীক্ষা প্রয়োজন।
+9. Customer/Admin Profile Edit-এ সব Location Cascade ও সব Profile Field Edit-এর পূর্ণ Workflow প্রমাণিত নয়।
+10. Multiple Contact Number-এর পূর্ণ Array/Type/Primary/Edit/Delete Workflow-এর বদলে সীমিত Primary/Alternate Phone Structure রয়েছে।
+11. Android File Manager/Camera দিয়ে Profile Image Picker সফল—এমন Device-level প্রমাণ নেই।
+12. Pending Review Inbox-এ সব Pending Provider/Shop/Worker Record দৃশ্যমান এবং Reviewer Workflow End-to-End কাজ করছে—এটি Live Data দিয়ে যাচাই হয়নি।
+13. সব Page/Button-এর Runtime Scan ও Device-level Regression Test সম্পন্ন হয়নি।
+
+### ৩০.৩ ইতিমধ্যে করা Preview Branch পরিবর্তন
+
+| Commit | পরিবর্তন | সীমাবদ্ধতা |
+|---|---|---|
+| 13256adcb9a1cd03ad064dfb174cffda75221fb2 | ProviderDetailModal.tsx-এ চারটি Undefined Location Reset Setter Call সরানো হয়েছে | সব Runtime Error সমাধানের প্রমাণ নয় |
+| 7b9d8167a5124e689649499edd70d2ec22769a19 | Active Preview Branch Push-এ Preview Quality Checks চালানোর Workflow Trigger যোগ করা হয়েছে | Render Preview এই Commit থেকে Live; GitHub Actions TypeScript Check Failed |
+| 35349ac31ba3e0c3774d14ab3907cee5754abac7 | AdminDashboard Location Parent Search উন্নত করা হয়েছে | Parent Type/Name/Code/Context Search-এর Code Change; পূর্ণ Cascade/Edit Workflow-এর প্রমাণ নয় |
+
+### ৩০.৪ অগ্রাধিকারভিত্তিক পরবর্তী কাজ
+
+1. **P0 — TypeScript Blocker:** server.ts, AdminDashboard.tsx, UserPanel.tsx, BookingWorkspace.tsx ও GeminiAssistant.tsx-এর সব TypeScript Error ঠিক করা।
+2. **P0 — CI:** Type Check → Unit Tests → Production Build → API/Integration Tests ধারাবাহিকভাবে চালিয়ে Evidence রাখা।
+3. **P0 — Admin Worker/Shop Create:** সব Location Field Parse/Validate এবং Admin Create/Edit Flow পরীক্ষা।
+4. **P0 — Session Persistence:** HttpOnly Cookie Session, Refresh ও Preview Restart/Redeploy-এর পর Authentication যাচাই।
+5. **P1 — Pending Review ও Admin CRUD:** Inbox, Auto Reviewer Assignment, Super Admin Manual Assignment, Approve/Reject/Return এবং পূর্ণ Profile Edit পরীক্ষা।
+6. **P1 — Location Cascade:** Customer Registration ও Admin Form-এ একই Cascade, Parent Search ও Location CRUD।
+7. **P1 — Map:** Leaflet/OSM Interactive Map, Address Geocoding, Marker/List Sync, Fullscreen ও GPS-off Test।
+8. **P1 — Quotation:** পৃথক Line Item এবং PDF/Print-এ Item Row, Revision ও Customer Decision Test।
+9. **P1 — Multiple Contact:** Type, Primary, Duplicate Prevention, Edit/Delete, Call ও WhatsApp।
+10. **P1 — Mobile Image Upload:** Android File Manager/Gallery ও Camera—দুই পথ বাস্তব ডিভাইসে পরীক্ষা।
+11. **P2 — Persistence Reliability:** Neon Write Queue Error Recovery, Concurrent Write ও Restart Persistence Test।
+12. **P2 — Full Regression:** Customer, Provider, Worker, Shop, Admin, Super Admin, Booking, Quotation, Contact, Map ও AI Assistant-এর প্রধান Button/Route/Modal পরীক্ষা।
+
+### ৩০.৫ Release Completion Gate
+
+- [ ] প্রতিটি Requirement-এর Code/Database/API/UI/Authorization/Test Evidence আছে।
+- [ ] TypeScript Check সফল।
+- [ ] Unit Tests সফল।
+- [ ] Production Build সফল।
+- [ ] API/Integration Tests সফল।
+- [ ] Pending Review ও Admin CRUD বাস্তব Preview Data দিয়ে সফল।
+- [ ] Customer ও Admin Location Cascade সফল।
+- [ ] Session Refresh ও Preview Restart Persistence সফল।
+- [ ] Map ও Android Image Picker বাস্তব ডিভাইসে সফল।
+- [ ] Quotation পৃথক Line Item-সহ PDF/Print-এ সঠিক।
+- [ ] Multiple Contact Number CRUD ও Call/WhatsApp সফল।
+- [ ] Render Preview Live Commit SHA অনুমোদিত Preview Commit-এর সঙ্গে মেলে।
+- [ ] Production ও PRINT CHARU অপরিবর্তিত।
+- [ ] অসম্পূর্ণতা স্পষ্টভাবে Pending হিসেবে রিপোর্ট করা হয়েছে।
+
+**Release Status Rule:** ২০২৬-১২-০৩ Audit অনুযায়ী Render Preview Deploy live হলেও TypeScript Check Failed এবং Unit Test/Production Build CI-তে চালানো হয়নি। তাই এই পর্যায়ে সফটওয়্যার Fully Verified বা Release Complete নয়।

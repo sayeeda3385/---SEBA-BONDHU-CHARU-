@@ -461,6 +461,17 @@ export function BookingWorkspace({
                     কাজ সম্পন্ন চিহ্নিত করুন
                   </button>
                 )}
+                {isProviderRole &&
+                  selected.status === 'disputed' &&
+                  complaintTickets.some((ticket) => ticket.status === 'resolved') && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange('completed', 'অ্যাডমিনের সমাধানের পর প্রোভাইডার কাজ সম্পন্ন করেছেন')}
+                      className="px-4 py-2 text-xs font-bold text-[#05241B] bg-[#34D399] hover:bg-[#6EE7B7] rounded-lg"
+                    >
+                      <CheckCircle2 className="w-4 h-4 inline mr-1" /> অ্যাডমিন সমাধানের পর কাজ সম্পন্ন করুন
+                    </button>
+                  )}
                 {selected.status !== 'completed' && selected.status !== 'cancelled' && (
                   <button
                     type="button"

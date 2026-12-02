@@ -55,11 +55,7 @@ export function ProviderDetailModal({
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [address, setAddress] = useState('');
   const [selectedArea, setSelectedArea] = useState<LocationSearchResult | null>(null);
-  const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
-  const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
-  const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
-  const [villageText, setVillageText] = useState('');
-  const [stationName, setStationName] = useState('');
+  const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [landmark, setLandmark] = useState('');
   const [scheduledDate, setScheduledDate] = useState('2026-11-30');
   const [scheduledTime, setScheduledTime] = useState('10:30');
@@ -76,7 +72,7 @@ export function ProviderDetailModal({
     setSelectedBranchId(provider.branches?.[0]?.id || '');
     setAddress('');
     setSelectedArea(null);
-    setBookingAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+    setBookingAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
     setSelectedPostOffice(null);
     setSelectedVillage(null);
     setVillageText('');
@@ -188,10 +184,10 @@ export function ProviderDetailModal({
       const chosenMode = !canHome && canShop ? 'shop' : !canShop && canHome ? 'home' : serviceMode;
       const fullRequestedAddress = [
         selectedArea?.displayBn || '',
-        bookingAddressParts.policeStationName ? `থানা: ${bookingAddressParts.policeStationName}` : '',
-        bookingAddressParts.postOfficeName ? `পোস্ট অফিস: ${bookingAddressParts.postOfficeName}` : '',
-        bookingAddressParts.villageName ? `গ্রাম/এলাকা: ${bookingAddressParts.villageName}` : '',
-        bookingAddressParts.localAreaName ? `পাড়া/মহল্লা: ${bookingAddressParts.localAreaName}` : '',
+        bookingAddressParts.policeStationName ? `পুলিশ থানা: ${bookingAddressParts.policeStationName}` : '',
+        bookingAddressParts.wardName ? `ওয়ার্ড: ${bookingAddressParts.wardName}` : '',
+        bookingAddressParts.localAreaName ? `এলাকা: ${bookingAddressParts.localAreaName}` : '',
+        bookingAddressParts.villageName ? `গ্রাম: ${bookingAddressParts.villageName}` : '',
         bookingAddressParts.stationName ? `স্টেশন/বাজার: ${bookingAddressParts.stationName}` : '',
         address.trim(),
       ].filter(Boolean).join(', ');

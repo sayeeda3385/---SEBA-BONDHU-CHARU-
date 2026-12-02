@@ -144,9 +144,7 @@ export function GeminiAssistant({
                           {p.addressBn} · ৳{p.baseRate} শুরু
                         </div>
                         {'publicPhoneNumber' in p && typeof p.publicPhoneNumber === 'string' && p.publicPhoneNumber && (
-                          <a href={`tel:${p.publicPhoneNumber}`} onClick={(event) => event.stopPropagation()} className="inline-flex mt-1 text-[#6EE7B7] underline" aria-label={`${p.displayName} ফোন করুন`}>
-                            ফোন: {p.publicPhoneNumber}
-                          </a>
+                          <span className="inline-flex mt-1 text-[#6EE7B7]">ফোন: {p.publicPhoneNumber}</span>
                         )}
                       </button>
                     ))}

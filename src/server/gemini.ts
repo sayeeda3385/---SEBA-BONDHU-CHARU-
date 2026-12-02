@@ -275,10 +275,12 @@ export async function runGroundedAiAssistant(params: {
         intent = {
           ...fallbackIntent,
           ...modelIntent,
-          categorySlugs: [...new Set([
-            ...fallbackIntent.categorySlugs,
-            ...(Array.isArray(modelIntent.categorySlugs) ? modelIntent.categorySlugs : []),
-          ])],
+          // Deterministic matches from the current message take priority.
+          // Model/history context may clarify location, but must not re-add an
+          // unrelated service from a previous turn.
+          categorySlugs: fallbackIntent.categorySlugs.length > 0
+            ? fallbackIntent.categorySlugs
+            : [...new Set(Array.isArray(modelIntent.categorySlugs) ? modelIntent.categorySlugs : [])],
           locationQuery: modelIntent.locationQuery || fallbackIntent.locationQuery,
         };
         const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
@@ -307,10 +309,6 @@ export async function runGroundedAiAssistant(params: {
       .filter((category) => provider.categoryIds.includes(category.id))
       .map((category) => `${category.slug} ${category.nameBn} ${category.nameEn}`)
       .join(' ');
-    const providerSearchText = normalizeSearchText([
-      provider.displayName, provider.shopName || '', provider.bioBn, provider.bioEn,
-      ...(provider.skills || []), providerCategoryNames,
-    ].join(' '));
     const transportEvidence = normalizeSearchText([
       providerCategoryNames,
       ...(provider.skills || []),

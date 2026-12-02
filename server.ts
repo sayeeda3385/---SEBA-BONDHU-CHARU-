@@ -2412,8 +2412,66 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
   return app;
 }
 
+function repairVerifiedLocationEntityMismatches() {
+  const db = getDb();
+  const verifiedUnionIds = ['bd-area-1322', 'bd-area-3592', 'bd-area-4229', 'bd-area-4296'];
+  let changed = false;
+  for (const id of verifiedUnionIds) {
+    const location = db.locations.find((item) => item.id === id);
+    if (location && location.type === 'ward' && location.parentId) {
+      location.type = 'union';
+      changed = true;
+      console.log(`[location-migration] Corrected ${id} from ward to union; preserved its ID and parent.`);
+    }
+  }
+  const jamalKhanWard = db.locations.find((item) => item.id === 'ward-jamalkhan');
+  const chattogramCityCorporation = db.locations.find((item) => item.id === 'cc-ctg');
+  if (jamalKhanWard && chattogramCityCorporation && jamalKhanWard.type === 'ward' && jamalKhanWard.parentId === 'thn-kotwali-ctg') {
+    jamalKhanWard.parentId = chattogramCityCorporation.id;
+    jamalKhanWard.divisionId = chattogramCityCorporation.divisionId;
+    jamalKhanWard.districtId = chattogramCityCorporation.districtId;
+    jamalKhanWard.upazilaId = null;
+    changed = true;
+    console.log('[location-migration] Re-parented Jamal Khan Ward 21 under Chattogram City Corporation; preserved its ID.');
+  }
+  if (changed) {
+    // Recalculate cached ancestors for descendants while preserving every location ID and reference.
+    const byId = new Map(db.locations.map((item) => [item.id, item]));
+    const affected = new Set<string>(['bd-area-1322','bd-area-3592','bd-area-4229','bd-area-4296','ward-jamalkhan']);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const child of db.locations) {
+        if (child.parentId && affected.has(child.parentId) && !affected.has(child.id)) {
+          affected.add(child.id);
+          expanded = true;
+        }
+      }
+    }
+    for (const id of affected) {
+      const item = byId.get(id);
+      if (!item || !item.parentId) continue;
+      let parent = byId.get(item.parentId);
+      let divisionId: string | null = null, districtId: string | null = null, upazilaId: string | null = null;
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent.id)) {
+        seen.add(parent.id);
+        if (parent.type === 'division') divisionId = parent.id;
+        if (parent.type === 'district') districtId = parent.id;
+        if (parent.type === 'upazila') upazilaId = parent.id;
+        parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+      }
+      item.divisionId = divisionId;
+      item.districtId = districtId;
+      item.upazilaId = upazilaId;
+    }
+    persistDb();
+  }
+}
+
 async function startServer() {
   await initializePersistentStore();
+  repairVerifiedLocationEntityMismatches();
   const app = createApp();
   const PORT = Number(process.env.PORT) || 3000;
 

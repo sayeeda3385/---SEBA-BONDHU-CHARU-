@@ -75,7 +75,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
       wardName: loc.type === 'ward' ? loc.nameBn : parts.wardName,
       villageName: loc.type === 'village' ? loc.nameBn : parts.villageName,
       stationName: loc.type === 'village'
-        ? ((loc.nameBn === 'দক্ষিণ হুলাইন' || loc.nameEn === 'South Hulaine') ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName))
+        ? ((loc.nameBn === 'দক্ষিণ হুলাইন' || loc.nameEn === 'South Hulaine') ? 'নয়াহাট (Noyahat)' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName))
         : parts.stationName,
     };
     setParts(next);
@@ -173,12 +173,12 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
       <select className={cls} value={villages.some(x => x.location.nameBn === parts.villageName) ? villages.find(x => x.location.nameBn === parts.villageName)?.location.id || '' : ''} disabled={!parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId && !parts.upazilaId} onChange={e => {
         const item = villages.find(x => x.location.id === e.target.value);
         const name = item?.location.nameBn || '';
-        commit({ ...parts, villageName: name, stationName: name === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName) }, item || null);
+        commit({ ...parts, villageName: name, stationName: name === 'দক্ষিণ হুলাইন' ? 'নয়াহাট (Noyahat)' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName) }, item || null);
       }}>
         <option value="">তালিকা থেকে গ্রাম/এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
         {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.displayBn || x.location.nameBn} — {x.displayEn || x.location.nameEn}</option>)}
       </select>
-      <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value, stationName: e.target.value === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName) })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
+      <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value, stationName: e.target.value === 'দক্ষিণ হুলাইন' ? 'নয়াহাট (Noyahat)' : (parts.stationName === 'নয়াহাট (Noyahat)' ? '' : parts.stationName) })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
     </div>
     {textField('ওয়ার্ড নম্বর (তালিকায় না থাকলে লিখুন)', parts.wardName, value => commit({ ...parts, wardId: '', wardName: value, localAreaName: '', villageName: '', stationName: '' }), 'যেমন: ১ নং ওয়ার্ড')}
     {textField('এলাকা / পাড়া / মৌজা', parts.localAreaName, value => commit({ ...parts, localAreaName: value }), 'যেমন: আয়াকুবদণ্ডী')}

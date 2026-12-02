@@ -188,6 +188,7 @@ export function ProviderDetailModal({
       const chosenMode = !canHome && canShop ? 'shop' : !canShop && canHome ? 'home' : serviceMode;
       const fullRequestedAddress = [
         selectedArea?.displayBn || '',
+        bookingAddressParts.policeStationName ? `থানা: ${bookingAddressParts.policeStationName}` : '',
         bookingAddressParts.postOfficeName ? `পোস্ট অফিস: ${bookingAddressParts.postOfficeName}` : '',
         bookingAddressParts.villageName ? `গ্রাম/এলাকা: ${bookingAddressParts.villageName}` : '',
         bookingAddressParts.localAreaName ? `পাড়া/মহল্লা: ${bookingAddressParts.localAreaName}` : '',

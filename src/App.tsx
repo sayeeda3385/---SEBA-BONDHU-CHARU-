@@ -97,6 +97,7 @@ function MarketplaceApp() {
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
+  const [mapFocusProviderId, setMapFocusProviderId] = useState<string | null>(null);
 
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
@@ -830,12 +831,14 @@ function MarketplaceApp() {
                   onSelectProvider={(p) => {
           setActiveTab('discover');
           setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]);
+          setMapFocusProviderId(p.id);
           setViewMode('map');
           setSelectedProvider(null);
         }}
                   onRequestGps={handleRequestGps}
                   gpsStatus={gpsStatus}
                   userCoords={userCoords}
+                  focusProviderId={mapFocusProviderId}
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -220,6 +220,7 @@ export function createApp() {
       unionOrAreaId: typeof unionOrAreaId === 'string' ? unionOrAreaId : null,
       wardId: typeof wardId === 'string' ? wardId : null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0, 160) : '',
+      stationName: typeof stationName === 'string' ? stationName.trim().slice(0, 120) : '',
       postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
       postOfficeCode: typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0, 20) : '',
       detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
@@ -885,7 +886,6 @@ export function createApp() {
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null),
       wardId: wardId || null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0,160) : '',
-      stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       addressBn:
         typeof addressBn === 'string' && addressBn.trim()
@@ -1869,7 +1869,7 @@ export function createApp() {
       skills,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
       addressBn,
       baseRate,
       travelFeeBase,
@@ -1924,6 +1924,7 @@ export function createApp() {
       if (unionOrAreaId !== undefined) existingProvider.unionOrAreaId = unionOrAreaId || null;
       if (wardId !== undefined) existingProvider.wardId = wardId || null;
       if (typeof villageName === 'string') existingProvider.villageName = villageName.trim().slice(0,160);
+      if (typeof stationName === 'string') existingProvider.stationName = stationName.trim().slice(0,120);
       if (user.role === 'customer') user.role = kind === 'shop' ? 'shop_owner' : 'provider';
       if (kind === 'shop' && typeof ownerName === 'string' && ownerName.trim()) existingProvider.ownerName = ownerName.trim().slice(0, 120);
       if (Array.isArray(categoryIds)) existingProvider.categoryIds = [...new Set([...existingProvider.categoryIds, ...categoryIds])];
@@ -1965,6 +1966,7 @@ export function createApp() {
       unionOrAreaId: unionOrAreaId || (loc?.type === 'union' ? loc.id : null),
       wardId: wardId || null,
       villageName: typeof villageName === 'string' ? villageName.trim().slice(0,160) : '',
+      stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
       addressEn: loc?.nameEn || 'Bangladesh',
       lat: loc?.lat || 22.3569,

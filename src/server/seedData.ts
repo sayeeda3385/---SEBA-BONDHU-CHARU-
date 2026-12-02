@@ -603,7 +603,7 @@ const BASE_SEED_LOCATIONS: BangladeshLocation[] = [
     type: 'ward',
     nameBn: 'জামালখান (ওয়ার্ড ২১)',
     nameEn: 'Jamal Khan (Ward 21)',
-    parentId: 'thn-kotwali-ctg',
+    parentId: 'cc-ctg',
     divisionId: 'div-ctg',
     districtId: 'dist-ctg',
     upazilaId: null,

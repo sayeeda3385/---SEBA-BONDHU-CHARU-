@@ -1378,7 +1378,7 @@ export function createApp() {
     }
     if (ctx) {
       const user = db.users.find((u) => u.id === ctx.userId);
-      const mine = db.complaints.filter((c) => c.phoneNormalized === user?.phoneNormalized);
+      const mine = db.complaints.filter((c) => c.customerUserId === ctx.userId || c.providerUserId === ctx.userId || (!c.customerUserId && c.phoneNormalized === user?.phoneNormalized));
       return res.json({ items: mine });
     }
     res.json({ items: [] });
@@ -1399,12 +1399,18 @@ export function createApp() {
     const db = getDb();
     const now = new Date().toISOString();
     const ticketNo = `SBC-2026-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const ctx = getAuthContext(req);
+    const linkedBooking = bookingId ? db.bookings.find((b) => b.id === String(bookingId)) : undefined;
+    const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
     const ticket = {
       id: `cmp-${crypto.randomUUID().slice(0, 6)}`,
       ticketNo,
       customerName: String(customerName).trim(),
       phoneNormalized: phoneRes.normalized,
       bookingId: bookingId ? String(bookingId) : undefined,
+      customerUserId: ctx?.userId,
+      providerUserId: linkedProvider?.userId,
+      providerName: linkedBooking?.providerName,
       subject: String(subject).trim(),
       message: String(message).trim(),
       status: 'open' as const,
@@ -1415,6 +1421,26 @@ export function createApp() {
     db.complaints.unshift(ticket);
     persistDb();
     res.status(201).json({ ticket });
+  });
+
+
+  app.post('/api/complaints/:id/reply', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const db = getDb();
+    const ticket = db.complaints.find((item) => item.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
+    const allowed = isAdminRole(auth.role) || ticket.customerUserId === auth.userId || ticket.providerUserId === auth.userId;
+    if (!allowed) return res.status(403).json({ error: 'এই টিকেটে বার্তা পাঠানোর অনুমতি নেই।' });
+    const replyText = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 2000) : '';
+    if (!replyText) return res.status(400).json({ error: 'বার্তা লিখুন।' });
+    const now = new Date().toISOString();
+    ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];
+    ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: replyText, timestamp: now });
+    if (ticket.status === 'open') ticket.status = 'in_review';
+    ticket.updatedAt = now;
+    appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_MESSAGE_SENT', entity: 'complaint', entityId: ticket.id, summary: 'Sent message on complaint ' + ticket.ticketNo });
+    persistDb();
+    res.json({ ticket });
   });
 
   app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
@@ -1432,7 +1458,7 @@ export function createApp() {
     const now = new Date().toISOString();
     if (replyText) {
       ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];
-      ticket.replies.push({ actorName: auth.fullName, message: replyText, timestamp: now });
+      ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: replyText, timestamp: now });
     }
     ticket.status = nextStatus;
     ticket.assignedTo = auth.userId;

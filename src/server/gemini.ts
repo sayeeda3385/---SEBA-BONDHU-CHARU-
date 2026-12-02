@@ -277,6 +277,7 @@ export async function runGroundedAiAssistant(params: {
   const locMatches = intent.locationQuery ? searchLocations(db.locations, intent.locationQuery) : [];
   const primaryLoc = locMatches[0]?.location || null;
   const matchedProviders = db.providers.filter((provider) => {
+    if (matchedCatIds.length === 0) return false;
     if (provider.verificationStatus !== 'verified') return false;
     if (matchedCatIds.length > 0 && !provider.categoryIds.some((id) => matchedCatIds.includes(id))) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;

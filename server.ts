@@ -501,14 +501,6 @@ export function createApp() {
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
     if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
     if (typeof detailedAddress === 'string') user.detailedAddress = detailedAddress.trim().slice(0,500);
-    if (divisionId !== undefined) provider.divisionId = divisionId || provider.divisionId;
-    if (districtId !== undefined) provider.districtId = districtId || provider.districtId;
-    if (upazilaId !== undefined) provider.upazilaId = upazilaId || null;
-    if (policeStationId !== undefined) provider.policeStationId = policeStationId || null;
-    if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
-    if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
-    if (wardId !== undefined) provider.wardId = wardId || null;
-    if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
       user.profileImageUrl = profileImageUrl || undefined;
     }
@@ -1015,6 +1007,14 @@ export function createApp() {
         }
       }
     }
+    if (divisionId !== undefined) provider.divisionId = divisionId || provider.divisionId;
+    if (districtId !== undefined) provider.districtId = districtId || provider.districtId;
+    if (upazilaId !== undefined) provider.upazilaId = upazilaId || null;
+    if (policeStationId !== undefined) provider.policeStationId = policeStationId || null;
+    if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
+    if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
+    if (wardId !== undefined) provider.wardId = wardId || null;
+    if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) provider.profileImageUrl = profileImageUrl || undefined;
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);

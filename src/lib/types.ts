@@ -115,6 +115,7 @@ export interface UserAccount {
   districtId?: string | null;
   upazilaId?: string | null;
   policeStationId?: string | null;
+  policeStationName?: string;
   cityCorporationId?: string | null;
   unionOrAreaId?: string | null;
   wardId?: string | null;

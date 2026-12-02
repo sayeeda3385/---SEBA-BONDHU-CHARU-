@@ -85,7 +85,7 @@ export function AdminDashboard({
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
   const [wrkSelectedLocation, setWrkSelectedLocation] = useState<LocationSearchResult | null>(null);
-  const [wrkAddressParts,setWrkAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:'',stationName:''});
+  const [wrkAddressParts,setWrkAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [wrkSelectedPostOffice, setWrkSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('');
   const [wrkTravel, setWrkTravel] = useState('100');

@@ -134,7 +134,8 @@ function MarketplaceApp() {
       return;
     }
     const point = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
-    if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
+    if (point && typeof point.lat === 'number' && typeof point.lng === 'number' &&
+      Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
       point.lat >= 20.5 && point.lat <= 26.8 && point.lng >= 88 && point.lng <= 93) {
       void loadNearbyAreas(point.lat, point.lng);
     } else {
@@ -179,8 +180,13 @@ function MarketplaceApp() {
     setLoadingProviders(true);
     try {
       const selectedPoint = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
-      const referenceLat = userCoords?.lat ?? selectedPoint?.lat;
-      const referenceLng = userCoords?.lng ?? selectedPoint?.lng;
+      const selectedPointIsValid = Boolean(selectedPoint &&
+        typeof selectedPoint.lat === 'number' && typeof selectedPoint.lng === 'number' &&
+        Number.isFinite(selectedPoint.lat) && Number.isFinite(selectedPoint.lng) &&
+        selectedPoint.lat >= 20.5 && selectedPoint.lat <= 26.8 &&
+        selectedPoint.lng >= 88 && selectedPoint.lng <= 93);
+      const referenceLat = userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined);
+      const referenceLng = userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined);
       const res = await api.searchProviders({
         q: searchQuery,
         categoryId: selectedCategoryId,
@@ -241,6 +247,7 @@ function MarketplaceApp() {
       for (const item of res.items) {
         const location = item.location;
         if (!eligibleTypes.has(location.type) ||
+          typeof location.lat !== 'number' || typeof location.lng !== 'number' ||
           !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
           location.lat < 20.5 || location.lat > 26.8 ||
           location.lng < 88 || location.lng > 93) continue;

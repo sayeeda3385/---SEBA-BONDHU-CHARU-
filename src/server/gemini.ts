@@ -286,7 +286,7 @@ export async function runGroundedAiAssistant(params: {
         };
         const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
         // A model must never cancel a deterministic missing-area question.
-        if (fallbackIntent.needsClarification) {
+        if (transportRequest && !fallbackIntent.locationQuery) {
           intent.needsClarification = true;
           intent.clarifyingQuestions = fallbackIntent.clarifyingQuestions;
         } else if (intent.categorySlugs.length > 0 || transportRequest) {

@@ -251,7 +251,11 @@ export function resolveProviderMapCoordinates(
         location.type === 'village' &&
         location.status === 'active' &&
         isValid(location.lat, location.lng) &&
-        normalizeSearchText([location.nameBn, location.nameEn, ...location.aliases].join(' ')).includes(villageQuery) &&
+        // Match the provider's saved village/area against one complete catalog
+        // name or alias. Substring matching can select a different village
+        // (for example, a short name contained inside a longer village name).
+        [location.nameBn, location.nameEn, ...location.aliases]
+          .some((candidate) => normalizeSearchText(candidate) === villageQuery) &&
         (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
         (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
         (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId)

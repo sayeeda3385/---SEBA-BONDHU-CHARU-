@@ -96,6 +96,7 @@ export function AdminDashboard({
   const [locNameBn, setLocNameBn] = useState('');
   const [locNameEn, setLocNameEn] = useState('');
   const [locParentId, setLocParentId] = useState('dist-ctg');
+  const [locParentSearch, setLocParentSearch] = useState('');
   const [locAliases, setLocAliases] = useState('');
   const [locationSearch, setLocationSearch] = useState('');
   const [catImageFileName, setCatImageFileName] = useState('');
@@ -967,15 +968,37 @@ export function AdminDashboard({
               placeholder="English Name *"
               className={inputClass}
             />
-            <select
-              value={locParentId}
-              onChange={(e) => setLocParentId(e.target.value)}
-              className={inputClass}
-            >
-              {locations.filter((l) => ({division:[],district:["division"],upazila:["district"],police_station:["district"],union:["upazila"],municipality:["upazila"],city_corporation:["district"],ward:["union","municipality","city_corporation"],village:["union","municipality","ward","police_station","upazila"],post_office:["district","upazila","union"]} as Record<string,string[]>)[locType]?.includes(l.location.type)).map((l) => (
-                <option key={l.location.id} value={l.location.id}>Parent: {l.displayBn}</option>
-              ))}
-            </select>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#C7DFD4]">প্যারেন্ট লোকেশন নির্বাচন *</label>
+              <input
+                type="search"
+                value={locParentSearch}
+                onChange={(e) => setLocParentSearch(e.target.value)}
+                placeholder={locType === 'village' ? 'ইউনিয়নের নাম লিখে খুঁজুন...' : 'প্যারেন্ট লোকেশনের নাম লিখে খুঁজুন...'}
+                className={inputClass}
+              />
+              <select
+                required={locType !== 'division'}
+                value={locParentId}
+                onChange={(e) => setLocParentId(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">প্যারেন্ট লোকেশন নির্বাচন করুন</option>
+                {locations
+                  .filter((l) => ({division:[],district:["division"],upazila:["district"],police_station:["district"],union:["upazila"],municipality:["upazila"],city_corporation:["district"],ward:["union","municipality","city_corporation"],village:["union","municipality","ward","police_station","upazila"],post_office:["district","upazila","union"]} as Record<string,string[]>)[locType]?.includes(l.location.type))
+                  .filter((l) => [l.location.nameBn,l.location.nameEn,l.location.code,l.displayBn,l.displayEn,l.parentContextBn,l.parentContextEn].join(' ').toLocaleLowerCase().includes(locParentSearch.trim().toLocaleLowerCase()))
+                  .map((l) => (
+                    <option key={l.location.id} value={l.location.id}>
+                      {l.location.type === 'union' ? 'ইউনিয়ন: ' : 'Parent: '}{l.displayBn}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-[10px] text-[#8BB3A3]">
+                {locType === 'village'
+                  ? 'গ্রাম যুক্ত করতে সংশ্লিষ্ট উপজেলা/এলাকার সব ইউনিয়ন খুঁজে নির্বাচন করুন।'
+                  : 'নাম, ইংরেজি নাম বা কোড লিখে প্যারেন্ট লোকেশন খুঁজুন।'}
+              </p>
+            </div>
             <input
               type="text"
               value={locAliases}

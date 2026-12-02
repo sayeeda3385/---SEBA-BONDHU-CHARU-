@@ -509,6 +509,8 @@ export const api = {
 
   adminAuditLogs: () => requestJson<{ items: AuditLogEntry[] }>('/api/admin/audit-logs'),
 
+  getPublicSiteConfig: () => requestJson<{ heroImageUrl: string }>('/api/public/site-config'),
+
   adminUpdateSettings: (body: Partial<SystemConfig>) =>
     requestJson<{ systemConfig: SystemConfig }>('/api/admin/settings', {
       method: 'POST',

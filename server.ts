@@ -1417,6 +1417,39 @@ export function createApp() {
     res.status(201).json({ ticket });
   });
 
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const { message, status } = req.body || {};
+    const db = getDb();
+    const ticket = db.complaints.find((item) => item.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
+    const allowedStatuses: ComplaintTicket['status'][] = ['open', 'in_review', 'resolved', 'escalated'];
+    const nextStatus = allowedStatuses.includes(status) ? status : ticket.status;
+    const replyText = typeof message === 'string' ? message.trim().slice(0, 2000) : '';
+    if (!replyText && nextStatus === ticket.status) {
+      return res.status(400).json({ error: 'উত্তর লিখুন অথবা স্ট্যাটাস পরিবর্তন করুন।' });
+    }
+    const now = new Date().toISOString();
+    if (replyText) {
+      ticket.replies = Array.isArray(ticket.replies) ? ticket.replies : [];
+      ticket.replies.push({ actorName: auth.fullName, message: replyText, timestamp: now });
+    }
+    ticket.status = nextStatus;
+    ticket.assignedTo = auth.userId;
+    ticket.updatedAt = now;
+    appendAuditLog({
+      actorId: auth.userId,
+      actorName: auth.fullName,
+      actorRole: auth.role,
+      action: 'COMPLAINT_REVIEW_UPDATED',
+      entity: 'complaint',
+      entityId: ticket.id,
+      summary: `Updated complaint ${ticket.ticketNo} to ${nextStatus}`,
+    });
+    persistDb();
+    res.json({ ticket });
+  });
+
   // ---------------------------------------------------------------------------
   // GEMINI AI ASSISTANT (Server-Side Only, Grounded in Real DB)
   // ---------------------------------------------------------------------------

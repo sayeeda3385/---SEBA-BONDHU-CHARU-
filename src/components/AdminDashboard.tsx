@@ -97,6 +97,8 @@ export function AdminDashboard({
   const [locNameEn, setLocNameEn] = useState('');
   const [locParentId, setLocParentId] = useState('dist-ctg');
   const [locAliases, setLocAliases] = useState('');
+  const [locationSearch, setLocationSearch] = useState('');
+  const [catImageFileName, setCatImageFileName] = useState('');
 
   // Password Reset temp pw
   const [tempPwMap, setTempPwMap] = useState<Record<string, string>>({});
@@ -329,10 +331,14 @@ export function AdminDashboard({
   async function handleEditLocation(item:LocationSearchResult){
     const nameBn=window.prompt('বাংলা নাম',item.location.nameBn);if(nameBn===null)return;
     const nameEn=window.prompt('English নাম',item.location.nameEn);if(nameEn===null)return;
-    const aliases=window.prompt('Alias (কমা)',item.location.aliases.join(','));if(aliases===null)return;
-    const parentId=window.prompt('Parent Location ID',item.location.parentId||'');if(parentId===null)return;
-    const status=window.prompt('Status active/inactive',item.location.status);if(status===null)return;
-    try{await api.adminUpdateLocation(item.location.id,{nameBn,nameEn,aliases,parentId:parentId||null,status:status as 'active'|'inactive'});setNotice('লোকেশন আপডেট হয়েছে।');loadAdminData();onRefreshCatalog();}catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন আপডেট ব্যর্থ।');}
+    const type=window.prompt('লোকেশনের ধরন (division/district/upazila/police_station/union/municipality/city_corporation/ward/village/post_office)',item.location.type);if(type===null)return;
+    const code=window.prompt('লোকেশন কোড',item.location.code||'');if(code===null)return;
+    const aliases=window.prompt('বিকল্প নাম / Alias (কমা দিয়ে)',item.location.aliases.join(','));if(aliases===null)return;
+    const parentId=window.prompt('Parent Location ID (মূল লোকেশন হলে ফাঁকা রাখুন)',item.location.parentId||'');if(parentId===null)return;
+    const lat=window.prompt('Latitude',String(item.location.lat??''));if(lat===null)return;
+    const lng=window.prompt('Longitude',String(item.location.lng??''));if(lng===null)return;
+    const status=window.prompt('Status (active/inactive)',item.location.status);if(status===null)return;
+    try{await api.adminUpdateLocation(item.location.id,{nameBn,nameEn,type:type as any,code,aliases,parentId:parentId||null,lat:Number(lat)||0,lng:Number(lng)||0,status:status as 'active'|'inactive'});setNotice('লোকেশনের সব সম্পাদনাযোগ্য তথ্য আপডেট হয়েছে।');loadAdminData();onRefreshCatalog();}catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন আপডেট ব্যর্থ।');}
   }
   async function handleAddLocation(e: React.FormEvent) {
     e.preventDefault();
@@ -508,9 +514,12 @@ export function AdminDashboard({
                 className={inputClass}
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">ক্যাটাগরির ছবির URL (ঐচ্ছিক)</label>
-              <input type="url" value={catImageUrl} onChange={(e) => setCatImageUrl(e.target.value)} placeholder="https://..." className={inputClass} />
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">ক্যাটাগরির ছবি (ফাইল ম্যানেজার বা ক্যামেরা)</label>
+              <input type="url" value={catImageUrl.startsWith('data:')?'':catImageUrl} onChange={(e) => {setCatImageUrl(e.target.value);setCatImageFileName('');}} placeholder="ছবির URL (ঐচ্ছিক)" className={inputClass} />
+              <input type="file" accept="image/*" capture="environment" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=()=>{setCatImageUrl(String(reader.result||''));setCatImageFileName(file.name);setError('');};reader.readAsDataURL(file);e.currentTarget.value='';}} className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#174632] file:px-3 file:py-2 file:text-emerald-100" />
+              {catImageFileName && <div className="text-[11px] text-emerald-300">নির্বাচিত ছবি: {catImageFileName}</div>}
+              {catImageUrl && <img src={catImageUrl} alt="ক্যাটাগরি প্রিভিউ" className="h-20 w-28 rounded-lg border border-[#235643] object-cover" />}
             </div>
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
@@ -923,7 +932,12 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden max-h-[460px] overflow-y-auto">
+          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
+            <div className="sticky top-0 z-10 bg-[#0D261D] p-3 border-b border-[#1A4234]">
+              <input type="search" value={locationSearch} onChange={(e)=>setLocationSearch(e.target.value)} placeholder="পুরোনো লোকেশন খুঁজুন: নাম, ইংরেজি নাম, কোড, ধরন, প্যারেন্ট..." className={inputClass}/>
+              <div className="mt-1 text-[11px] text-[#9CC0B1]">মোট {locations.length}টি · পাওয়া গেছে {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).length}টি</div>
+            </div>
+            <div className="max-h-[460px] overflow-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1] sticky top-0">
                 <tr>
@@ -933,7 +947,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A4234]">
-                {locations.map((item) => (
+                {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).map((item) => (
                   <tr key={item.location.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold text-[#F1F7F4]">{item.displayBn}</div>
@@ -945,6 +959,7 @@ export function AdminDashboard({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

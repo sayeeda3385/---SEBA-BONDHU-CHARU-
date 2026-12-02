@@ -169,7 +169,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, shopName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -191,6 +191,9 @@ export function createApp() {
     // Never allow self-registering as admin or super_admin
     const allowedSelfRoles: UserRole[] = ['customer', 'provider', 'shop_owner'];
     const requestedRole: UserRole = allowedSelfRoles.includes(role) ? role : 'customer';
+    if (requestedRole === 'shop_owner' && (typeof shopName !== 'string' || shopName.trim().length < 2)) {
+      return res.status(400).json({ error: 'প্রতিষ্ঠান / দোকানের নাম কমপক্ষে ২ অক্ষরে লিখুন।' });
+    }
 
     const db = getDb();
     const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
@@ -243,9 +246,13 @@ export function createApp() {
       if (unclaimedMatch) {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
-        unclaimedMatch.displayName = userRecord.fullName;
+        unclaimedMatch.displayName = requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName;
         if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
-        if (requestedRole === 'shop_owner') { unclaimedMatch.entityKind = 'shop'; unclaimedMatch.shopName = unclaimedMatch.shopName || userRecord.fullName; }
+        if (requestedRole === 'shop_owner') {
+          unclaimedMatch.entityKind = 'shop';
+          unclaimedMatch.shopName = String(shopName).trim().slice(0, 120);
+          unclaimedMatch.ownerName = userRecord.fullName;
+        }
         unclaimedMatch.verificationStatus = 'pending_review';
         if (userRecord.divisionId) unclaimedMatch.divisionId = userRecord.divisionId;
         if (userRecord.districtId) unclaimedMatch.districtId = userRecord.districtId;
@@ -284,9 +291,10 @@ export function createApp() {
         id: `prv-${crypto.randomUUID().slice(0, 8)}`,
         userId: newUserId,
         entityKind: requestedRole === 'shop_owner' ? 'shop' : 'worker',
-        displayName: userRecord.fullName,
+        displayName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName,
         profileImageUrl: userRecord.profileImageUrl,
-        shopName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
+        shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
+        ownerName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
         bioEn: 'Newly registered provider profile.',

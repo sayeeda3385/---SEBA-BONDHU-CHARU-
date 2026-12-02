@@ -62,7 +62,8 @@ export function buildBangladeshAdministrativeLocations(base: BangladeshLocation[
   }
   // These source rows are explicitly named urban police stations. Ambiguous labels
   // remain in the source's original upazila class until an official crosswalk is available.
-  const cityThanaIds = new Set(['495','496','497','498','499','500','501','502','503','504','505','506','507','508','509','510','511','512','513','514','515','516','517','518','519','520','521','522','523','524','525','526','527','528','529','530','531','532','533','534','536','537','540','541','543','544','545','546','547','548','549','550','551','552','553','554','555','556','557','558','559','560','561','562','563','565','566','567','568','570','571','572','575','576']);
+  // The upstream dataset documents rows 495–576 as its appended city-thana block.
+  const cityThanaIds = new Set(BANGLADESH_ADMIN_ROWS.upazilas.filter((row) => Number(row.id) >= 495).map((row) => row.id));
   for (const row of BANGLADESH_ADMIN_ROWS.upazilas) {
     const districtId = ids.get(`district:${row.districtId}`)!;
     const district = locations.find((item) => item.id === districtId)!;

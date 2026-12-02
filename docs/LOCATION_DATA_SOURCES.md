@@ -11,7 +11,8 @@ SEBA BONDHU Preview-এর ঠিকানা ক্যাটালগে বর
 
 - The 495-row `open-admin-data` coordinate file is matched against 576 community catalog rows by English name and district. Unmatched records remain without coordinates; no nearest-point or parent-coordinate substitution is used for administrative rows. Coordinates in this dataset are representative points, not verified addresses or boundaries.
 - Coordinate provenance is attached to matched upazila/thana records. Missing records carry an explicit missing status. The catalog does not provide a reliable coordinate source for all 576 entries.
-- City police stations with unambiguous urban thana names in the appended source rows are represented as `police_station`. Similar or ambiguous labels remain in the source's original category until a stable official code crosswalk is available.
+- The upstream [catalog dataset README](https://github.com/Frabbi727/bangladesh-complete-geo-data#-city-corporation-coverage-what-makes-this-dataset-unique) identifies catalog rows 495–576 as its appended city-corporation-thana block. Those rows are represented as `police_station`; this follows the community source's classification and has not been independently crosswalked record-by-record against BBS codes.
+- The [Bangladesh GIS Platform](https://gis.gov.bd/) advertises administrative geocode downloads. This change does not import its downloadable table because the row-level data was not available for verification in this review.
 - The [DGHS Shared Health Record location registry](https://en.info.shr.dghs.gov.bd/technical-support/location-registry/) documents the Bangladesh Geo Code hierarchy and references BBS codes, but this code change does not import or claim to verify an official row-level crosswalk.
 
 ## গুরুত্বপূর্ণ সীমাবদ্ধতা

@@ -276,12 +276,17 @@ export interface ComplaintTicket {
   customerName: string;
   phoneNormalized: string;
   bookingId?: string;
+  customerUserId?: string;
+  providerUserId?: string;
+  providerName?: string;
   subject: string;
   message: string;
   status: 'open' | 'in_review' | 'resolved' | 'escalated';
   assignedTo?: string;
   replies: {
     actorName: string;
+    actorId?: string;
+    actorRole?: UserRole;
     message: string;
     timestamp: string;
   }[];

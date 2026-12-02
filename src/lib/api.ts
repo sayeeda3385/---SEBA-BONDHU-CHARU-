@@ -191,8 +191,8 @@ export const api = {
     return requestJson<{ results: LocationSearchResult[] }>(`/api/locations/search?${params.toString()}`);
   },
 
-  getLocationsHierarchy: () =>
-    requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy'),
+  getLocationsHierarchy: (includeAll = false) =>
+    requestJson<{ items: LocationSearchResult[] }>(`/api/locations/hierarchy${includeAll ? '?include_all=1' : ''}`),
 
   getLocationChildren: (parentId: string | null, types: string[]) => {
     const params = new URLSearchParams({ types: types.join(',') });

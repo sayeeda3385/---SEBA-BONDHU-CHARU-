@@ -16,6 +16,7 @@ interface ServiceMapViewProps {
   onRequestGps: () => void;
   gpsStatus: string;
   userCoords: { lat: number; lng: number } | null;
+  focusProviderId?: string | null;
 }
 
 function hasValidCoordinates(point?: { lat: number | null; lng: number | null } | null): point is { lat: number; lng: number } {
@@ -56,9 +57,10 @@ export function ServiceMapView({
   onRequestGps,
   gpsStatus,
   userCoords,
+  focusProviderId,
 }: ServiceMapViewProps) {
-  const [focusId, setFocusId] = useState(providers[0]?.id || '');
-  const [hasUserFocused, setHasUserFocused] = useState(false);
+  const [focusId, setFocusId] = useState(focusProviderId || providers[0]?.id || '');
+  const [hasUserFocused, setHasUserFocused] = useState(Boolean(focusProviderId));
   const [leafletReady, setLeafletReady] = useState(() => typeof window !== 'undefined' && Boolean(window.L));
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
@@ -101,10 +103,11 @@ export function ServiceMapView({
 
   // Keep focus valid when a search replaces the provider result set.
   useEffect(() => {
-    setHasUserFocused(false);
-    if (focused && focused.id !== focusId) setFocusId(focused.id);
+    setHasUserFocused(Boolean(focusProviderId));
+    if (focusProviderId && providers.some((provider) => provider.id === focusProviderId)) setFocusId(focusProviderId);
+    else if (focused && focused.id !== focusId) setFocusId(focused.id);
     if (!providers.length && focusId) setFocusId('');
-  }, [providers, focused?.id, focusId]);
+  }, [providers, focused?.id, focusId, focusProviderId]);
 
   useEffect(() => {
     const leaflet = typeof window !== 'undefined' ? window.L : undefined;

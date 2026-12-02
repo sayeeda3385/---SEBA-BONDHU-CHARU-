@@ -260,12 +260,26 @@ export function createApp() {
         if (userRecord.localAreaName) unclaimedMatch.localAreaName = userRecord.localAreaName;
         if (userRecord.villageName) unclaimedMatch.villageName = userRecord.villageName;
         if (userRecord.stationName) unclaimedMatch.stationName = userRecord.stationName;
-        if (userRecord.locationId) unclaimedMatch.serviceAreaIds = [userRecord.locationId];
+        if (userRecord.locationId) {
+          const selectedLocation = db.locations.find((location) => location.id === userRecord.locationId);
+          unclaimedMatch.serviceAreaIds = [userRecord.locationId];
+          if (selectedLocation && Number.isFinite(selectedLocation.lat) && Number.isFinite(selectedLocation.lng) && selectedLocation.lat !== 0 && selectedLocation.lng !== 0) {
+            unclaimedMatch.lat = selectedLocation.lat;
+            unclaimedMatch.lng = selectedLocation.lng;
+            unclaimedMatch.mapLocationPrecision = 'area';
+          }
+        }
         unclaimedMatch.updatedAt = now;
         unclaimedMatch.source = 'self_registered';
         appendAuditLog({actorId:newUserId,actorName:userRecord.fullName,actorRole:requestedRole,action:'PROVIDER_PROFILE_CLAIMED',entity:'provider',entityId:unclaimedMatch.id,summary:`Claimed existing community provider profile by matching phone ${userRecord.phoneNormalized}`});
       } else {
-      const loc = db.locations.find((l) => l.id === userRecord.locationId) || db.locations[0];
+      const loc = [
+        userRecord.locationId, userRecord.wardId, userRecord.unionOrAreaId,
+        userRecord.municipalityId, userRecord.cityCorporationId,
+        userRecord.policeStationId, userRecord.upazilaId, userRecord.districtId, userRecord.divisionId,
+      ].filter((id): id is string => typeof id === 'string' && id.length > 0)
+        .map((id) => db.locations.find((location) => location.id === id))
+        .find((location) => Boolean(location)) || null;
       const newProv: ProviderProfile = {
         id: `prv-${crypto.randomUUID().slice(0, 8)}`,
         userId: newUserId,
@@ -280,15 +294,16 @@ export function createApp() {
         skills: [],
         experienceYears: 1,
         serviceMode: requestedRole === 'shop_owner' ? 'shop' : 'home',
-        divisionId: userRecord.divisionId || loc?.divisionId || 'div-ctg',
-        districtId: userRecord.districtId || loc?.districtId || 'dist-ctg',
+        divisionId: userRecord.divisionId || loc?.divisionId || '',
+        districtId: userRecord.districtId || loc?.districtId || '',
         upazilaId: userRecord.upazilaId || loc?.upazilaId || null,
         policeStationId: userRecord.policeStationId || (loc?.type === 'police_station' ? loc.id : null),
         unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc?.type || '') ? loc?.id || null : null),
         addressBn: [userRecord.villageName, userRecord.postOfficeName, userRecord.postOfficeCode, userRecord.detailedAddress, loc?.nameBn].filter(Boolean).join(', ') || 'বাংলাদেশ',
         addressEn: loc ? loc.nameEn : 'Bangladesh',
-        lat: loc?.lat || 22.3569,
-        lng: loc?.lng || 91.7832,
+        lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+        lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+        mapLocationPrecision: loc ? 'area' : undefined,
         serviceAreaIds: loc ? [loc.id] : [],
         maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
         travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,

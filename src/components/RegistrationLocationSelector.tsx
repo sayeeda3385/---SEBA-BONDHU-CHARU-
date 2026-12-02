@@ -147,7 +147,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
       <span className="block text-xs font-semibold text-[#C7DFD4]">{label}</span>
       <select className={cls} value={value} disabled={disabled || loading.length > 0} onChange={e => pick(items.find(x => x.location.id === e.target.value) || null)}>
         <option value="">{loading.length ? 'লোড হচ্ছে...' : placeholder}</option>
-        {items.map(x => <option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}
+        {items.map(x => <option key={x.location.id} value={x.location.id}>{x.displayBn || x.location.nameBn} — {x.displayEn || x.location.nameEn}</option>)}
       </select>
     </label>;
   }
@@ -176,7 +176,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         commit({ ...parts, villageName: name, stationName: name === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট' ? '' : parts.stationName) }, item || null);
       }}>
         <option value="">তালিকা থেকে গ্রাম/এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
-        {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}
+        {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.displayBn || x.location.nameBn} — {x.displayEn || x.location.nameEn}</option>)}
       </select>
       <input className={cls} value={parts.villageName} onChange={e => commit({ ...parts, villageName: e.target.value, stationName: e.target.value === 'দক্ষিণ হুলাইন' ? 'নয়াহাট' : (parts.stationName === 'নয়াহাট' ? '' : parts.stationName) })} placeholder="তালিকায় না থাকলে গ্রামের/এলাকার নাম লিখুন" />
     </div>

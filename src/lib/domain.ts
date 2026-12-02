@@ -327,12 +327,20 @@ export function isProviderInLocationScope(
   if (provider.municipalityId === location.id) return true;
   if (provider.wardId === location.id) return true;
   if (location.type === 'village') {
-    const target = normalizeSearchText(`${location.nameBn} ${location.nameEn}`);
+    // Match the same complete name/alias used by the map-coordinate resolver.
+    // Substring matches can include a different nearby village and bypass distance filtering.
+    const acceptedNames = [location.nameBn, location.nameEn, ...location.aliases]
+      .map(normalizeSearchText)
+      .filter(Boolean);
     const providerVillage = normalizeSearchText(provider.villageName || '');
     const providerArea = normalizeSearchText(provider.localAreaName || '');
-    if (target && (providerVillage === target || providerVillage.includes(target) || providerArea === target || providerArea.includes(target))) return true;
+    if (acceptedNames.some((name) => name === providerVillage || name === providerArea)) return true;
   }
-  if (location.type === 'ward' && normalizeSearchText(provider.wardName || '').includes(normalizeSearchText(location.nameBn))) return true;
+  if (location.type === 'ward') {
+    const selectedWard = normalizeSearchText(location.nameBn);
+    const providerWard = normalizeSearchText(provider.wardName || '');
+    if (selectedWard && providerWard === selectedWard) return true;
+  }
   if (provider.upazilaId === location.id) return true;
   if (provider.districtId === location.id) return true;
   if (provider.divisionId === location.id) return true;

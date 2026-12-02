@@ -27,7 +27,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
   const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',villageName:''});
-  const [villageText, setVillageText] = useState('');
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -115,7 +114,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         cityCorporationId: addressParts.cityCorporationId || null,
         unionOrAreaId: addressParts.unionOrAreaId || null,
         wardId: addressParts.wardId || null,
-        villageName: (villageText || addressParts.villageName).trim(),
+        villageName: addressParts.villageName.trim(),
         detailedAddress: detailedAddress.trim(),
         startingWage: startingWage.trim() === '' ? null : Number(startingWage),
         acceptedTerms,
@@ -402,12 +401,8 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               <RegistrationLocationSelector
                 selected={location}
                 onChange={(nextLocation) => setLocation(nextLocation)}
-                onAddressChange={(parts) => { setAddressParts(parts); setVillageText(parts.villageName); }}
+                onAddressChange={(parts) => setAddressParts(parts)}
               />
-              <div>
-                <label htmlFor="reg-village-text" className="block text-xs font-semibold text-[#C7DFD4] mb-1">গ্রাম / মহল্লার নাম (তালিকায় না থাকলে লিখুন)</label>
-                <input id="reg-village-text" value={villageText} onChange={(e) => setVillageText(e.target.value)} placeholder="তালিকায় না থাকলে গ্রামের নাম লিখুন..." className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-              </div>
               <div>
                 <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিস্তারিত ঠিকানা</label>
                 <textarea id="reg-detailed-address" rows={2} value={detailedAddress} onChange={(e) => setDetailedAddress(e.target.value)} placeholder="বাড়ি/রোড/ব্লক/ল্যান্ডমার্কসহ বিস্তারিত ঠিকানা লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />

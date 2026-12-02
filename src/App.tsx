@@ -68,6 +68,7 @@ function MarketplaceApp() {
   const [aiOpen, setAiOpen] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [heroImageUrl, setHeroImageUrl] = useState('');
   const [badgeImgFailed, setBadgeImgFailed] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
@@ -99,6 +100,7 @@ function MarketplaceApp() {
     testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
+    api.getPublicSiteConfig().then((config) => setHeroImageUrl(config.heroImageUrl || '')).catch(() => {});
     restoreAuthSession()
       .then((session) => {
         if (session?.user) setCurrentUser(session.user);
@@ -403,7 +405,7 @@ function MarketplaceApp() {
             <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[215px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
               {!heroImgFailed && (
                 <img
-                  src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"
+                  src={heroImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"}
                   alt={
                     lang === 'bn'
                       ? 'বাংলাদেশের স্থানীয় মিস্ত্রি ও ডিজিটাল সার্ভিস দোকান'

@@ -1693,7 +1693,7 @@ export function createApp() {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     for (const provider of unassigned) {
       const reviewer = [...activeAdmins].sort((a, b) =>
-        (openCounts.get(a.id) || 0) - (openCounts.get(b.id) || 0) || a.createdAt.localeCompare(b.createdAt)
+        (openCounts.get(a.id) || 0) - (openCounts.get(b.id) || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
       )[0];
       if (!reviewer) break;
       provider.reviewAssignedToUserId = reviewer.id;

@@ -476,6 +476,13 @@ export function AdminDashboard({
                   {sysConfig.aiEnabled ? 'AI সক্রিয় (বন্ধ করতে ক্লিক)' : 'AI বন্ধ (চালু করতে ক্লিক)'}
                 </button>
               </div>
+              <div className="border-t border-[#1A4234] pt-4 space-y-2">
+                <div className="text-sm font-semibold text-[#E6F2EC]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
+                <p className="text-[11px] text-[#9CC0B1]">মোবাইলের ফাইল ম্যানেজার থেকে ছবি নিন অথবা ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
+                {sysConfig.heroImageUrl && <img src={sysConfig.heroImageUrl} alt="বর্তমান হোমপেজ ব্যানার" className="w-full max-w-md h-28 rounded-xl object-cover border border-[#235643]"/>}
+                <input type="file" accept="image/*" capture="environment" className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#174632] file:px-3 file:py-2 file:text-emerald-100" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:String(reader.result||'')});setSysConfig(res.systemConfig);setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');setError('');}catch(err){setError(err instanceof Error?err.message:'হোমপেজের ছবি সংরক্ষণ হয়নি।');}};reader.readAsDataURL(file);e.currentTarget.value='';}}/>
+                <button type="button" onClick={async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:''});setSysConfig(res.systemConfig);setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'ছবি পরিবর্তন ব্যর্থ।');}}} className="px-3 py-2 text-xs rounded-lg border border-[#235643] text-[#9CC0B1]">ডিফল্ট ছবি ফিরিয়ে আনুন</button>
+              </div>
             </div>
           )}
         </div>

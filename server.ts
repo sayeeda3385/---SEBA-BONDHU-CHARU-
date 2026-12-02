@@ -490,16 +490,25 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId, profileImageUrl } = req.body || {};
+    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, detailedAddress, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
     if (typeof email === 'string') {
       user.email = email.trim() ? email.trim().slice(0, 120) : undefined;
     }
-    if (locationId === null || typeof locationId === 'string') {
-      user.locationId = locationId || null;
-    }
+    if (locationId === null || typeof locationId === 'string') user.locationId = locationId || null;
+    for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
+    if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
+    if (typeof detailedAddress === 'string') user.detailedAddress = detailedAddress.trim().slice(0,500);
+    if (divisionId !== undefined) provider.divisionId = divisionId || provider.divisionId;
+    if (districtId !== undefined) provider.districtId = districtId || provider.districtId;
+    if (upazilaId !== undefined) provider.upazilaId = upazilaId || null;
+    if (policeStationId !== undefined) provider.policeStationId = policeStationId || null;
+    if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
+    if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
+    if (wardId !== undefined) provider.wardId = wardId || null;
+    if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
       user.profileImageUrl = profileImageUrl || undefined;
     }
@@ -811,6 +820,7 @@ export function createApp() {
       categoryIds,
       serviceMode,
       locationId,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName,
       addressBn,
       baseRate,
       skills,
@@ -872,12 +882,14 @@ export function createApp() {
       skills: parsedSkills,
       experienceYears: 2,
       serviceMode: normalizedMode,
-      divisionId: loc?.divisionId || 'div-ctg',
-      districtId: loc?.districtId || 'dist-ctg',
-      upazilaId: loc?.upazilaId || (loc?.type === 'upazila' ? loc.id : null),
-      policeStationId: loc?.type === 'police_station' ? loc.id : null,
-      unionOrAreaId:
-        loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null,
+      divisionId: divisionId || loc?.divisionId || 'div-ctg',
+      districtId: districtId || loc?.districtId || 'dist-ctg',
+      upazilaId: upazilaId || loc?.upazilaId || (loc?.type === 'upazila' ? loc.id : null),
+      policeStationId: policeStationId || (loc?.type === 'police_station' ? loc.id : null),
+      cityCorporationId: cityCorporationId || null,
+      unionOrAreaId: unionOrAreaId || (loc?.type === 'union' || loc?.type === 'ward' || loc?.type === 'village' ? loc.id : null),
+      wardId: wardId || null,
+      villageName: typeof villageName === 'string' ? villageName.trim().slice(0,160) : '',
       addressBn:
         typeof addressBn === 'string' && addressBn.trim()
           ? addressBn.trim().slice(0, 220)
@@ -958,6 +970,7 @@ export function createApp() {
       skills,
       experienceYears,
       locationId,
+      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName,
       addressBn,
       openingHours,
       baseRate,

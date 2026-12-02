@@ -55,7 +55,7 @@ export function ProviderDetailModal({
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [address, setAddress] = useState('');
   const [selectedArea, setSelectedArea] = useState<LocationSearchResult | null>(null);
-  const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
+  const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [selectedPostOffice, setSelectedPostOffice] = useState<LocationSearchResult | null>(null);
   const [selectedVillage, setSelectedVillage] = useState<LocationSearchResult | null>(null);
   const [villageText, setVillageText] = useState('');
@@ -76,7 +76,7 @@ export function ProviderDetailModal({
     setSelectedBranchId(provider.branches?.[0]?.id || '');
     setAddress('');
     setSelectedArea(null);
-    setBookingAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:'',postOfficeId:'',postOfficeName:'',postOfficeCode:''});
+    setBookingAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
     setSelectedPostOffice(null);
     setSelectedVillage(null);
     setVillageText('');

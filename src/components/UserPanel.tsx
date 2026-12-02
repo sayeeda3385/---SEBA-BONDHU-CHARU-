@@ -61,6 +61,7 @@ export function UserPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entityKind, setEntityKind] = useState<'worker' | 'shop'>('shop');
   const [displayName, setDisplayName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
@@ -122,6 +123,7 @@ export function UserPanel({
     setEditingId(null);
     setEntityKind('shop');
     setDisplayName('');
+    setOwnerName('');
     setPhone('');
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
@@ -141,6 +143,7 @@ export function UserPanel({
     setProviderImageUrl(item.profileImageUrl || '');
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
+    setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
@@ -163,6 +166,9 @@ export function UserPanel({
     setNotice('');
     setSubmittingProvider(true);
     try {
+      if (entityKind === 'shop' && ownerName.trim().length < 2) {
+        throw new Error('প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম লিখুন।');
+      }
       const fullAddressBn = [
         selectedLocation?.displayBn || '',
         providerAddressParts.policeStationName ? `থানা: ${providerAddressParts.policeStationName}` : '',
@@ -181,6 +187,7 @@ export function UserPanel({
         await api.updateProvider(editingId, {
           entityKind,
           displayName,
+          ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : { ownerName: '' }),
           phone,
           categoryIds: selectedCatIds,
           serviceMode,
@@ -199,6 +206,7 @@ export function UserPanel({
         await api.createCommunityProvider({
           entityKind,
           displayName,
+          ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : {}),
           phone,
           categoryIds: selectedCatIds,
           serviceMode,
@@ -502,7 +510,10 @@ export function UserPanel({
             <PhonebookContactButton
               lang={lang}
               onSelectContact={({ name, phone: pickedPhone }) => {
-                if (name) setDisplayName(name);
+                if (name) {
+                  if (entityKind === 'shop') setOwnerName(name);
+                  else setDisplayName(name);
+                }
                 if (pickedPhone) setPhone(pickedPhone);
               }}
             />
@@ -521,6 +532,24 @@ export function UserPanel({
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
+
+            {entityKind === 'shop' && (
+              <div>
+                <label htmlFor="comm-owner-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                  মালিক / দায়িত্বপ্রাপ্ত ব্যক্তির নাম *
+                </label>
+                <input
+                  id="comm-owner-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="যেমন: মোঃ আব্দুল করিম"
+                  className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
+                />
+              </div>
+            )}
 
             <div>
               <label htmlFor="comm-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

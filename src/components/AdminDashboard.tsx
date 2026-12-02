@@ -80,6 +80,7 @@ export function AdminDashboard({
   // New Worker/Shop Form
   const [wrkKind, setWrkKind] = useState<'worker' | 'shop'>('worker');
   const [wrkName, setWrkName] = useState('');
+  const [wrkOwnerName, setWrkOwnerName] = useState('');
   const [wrkPhone, setWrkPhone] = useState('');
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
@@ -112,7 +113,7 @@ export function AdminDashboard({
   const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [editingUser,setEditingUser]=useState<UserAccount|null>(null);
   const [editingProvider,setEditingProvider]=useState<ProviderProfile|null>(null);
-  const [providerDraft,setProviderDraft]=useState({displayName:'',phone:'',addressBn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0'});
+  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',addressBn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0'});
 
   const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
@@ -263,14 +264,14 @@ export function AdminDashboard({
 
   function handleEditProvider(p:ProviderProfile){
     setEditingProvider(p);
-    setProviderDraft({displayName:p.displayName||'',phone:p.phoneNormalized||'',addressBn:p.addressBn||'',baseRate:String(p.baseRate||0),travelFeeBase:String(p.travelFeeBase||0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:p.serviceAreaIds?.[0]||'',bioBn:p.bioBn||'',experienceYears:String(p.experienceYears||0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm||0)});
+    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',addressBn:p.addressBn||'',baseRate:String(p.baseRate||0),travelFeeBase:String(p.travelFeeBase||0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:p.serviceAreaIds?.[0]||'',bioBn:p.bioBn||'',experienceYears:String(p.experienceYears||0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm||0)});
   }
   async function handleSaveProviderEdit(e:React.FormEvent){
     e.preventDefault(); if(!editingProvider)return;
     setError('');setNotice('');
     if(!providerDraft.displayName.trim()||!providerDraft.phone.trim()){setError('নাম ও মোবাইল নম্বর আবশ্যক।');return;}
     try{
-      await api.adminUpdateProvider(editingProvider.id,{displayName:providerDraft.displayName.trim(),phone:providerDraft.phone.trim(),categoryIds:providerDraft.categoryIds.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:providerDraft.serviceMode,addressBn:providerDraft.addressBn,baseRate:Math.max(0,Number(providerDraft.baseRate)||0),travelFeeBase:Math.max(0,Number(providerDraft.travelFeeBase)||0),locationId:providerDraft.locationId,bioBn:providerDraft.bioBn,experienceYears:Math.max(0,Number(providerDraft.experienceYears)||0),skills:providerDraft.skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:providerDraft.openingHours,availableNow:providerDraft.availableNow,maxTravelRadiusKm:Math.max(0,Number(providerDraft.maxTravelRadiusKm)||0)});
+      await api.adminUpdateProvider(editingProvider.id,{displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),categoryIds:providerDraft.categoryIds.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:providerDraft.serviceMode,addressBn:providerDraft.addressBn,baseRate:Math.max(0,Number(providerDraft.baseRate)||0),travelFeeBase:Math.max(0,Number(providerDraft.travelFeeBase)||0),locationId:providerDraft.locationId,bioBn:providerDraft.bioBn,experienceYears:Math.max(0,Number(providerDraft.experienceYears)||0),skills:providerDraft.skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:providerDraft.openingHours,availableNow:providerDraft.availableNow,maxTravelRadiusKm:Math.max(0,Number(providerDraft.maxTravelRadiusKm)||0)});
       setNotice('কর্মী/দোকানের তথ্য সফলভাবে সংশোধন হয়েছে।');setEditingProvider(null);await loadAdminData();onRefreshCatalog();
     }catch(err){setError(err instanceof Error?err.message:'তথ্য সংশোধন ব্যর্থ হয়েছে।');}
   }
@@ -298,6 +299,7 @@ export function AdminDashboard({
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
+        ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
@@ -309,6 +311,7 @@ export function AdminDashboard({
         openingHours: 'সকাল ৯:০০ – রাত ৯:০০',
       });
       setWrkName('');
+      setWrkOwnerName('');
       setWrkPhone('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
@@ -723,6 +726,9 @@ export function AdminDashboard({
               placeholder="নাম / দোকানের নাম *"
               className={inputClass}
             />
+            {wrkKind === 'shop' && (
+              <input type="text" value={wrkOwnerName} onChange={(e) => setWrkOwnerName(e.target.value)} placeholder="প্রতিষ্ঠান / দোকান মালিকের নাম" className={inputClass} />
+            )}
             <input
               type="tel"
               required
@@ -1691,6 +1697,7 @@ export function AdminDashboard({
             <div className="flex justify-between items-start gap-3 pb-2"><div><h2 className="text-lg font-bold text-white">কর্মী / দোকানের সম্পূর্ণ তথ্য সম্পাদনা</h2><p className="text-xs text-[#9CC0B1] mt-1">সব ফিল্ড মোবাইলেও সম্পাদনযোগ্য</p></div><button type="button" onClick={()=>setEditingProvider(null)} className="px-3 py-2 rounded-lg border border-[#36745B] text-white">বন্ধ</button></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="text-xs text-[#BBD8CB]">নাম / দোকানের নাম<input required value={providerDraft.displayName} onChange={e=>setProviderDraft({...providerDraft,displayName:e.target.value})} className={inputClass}/></label>
+              {editingProvider.entityKind === 'shop' && <label className="text-xs text-[#BBD8CB]">প্রতিষ্ঠান / দোকান মালিকের নাম<input value={providerDraft.ownerName} onChange={e=>setProviderDraft({...providerDraft,ownerName:e.target.value})} placeholder="মালিকের পূর্ণ নাম" className={inputClass}/></label>}
               <label className="text-xs text-[#BBD8CB]">মোবাইল নম্বর<input required type="tel" value={providerDraft.phone} onChange={e=>setProviderDraft({...providerDraft,phone:e.target.value})} className={inputClass}/></label>
               <label className="text-xs text-[#BBD8CB]">সেবা ধরন<select value={providerDraft.serviceMode} onChange={e=>setProviderDraft({...providerDraft,serviceMode:e.target.value as ServiceLocationType})} className={inputClass}><option value="home">গ্রাহকের বাসায়</option><option value="shop">দোকানে</option><option value="both">দুইভাবেই</option></select></label>
               <label className="text-xs text-[#BBD8CB]">লোকেশন / এলাকা<select value={providerDraft.locationId} onChange={e=>setProviderDraft({...providerDraft,locationId:e.target.value})} className={inputClass}><option value="">বর্তমান লোকেশন অপরিবর্তিত</option>{locations.map(l=><option key={l.location.id} value={l.location.id}>{l.displayBn}</option>)}</select></label>

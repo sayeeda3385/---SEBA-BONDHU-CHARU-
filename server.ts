@@ -1927,7 +1927,7 @@ export function createApp() {
       skills,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
+      divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
       baseRate,
       travelFeeBase,
@@ -2005,7 +2005,12 @@ export function createApp() {
       return res.status(200).json({ provider: existingProvider, deduplicated: true });
     }
 
-    const loc = db.locations.find((l) => l.id === locationId) || db.locations[0];
+    const loc = [
+      locationId, wardId, unionOrAreaId, municipalityId, cityCorporationId,
+      policeStationId, upazilaId, districtId, divisionId,
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .map((id) => db.locations.find((item) => item.id === id))
+      .find((item) => Boolean(item)) || null;
     const newProvider: ProviderProfile = {
       id: `prv-${crypto.randomUUID().slice(0, 8)}`,
       userId: user.id,
@@ -2035,8 +2040,9 @@ export function createApp() {
       stationName: typeof stationName === 'string' ? stationName.trim().slice(0,120) : '',
       addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc?.lat || 22.3569,
-      lng: loc?.lng || 91.7832,
+      lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+      lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+      mapLocationPrecision: loc ? 'area' : undefined,
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
       travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,

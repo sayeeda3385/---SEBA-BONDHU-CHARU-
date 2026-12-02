@@ -4,6 +4,7 @@ import {
   matchesServiceLocationFilter,
   normalizeSearchText,
   searchLocations,
+  resolveProviderMapCoordinates,
 } from '../lib/domain';
 import type { ProviderProfile, ServiceLocationType } from '../lib/types';
 import { getDb, persistDb } from './store';
@@ -42,7 +43,8 @@ interface ExtractedSearchIntent {
   language: 'bn' | 'en';
 }
 
-function sanitizeProvider(provider: ProviderProfile): ProviderProfile {
+function sanitizeProvider(provider: ProviderProfile, locations: ReturnType<typeof getDb>['locations']): ProviderProfile {
+  const mapCoordinates = resolveProviderMapCoordinates(provider, locations);
   // The AI response is also a public response. Never expose phone numbers,
   // user IDs, staff lists, or other internal fields through this endpoint.
   return {
@@ -64,8 +66,9 @@ function sanitizeProvider(provider: ProviderProfile): ProviderProfile {
     unionOrAreaId: provider.unionOrAreaId,
     addressBn: provider.addressBn,
     addressEn: provider.addressEn,
-    lat: provider.lat,
-    lng: provider.lng,
+    lat: mapCoordinates.lat,
+    lng: mapCoordinates.lng,
+    mapLocationPrecision: mapCoordinates.precision,
     serviceAreaIds: provider.serviceAreaIds,
     maxTravelRadiusKm: provider.maxTravelRadiusKm,
     travelFeeBase: provider.travelFeeBase,
@@ -297,7 +300,7 @@ export async function runGroundedAiAssistant(params: {
     return true;
   });
 
-  const publicProviders = matchedProviders.slice(0, 6).map((provider) => ({ ...sanitizeProvider(provider), publicPhoneNumber: provider.phoneNormalized || null } as ProviderProfile));
+  const publicProviders = matchedProviders.slice(0, 6).map((provider) => ({ ...sanitizeProvider(provider, db.locations), publicPhoneNumber: provider.phoneNormalized || null } as ProviderProfile));
   let reply = buildLocalReply(message, intent, matchedProviders, locMatches[0]?.displayBn || null);
 
   if (ai && !intent.needsClarification) {

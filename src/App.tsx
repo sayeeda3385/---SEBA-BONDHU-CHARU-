@@ -827,8 +827,11 @@ function MarketplaceApp() {
                   categories={categories}
                   radiusKm={radiusKm ?? null}
                   onSelectProvider={(p) => {
-          setActiveTab('home');
-          setProviders((current) => [p, ...current.filter((item) => item.id !== p.id)]);
+          setActiveTab('discover');
+          setProviders((current) => [
+            { ...p, distanceKm: null },
+            ...current.filter((item) => item.id !== p.id),
+          ]);
           setViewMode('map');
           setSelectedProvider(null);
         }}

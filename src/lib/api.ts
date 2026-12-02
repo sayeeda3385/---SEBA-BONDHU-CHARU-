@@ -250,6 +250,7 @@ export const api = {
   createCommunityProvider: (body: {
     entityKind: 'worker' | 'shop';
     displayName: string;
+    ownerName?: string;
     phone: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
@@ -441,6 +442,7 @@ export const api = {
   adminCreateWorkerOrShop: (body: {
     entityKind: 'worker' | 'shop';
     displayName: string;
+    ownerName?: string;
     phone: string;
     initialPassword?: string;
     categoryIds: string[];

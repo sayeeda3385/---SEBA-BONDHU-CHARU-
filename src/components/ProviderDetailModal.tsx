@@ -73,10 +73,6 @@ export function ProviderDetailModal({
     setAddress('');
     setSelectedArea(null);
     setBookingAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
-    setSelectedPostOffice(null);
-    setSelectedVillage(null);
-    setVillageText('');
-    setStationName('');
     setLandmark('');
     setDescription('');
     setCustomValues({});

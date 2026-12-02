@@ -325,6 +325,7 @@ export interface SystemConfig {
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;
+  heroImageUrl?: string;
 }
 
 export type NoticePriority = 'normal' | 'important' | 'urgent';

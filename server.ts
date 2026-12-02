@@ -244,6 +244,18 @@ export function createApp() {
         if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
         if (requestedRole === 'shop_owner') { unclaimedMatch.entityKind = 'shop'; unclaimedMatch.shopName = unclaimedMatch.shopName || userRecord.fullName; }
         unclaimedMatch.verificationStatus = 'pending_review';
+        if (userRecord.divisionId) unclaimedMatch.divisionId = userRecord.divisionId;
+        if (userRecord.districtId) unclaimedMatch.districtId = userRecord.districtId;
+        if (userRecord.upazilaId) unclaimedMatch.upazilaId = userRecord.upazilaId;
+        if (userRecord.policeStationId) unclaimedMatch.policeStationId = userRecord.policeStationId;
+        if (userRecord.cityCorporationId) unclaimedMatch.cityCorporationId = userRecord.cityCorporationId;
+        if (userRecord.unionOrAreaId) unclaimedMatch.unionOrAreaId = userRecord.unionOrAreaId;
+        if (userRecord.wardId) unclaimedMatch.wardId = userRecord.wardId;
+        if (userRecord.wardName) unclaimedMatch.wardName = userRecord.wardName;
+        if (userRecord.localAreaName) unclaimedMatch.localAreaName = userRecord.localAreaName;
+        if (userRecord.villageName) unclaimedMatch.villageName = userRecord.villageName;
+        if (userRecord.stationName) unclaimedMatch.stationName = userRecord.stationName;
+        if (userRecord.locationId) unclaimedMatch.serviceAreaIds = [userRecord.locationId];
         unclaimedMatch.updatedAt = now;
         unclaimedMatch.source = 'self_registered';
         appendAuditLog({actorId:newUserId,actorName:userRecord.fullName,actorRole:requestedRole,action:'PROVIDER_PROFILE_CLAIMED',entity:'provider',entityId:unclaimedMatch.id,summary:`Claimed existing community provider profile by matching phone ${userRecord.phoneNormalized}`});

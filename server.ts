@@ -1044,6 +1044,8 @@ export function createApp() {
       maxTravelRadiusKm,
       availableNow,
       serviceAreaIds,
+      mapLat,
+      mapLng,
     } = req.body || {};
 
     if (entityKind === 'worker' || entityKind === 'shop') {
@@ -1109,6 +1111,31 @@ export function createApp() {
     if (typeof maxTravelRadiusKm === 'number') provider.maxTravelRadiusKm = Math.max(0, maxTravelRadiusKm);
     if (typeof availableNow === 'boolean') provider.availableNow = availableNow;
     if (Array.isArray(serviceAreaIds)) provider.serviceAreaIds = serviceAreaIds;
+
+    // Precise map coordinates are an Admin-only correction. Empty values clear
+    // the manual pin so the verified address hierarchy can provide an area pin.
+    if (mapLat !== undefined || mapLng !== undefined) {
+      if (!isAdminRole(auth.role)) {
+        return res.status(403).json({ error: 'Map Coordinate শুধুমাত্র Admin সংশোধন করতে পারবেন।' });
+      }
+      const latText = mapLat === null || mapLat === '' ? '' : String(mapLat);
+      const lngText = mapLng === null || mapLng === '' ? '' : String(mapLng);
+      if (!latText && !lngText) {
+        provider.lat = null;
+        provider.lng = null;
+        provider.mapLocationPrecision = 'area';
+      } else {
+        const lat = Number(latText);
+        const lng = Number(lngText);
+        if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+          lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93 || lat === 0 || lng === 0) {
+          return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+        }
+        provider.lat = lat;
+        provider.lng = lng;
+        provider.mapLocationPrecision = 'exact';
+      }
+    }
 
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({

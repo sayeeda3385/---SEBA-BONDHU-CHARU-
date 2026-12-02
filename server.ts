@@ -2484,6 +2484,26 @@ function repairVerifiedLocationEntityMismatches() {
       console.log(`[location-migration] Corrected ${id} from ward to union; preserved its ID and parent.`);
     }
   }
+  // Habilas Dwip's Ward 1 is confirmed by the Union Parishad's own project register.
+  const habilasUnion = db.locations.find((item) => item.id === 'uni-habilasdwip');
+  let habilasWard1 = db.locations.find((item) => item.id === 'ward-habilas-01');
+  if (habilasUnion && !habilasWard1) {
+    habilasWard1 = {
+      id: 'ward-habilas-01', type: 'ward', nameBn: '১ নং ওয়ার্ড', nameEn: 'Ward 1',
+      parentId: habilasUnion.id, divisionId: habilasUnion.divisionId, districtId: habilasUnion.districtId,
+      upazilaId: habilasUnion.upazilaId, aliases: ['ওয়ার্ড ১','১ নং ওয়ার্ড','Ward No. 1'],
+      code: 'WARD-CTG-PAT-HAB-01', lat: habilasUnion.lat, lng: habilasUnion.lng, status: 'active',
+    };
+    db.locations.push(habilasWard1);
+    changed = true;
+    console.log('[location-migration] Added Habilas Dwip Ward 1 using the Union Parishad ward reference.');
+  }
+  const southHulaine = db.locations.find((item) => item.id === 'village-south-hulaine');
+  if (habilasWard1 && southHulaine && southHulaine.parentId === 'uni-habilasdwip') {
+    southHulaine.parentId = habilasWard1.id;
+    changed = true;
+    console.log('[location-migration] Linked South Hulaine village to Habilas Dwip Ward 1; preserved its ID.');
+  }
   const jamalKhanWard = db.locations.find((item) => item.id === 'ward-jamalkhan');
   const chattogramCityCorporation = db.locations.find((item) => item.id === 'cc-ctg');
   if (jamalKhanWard && chattogramCityCorporation && jamalKhanWard.type === 'ward' && jamalKhanWard.parentId === 'thn-kotwali-ctg') {
@@ -2497,7 +2517,7 @@ function repairVerifiedLocationEntityMismatches() {
   if (changed) {
     // Recalculate cached ancestors for descendants while preserving every location ID and reference.
     const byId = new Map(db.locations.map((item) => [item.id, item]));
-    const affected = new Set<string>(['bd-area-1322','bd-area-3592','bd-area-4229','bd-area-4296','ward-jamalkhan']);
+    const affected = new Set<string>(['bd-area-1322','bd-area-3592','bd-area-4229','bd-area-4296','ward-jamalkhan','ward-habilas-01','village-south-hulaine']);
     let expanded = true;
     while (expanded) {
       expanded = false;

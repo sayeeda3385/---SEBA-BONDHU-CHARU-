@@ -22,6 +22,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [shopName, setShopName] = useState('');
   const [profileImageUrl, setProfileImageUrl] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
@@ -99,8 +100,14 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
     setError('');
     setLoading(true);
     try {
+      if (role === 'shop_owner' && shopName.trim().length < 2) {
+        setError('প্রতিষ্ঠান / দোকানের নাম কমপক্ষে ২ অক্ষরে লিখুন।');
+        setLoading(false);
+        return;
+      }
       const res = await api.register({
         fullName,
+        shopName: role === 'shop_owner' ? shopName.trim() : undefined,
         profileImageUrl: profileImageUrl || undefined,
         phone,
         password,
@@ -358,7 +365,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
             <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="প্রোফাইল ছবি (ঐচ্ছিক)" />
             <div>
               <label htmlFor="reg-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                পূর্ণ নাম
+                {role === 'shop_owner' ? 'মালিকের পূর্ণ নাম *' : 'পূর্ণ নাম'}
               </label>
               <input
                 id="reg-name"
@@ -366,10 +373,27 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="আপনার নাম"
+                placeholder={role === 'shop_owner' ? 'দোকান / প্রতিষ্ঠানের মালিকের নাম' : 'আপনার নাম'}
                 className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
+            {role === 'shop_owner' && (
+              <div>
+                <label htmlFor="reg-shop-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                  প্রতিষ্ঠান / দোকানের নাম *
+                </label>
+                <input
+                  id="reg-shop-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  placeholder="যেমন: খাজা গরীবিয়া ইলেকট্রিক এন্ড ইলেকট্রনিক্স"
+                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
+                />
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="reg-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

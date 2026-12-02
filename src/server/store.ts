@@ -210,6 +210,15 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    // Confirmed owner-name backfill for the existing Khwaja Garibia Electronics shop profile.
+    const khwajaShop = cachedState.providers.find((provider) => provider.id === 'prv-54273470' && provider.entityKind === 'shop');
+    if (khwajaShop && khwajaShop.ownerName !== 'পেয়ার মোহাম্মদ') {
+      khwajaShop.ownerName = 'পেয়ার মোহাম্মদ';
+      khwajaShop.updatedAt = new Date().toISOString();
+      persistDb();
+      await flushPersistentStore();
+      console.log('Backfilled confirmed owner name for provider prv-54273470.');
+    }
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 
     // Restore the known disputed booking ticket if it is missing from the canonical Preview state.

@@ -79,12 +79,12 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, { bn: string; en: string
   division: { bn: 'বিভাগ', en: 'Division' },
   district: { bn: 'জেলা', en: 'District' },
   upazila: { bn: 'উপজেলা', en: 'Upazila' },
-  police_station: { bn: 'পুলিশ থানা', en: 'Police Station' },
+  police_station: { bn: 'থানা', en: 'Police Station' },
   union: { bn: 'ইউনিয়ন', en: 'Union' },
   municipality: { bn: 'পৌরসভা', en: 'Municipality' },
   city_corporation: { bn: 'সিটি কর্পোরেশন', en: 'City Corporation' },
-  ward: { bn: 'ওয়ার্ড', en: 'Ward' },
-  village: { bn: 'গ্রাম', en: 'Village' },
+  ward: { bn: 'ওয়ার্ড নম্বর', en: 'Ward Number' },
+  village: { bn: 'গ্রাম/এলাকা', en: 'Village / Area' },
   post_office: { bn: 'পোস্ট অফিস', en: 'Post Office' },
 };
 

@@ -156,6 +156,7 @@ export interface ProviderProfile {
   cityCorporationId?: string | null;
   unionOrAreaId: string | null;
   wardId?: string | null;
+  villageName?: string;
   addressBn: string;
   addressEn: string;
   lat: number;

@@ -179,12 +179,12 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     {field('পৌরসভা', parts.municipalityId || '', municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: '', wardId: '', villageName: '' }, x))}
     {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', unionOrAreaId: '', municipalityId: '', wardId: '', villageName: '' }, x))}
     {field('ওয়ার্ড নম্বর', parts.wardId, wards, !parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId, 'সংশ্লিষ্ট ওয়ার্ড নম্বর নির্বাচন করুন', x => commit({ ...parts, wardId: x?.location.id || '', wardName: x?.location.nameBn || '' }, x))}
-    {field('পোস্ট অফিস', parts.postOfficeId || '', postOffices, !parts.districtId, 'সংশ্লিষ্ট পোস্ট অফিস নির্বাচন করুন', x => commit({ ...parts, postOfficeId: x?.location.id || '', postOfficeName: x?.location.nameBn || '', postOfficeCode: x?.location.code || '' }, x))}
+    {field('পোস্ট অফিস', parts.postOfficeId || '', postOffices, !parts.districtId, 'সংশ্লিষ্ট পোস্ট অফিস নির্বাচন করুন', x => commit({ ...parts, postOfficeId: x?.location.id || '', postOfficeName: x?.location.nameBn || '', postOfficeCode: x?.location.code || '' }, null))}
     <div className="block min-w-0 space-y-1">
       <span className="block text-xs font-semibold text-[#C7DFD4]">গ্রাম / এলাকা</span>
       <select className={cls} value={villages.some(x => x.location.nameBn === parts.villageName) ? villages.find(x => x.location.nameBn === parts.villageName)?.location.id || '' : ''} disabled={!parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId && !parts.upazilaId} onChange={e => {
         const item = villages.find(x => x.location.id === e.target.value);
-        commit({ ...parts, villageName: item?.location.nameBn || '' }, item || null);
+        commit({ ...parts, villageName: item?.location.nameBn || '' }, null);
       }}>
         <option value="">তালিকা থেকে গ্রাম/এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
         {villages.map(x => <option key={x.location.id} value={x.location.id}>{x.location.nameBn} — {x.location.nameEn}</option>)}

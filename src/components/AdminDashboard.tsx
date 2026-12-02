@@ -1195,6 +1195,9 @@ export function AdminDashboard({
                 <span className={`font-semibold ${t.status === 'resolved' ? 'text-emerald-300' : 'text-amber-300'}`}>{t.status}</span>
               </div>
               {t.bookingId && <div className="text-xs text-sky-300">সংশ্লিষ্ট বুকিং: {t.bookingId}</div>}
+              {t.providerName && <div className="text-xs text-[#9CC0B1]">সংশ্লিষ্ট সেবাদাতা: {t.providerName}</div>}
+              {t.workCompletedAt && <div className="text-xs text-emerald-300">কাজ সম্পন্ন: {new Date(t.workCompletedAt).toLocaleString('bn-BD')}</div>}
+              {!t.workCompletedAt && (t.completionConfirmedByUserIds || []).length > 0 && <div className="text-xs text-amber-300">কাজ সম্পন্ন নিশ্চিতকরণ: {(t.completionConfirmedByUserIds || []).length} পক্ষ</div>}
               <div className="text-sm font-bold text-[#F1F7F4]">{t.subject}</div>
               <p className="text-xs leading-6 text-[#BBD6CB]">{t.message}</p>
               {(t.replies || []).map((reply, index) => (

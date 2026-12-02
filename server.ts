@@ -841,15 +841,22 @@ export function createApp() {
         };
       })
       .filter((p) => {
-        if (effectiveRadiusKm !== null && p.distanceKm !== null) {
-          return p.distanceKm <= effectiveRadiusKm;
+        // When a usable reference point and radius exist, records without a
+        // resolvable provider coordinate cannot be described as nearby.
+        if (effectiveRadiusKm !== null && refLat !== null && refLng !== null) {
+          return p.distanceKm !== null && p.distanceKm <= effectiveRadiusKm;
         }
         return true;
       })
       .sort((a, b) => {
+        // Nearest means distance-first; verification and rating only break ties.
+        if (a.distanceKm !== null && b.distanceKm !== null && a.distanceKm !== b.distanceKm) {
+          return a.distanceKm - b.distanceKm;
+        }
+        if (a.distanceKm !== null && b.distanceKm === null) return -1;
+        if (a.distanceKm === null && b.distanceKm !== null) return 1;
         if (a.verificationStatus === 'verified' && b.verificationStatus !== 'verified') return -1;
         if (b.verificationStatus === 'verified' && a.verificationStatus !== 'verified') return 1;
-        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
         return b.ratingAvg - a.ratingAvg;
       });
 

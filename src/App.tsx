@@ -133,7 +133,7 @@ function MarketplaceApp() {
       void loadNearbyAreas(userCoords.lat, userCoords.lng);
       return;
     }
-    const point = selectedLocation?.location;
+    const point = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
     if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
       point.lat >= 20.5 && point.lat <= 26.8 && point.lng >= 88 && point.lng <= 93) {
       void loadNearbyAreas(point.lat, point.lng);
@@ -214,6 +214,7 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     try {
       const res = await api.getLocationsHierarchy();
+      // Post offices are postal references, not service-area locations.
       const eligibleTypes = new Set(['upazila', 'police_station', 'city_corporation', 'municipality', 'union', 'ward', 'village']);
       const distance = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
@@ -228,19 +229,21 @@ function MarketplaceApp() {
       // Keep the most local label for each point so the nearest-area list does not
       // show the same physical place repeatedly (e.g. village, ward, post office).
       const typePriority: Record<string, number> = {
-        village: 6,
-        post_office: 5,
-        ward: 4,
-        union: 3,
-        police_station: 2,
-        upazila: 1,
+        village: 7,
+        ward: 6,
+        union: 5,
+        municipality: 4,
+        city_corporation: 4,
+        police_station: 3,
+        upazila: 2,
       };
       const uniqueByPoint = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
       for (const item of res.items) {
         const location = item.location;
         if (!eligibleTypes.has(location.type) ||
           !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
-          (location.lat === 0 && location.lng === 0)) continue;
+          location.lat < 20.5 || location.lat > 26.8 ||
+          location.lng < 88 || location.lng > 93) continue;
         const pointKey = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
         const candidate = { item, distanceKm: distance(location.lat, location.lng) };
         const existing = uniqueByPoint.get(pointKey);

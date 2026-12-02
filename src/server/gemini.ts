@@ -152,13 +152,13 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
   const home = /বাসায়|বাড়িতে|বাড়িতে|home|at home|বাসা/.test(query);
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);
   const serviceMode: ExtractedSearchIntent['serviceMode'] = home && shop ? 'both' : home ? 'home' : shop ? 'shop' : 'all';
-  const missingCategory = categorySlugs.length === 0;
-  const missingLocation = !locationQuery;
+  const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(query);
+  const missingCategory = categorySlugs.length === 0 && !transportRequest;
   const language = inferLanguage(message);
-  const clarifyingQuestions = missingCategory || missingLocation
+  const clarifyingQuestions = missingCategory
     ? [language === 'bn'
-        ? `আপনার কোন সেবা এবং কোন এলাকায় প্রয়োজন? উদাহরণ: “কোতোয়ালি এলাকায় বাসায় ইলেকট্রিশিয়ান দরকার।”`
-        : 'Which service do you need, and in which area? Example: “I need an electrician at home in Kotwali.”']
+        ? 'আপনি কোন ধরনের সেবা বা যানবাহন খুঁজছেন?'
+        : 'Which service or vehicle are you looking for?']
     : [];
 
   return {
@@ -204,13 +204,13 @@ function buildLocalReply(
   if (intent.clarifyingQuestions.length > 0) return intent.clarifyingQuestions[0];
   if (matchedProviders.length === 0) {
     return intent.language === 'bn'
-      ? 'দুঃখিত, এই মুহূর্তে আপনার সেবা ও এলাকার সঙ্গে মিলে কোনো verified provider পাওয়া যায়নি। অন্য এলাকা বা service mode দিয়ে খুঁজুন, অথবা Customer Care-এ যোগাযোগ করুন।'
-      : 'No verified provider matched your service and area. Try another area or service mode, or contact Customer Care.';
+      ? `${locationLabel ? `${locationLabel} এলাকায় ` : 'সারা তালিকায় '}আপনার চাওয়া সেবার কোনো যাচাইকৃত প্রোভাইডার পাওয়া যায়নি। অন্য এলাকা দিয়ে খুঁজতে পারেন; চাইলে কাস্টমার কেয়ারে যোগাযোগ করুন।`
+      : `${locationLabel ? `No verified provider was found in ${locationLabel} for this service.` : 'No verified provider for this service was found in the current directory.'} Try another area or contact Customer Care.`;
   }
   const names = matchedProviders.slice(0, 3).map((provider) => `${provider.displayName} (৳${provider.baseRate} থেকে)`).join(', ');
   return intent.language === 'bn'
-    ? `${locationLabel ? `${locationLabel} এলাকায় ` : ''}${matchedProviders.length}টি verified provider পাওয়া গেছে: ${names}। নিচে থেকে বিস্তারিত দেখে quotation নিয়ে booking নিশ্চিত করুন।`
-    : `${matchedProviders.length} verified provider(s) found${locationLabel ? ` around ${locationLabel}` : ''}: ${names}. Review the details and confirm a quotation before booking.`;
+    ? `${locationLabel ? `${locationLabel} এলাকায় ` : 'সেবা বন্ধু চারুর তালিকায় '}${matchedProviders.length}টি যাচাইকৃত প্রোভাইডার পাওয়া গেছে: ${names}। ম্যাপে অবস্থান দেখতে প্রোভাইডারের কার্ড নির্বাচন করুন; বিস্তারিত দেখে কোটেশন ও বুকিং নিশ্চিত করুন।`
+    : `${matchedProviders.length} verified provider(s) found${locationLabel ? ` around ${locationLabel}` : ' in the directory'}: ${names}. Select a provider to view its map location, then review details and confirm a quotation.`;
 }
 
 export async function runGroundedAiAssistant(params: {
@@ -276,10 +276,22 @@ export async function runGroundedAiAssistant(params: {
   }).map((category) => category.id);
   const locMatches = intent.locationQuery ? searchLocations(db.locations, intent.locationQuery) : [];
   const primaryLoc = locMatches[0]?.location || null;
+  const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
   const matchedProviders = db.providers.filter((provider) => {
-    if (matchedCatIds.length === 0) return false;
     if (provider.verificationStatus !== 'verified') return false;
-    if (matchedCatIds.length > 0 && !provider.categoryIds.some((id) => matchedCatIds.includes(id))) return false;
+    const providerCategoryNames = activeCategories
+      .filter((category) => provider.categoryIds.includes(category.id))
+      .map((category) => `${category.slug} ${category.nameBn} ${category.nameEn}`)
+      .join(' ');
+    const providerSearchText = normalizeSearchText([
+      provider.displayName, provider.shopName || '', provider.bioBn, provider.bioEn,
+      ...(provider.skills || []), providerCategoryNames,
+    ].join(' '));
+    const transportProvider = transportRequest &&
+      /cng|সিএনজি|ড্রাইভার|চালক|transport|driver|vehicle|যানবাহন|পরিবহন/.test(providerSearchText);
+    const categoryProvider = matchedCatIds.length > 0 &&
+      provider.categoryIds.some((id) => matchedCatIds.includes(id));
+    if (!transportProvider && !categoryProvider) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;
     if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;
     return true;

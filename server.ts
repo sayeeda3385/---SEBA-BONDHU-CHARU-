@@ -2261,7 +2261,7 @@ export function createApp() {
 
   app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
+    const { aiEnabled, contactSharingPolicy, cancellationPolicyNote, heroImageUrl } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (
       contactSharingPolicy === 'after_acceptance' ||
@@ -2273,6 +2273,9 @@ export function createApp() {
     if (typeof cancellationPolicyNote === 'string') {
       db.systemConfig.cancellationPolicyNote = cancellationPolicyNote;
     }
+    if (typeof heroImageUrl === 'string' && heroImageUrl.length <= 1900000) {
+      db.systemConfig.heroImageUrl = heroImageUrl;
+    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -2283,6 +2286,11 @@ export function createApp() {
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
     res.json({ systemConfig: db.systemConfig });
+  });
+
+  app.get('/api/public/site-config', (_req, res) => {
+    const db = getDb();
+    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '' });
   });
 
   // ---------------------------------------------------------------------------

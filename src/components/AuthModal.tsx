@@ -111,6 +111,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         districtId: addressParts.districtId || null,
         upazilaId: addressParts.upazilaId || null,
         policeStationId: addressParts.policeStationId || null,
+        policeStationName: addressParts.policeStationName || '',
         policeStationName: addressParts.policeStationName,
         cityCorporationId: addressParts.cityCorporationId || null,
         unionOrAreaId: addressParts.unionOrAreaId || null,

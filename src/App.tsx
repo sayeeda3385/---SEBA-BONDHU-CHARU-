@@ -6,7 +6,7 @@ import { BookingWorkspace } from './components/BookingWorkspace';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GeminiAssistant } from './components/GeminiAssistant';
 import { type AppTab, Header } from './components/Header';
-import { RegistrationLocationSelector, type RegistrationAddressParts } from './components/RegistrationLocationSelector';
+import { ServiceSearchLocationFields } from './components/ServiceSearchLocationFields';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NoticeTicker } from './components/NoticeTicker';
 import { ProviderCard } from './components/ProviderCard';
@@ -85,7 +85,8 @@ function MarketplaceApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
-  const [discoveryAddressParts, setDiscoveryAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [discoveryAreaLocation, setDiscoveryAreaLocation] = useState<LocationSearchResult | null>(null);
+  const [discoveryPoliceStation, setDiscoveryPoliceStation] = useState<LocationSearchResult | null>(null);
   const [serviceModeFilter, setServiceModeFilter] = useState<ServiceLocationType | 'all'>('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
@@ -115,6 +116,8 @@ function MarketplaceApp() {
     searchQuery,
     selectedCategoryId,
     selectedLocation,
+    discoveryAreaLocation,
+    discoveryPoliceStation,
     serviceModeFilter,
     verifiedOnly,
     availableNow,
@@ -159,9 +162,10 @@ function MarketplaceApp() {
     setLoadingProviders(true);
     try {
       const res = await api.searchProviders({
-        q: [searchQuery, discoveryAddressParts.wardName, discoveryAddressParts.localAreaName, discoveryAddressParts.villageName, discoveryAddressParts.stationName].filter(Boolean).join(' '),
+        q: searchQuery,
         categoryId: selectedCategoryId,
-        locationId: selectedLocation?.location.id,
+        areaLocationId: discoveryAreaLocation?.location.id,
+        policeStationId: discoveryPoliceStation?.location.id,
         serviceMode: serviceModeFilter,
         verifiedOnly,
         availableNow,
@@ -394,12 +398,12 @@ function MarketplaceApp() {
                   />
                 </div>
                 <div className="md:col-span-7 rounded-xl border border-[#235643] bg-[#081D16] p-3">
-                  <div className="text-xs font-semibold text-[#C7DFD4] mb-2">সেবা খোঁজার ঠিকানা — বিভাগ থেকে গ্রাম/এলাকা পর্যন্ত নির্বাচন করুন</div>
-                  <RegistrationLocationSelector
-                    selected={selectedLocation}
-                    onChange={setSelectedLocation}
-                    onAddressChange={setDiscoveryAddressParts}
-                    initialParts={discoveryAddressParts}
+                  <div className="text-xs font-semibold text-[#C7DFD4] mb-2">কোন এলাকায় সেবা খুঁজবেন?</div>
+                  <ServiceSearchLocationFields
+                    area={discoveryAreaLocation}
+                    policeStation={discoveryPoliceStation}
+                    onAreaChange={setDiscoveryAreaLocation}
+                    onPoliceStationChange={setDiscoveryPoliceStation}
                   />
                 </div>
               </div>

@@ -2,7 +2,7 @@ import { Check, CheckCircle2, Download, MessageSquare, Send, Star, Plus, Trash2 
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { calculateQuotationTotal } from '../lib/domain';
-import type { Booking, BookingStatus, ConversationMessage, UserAccount } from '../lib/types';
+import type { Booking, BookingStatus, ConversationMessage, ComplaintTicket, UserAccount } from '../lib/types';
 import { StarRatingInput } from './StarRating';
 
 interface BookingWorkspaceProps {
@@ -43,6 +43,7 @@ export function BookingWorkspace({
 }: BookingWorkspaceProps) {
   const [selectedId, setSelectedId] = useState<string>(bookings[0]?.id || '');
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [complaintTickets, setComplaintTickets] = useState<ComplaintTicket[]>([]);
   const [newMsg, setNewMsg] = useState('');
   const [labour, setLabour] = useState('500');
   const [materials, setMaterials] = useState('0');
@@ -66,10 +67,12 @@ export function BookingWorkspace({
   useEffect(() => {
     if (!selected || !currentUser) return;
     setTravelFee(selected.serviceMode === 'shop' ? '0' : String(selected.travelFeeEstimate || 100));
-    api
-      .getMessages(selected.id)
-      .then((res) => setMessages(res.items))
-      .catch(() => setMessages([]));
+    Promise.all([api.getMessages(selected.id), api.getComplaints()])
+      .then(([messageRes, complaintRes]) => {
+        setMessages(messageRes.items);
+        setComplaintTickets(complaintRes.items.filter((ticket) => ticket.bookingId === selected.id));
+      })
+      .catch(() => { setMessages([]); setComplaintTickets([]); });
   }, [selected?.id, currentUser]);
 
   if (!currentUser) {
@@ -137,8 +140,19 @@ export function BookingWorkspace({
     e.preventDefault();
     if (!selected || !newMsg.trim()) return;
     try {
-      const res = await api.sendMessage(selected.id, newMsg);
-      setMessages((prev) => [...prev, res.message]);
+      const linkedTicket = [...complaintTickets].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      if (linkedTicket) {
+        if (currentUser.role === 'admin' || currentUser.role === 'super_admin') {
+          const result = await api.adminReplyComplaint(linkedTicket.id, newMsg.trim(), 'in_review');
+          setComplaintTickets((items) => items.map((ticket) => ticket.id === linkedTicket.id ? result.ticket : ticket));
+        } else {
+          const result = await api.replyComplaint(linkedTicket.id, newMsg.trim());
+          setComplaintTickets((items) => items.map((ticket) => ticket.id === linkedTicket.id ? result.ticket : ticket));
+        }
+      } else {
+        const res = await api.sendMessage(selected.id, newMsg.trim());
+        setMessages((prev) => [...prev, res.message]);
+      }
       setNewMsg('');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'বার্তা পাঠানো যায়নি।');
@@ -492,29 +506,37 @@ export function BookingWorkspace({
                   </div>
                 ))}
 
-              {/* In-App Booking Chat */}
+              {/* Unified booking + complaint conversation */}
               <div className="border-t border-[#1A4234] pt-4 space-y-3">
                 <h4 className="text-sm font-bold text-[#F1F7F4] flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-[#6EE7B7]" /> বুকিং চ্যাট
+                  <MessageSquare className="w-4 h-4 text-[#6EE7B7]" /> বুকিং, অভিযোগ ও Admin-এর কথোপকথন
                 </h4>
-                <div className="max-h-48 overflow-y-auto space-y-2 bg-[#081D16] p-3 rounded-xl border border-[#1B4636]">
-                  {messages.length === 0 ? (
-                    <div className="text-xs text-[#8BB3A3]">এখনো কোনো বার্তা নেই।</div>
-                  ) : (
-                    messages.map((m) => (
-                      <div
-                        key={m.id}
-                        className={`text-xs p-2.5 rounded-lg ${
-                          m.senderId === currentUser.id
-                            ? 'bg-[#144B39] text-[#F1F7F4] ml-8 border border-[#257359]'
-                            : 'bg-[#0D261D] border border-[#1E4A3A] text-[#D6EAE1] mr-8'
-                        }`}
-                      >
-                        <div className="font-semibold text-[#6EE7B7] mb-0.5">{m.senderName}</div>
-                        <div>{m.message}</div>
+                {complaintTickets.length > 0 && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-2 text-[11px] text-amber-100">
+                    এই বুকিংয়ের অভিযোগের কথোপকথনও এখানে যুক্ত আছে। Admin Dashboard-এ একই অভিযোগের পূর্ণ ইতিহাস দেখা যাবে।
+                  </div>
+                )}
+                <div className="max-h-72 overflow-y-auto space-y-2 bg-[#081D16] p-3 rounded-xl border border-[#1B4636]">
+                  {(() => {
+                    const conversation = [
+                      ...messages.map((m) => ({ id: m.id, name: m.senderName, role: m.senderRole, message: m.message, timestamp: m.createdAt, own: m.senderId === currentUser.id, source: 'বুকিং চ্যাট' })),
+                      ...complaintTickets.flatMap((ticket) => [
+                        { id: ticket.id + '-opening', name: ticket.customerName, role: 'customer', message: ticket.message, timestamp: ticket.createdAt, own: ticket.customerUserId === currentUser.id, source: 'অভিযোগ' },
+                        ...ticket.replies.map((reply, index) => ({ id: ticket.id + '-reply-' + index, name: reply.actorName, role: reply.actorRole || 'participant', message: reply.message, timestamp: reply.timestamp, own: reply.actorId === currentUser.id, source: 'অভিযোগের উত্তর' })),
+                      ]),
+                    ].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+                    return conversation.length === 0 ? (
+                      <div className="text-xs text-[#8BB3A3]">এখনো কোনো বার্তা নেই।</div>
+                    ) : conversation.map((item) => (
+                      <div key={item.id} className={`text-xs p-2.5 rounded-lg ${item.own ? 'bg-[#144B39] text-[#F1F7F4] ml-8 border border-[#257359]' : 'bg-[#0D261D] border border-[#1E4A3A] text-[#D6EAE1] mr-8'}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-1 mb-0.5">
+                          <strong className="text-[#6EE7B7]">{item.name}</strong>
+                          <span className="text-[10px] text-[#8BB3A3]">{item.source} · {new Date(item.timestamp).toLocaleString('bn-BD')}</span>
+                        </div>
+                        <div>{item.message}</div>
                       </div>
-                    ))
-                  )}
+                    ));
+                  })()}
                 </div>
                 <form onSubmit={handleSendMessage} className="flex gap-2">
                   <input

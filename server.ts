@@ -847,7 +847,7 @@ export function createApp() {
       categoryIds,
       serviceMode,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
+      divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
       baseRate,
       skills,
@@ -1002,7 +1002,7 @@ export function createApp() {
       skills,
       experienceYears,
       locationId,
-      divisionId, districtId, upazilaId, policeStationId, cityCorporationId, unionOrAreaId, wardId, villageName, stationName,
+      divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
       openingHours,
       baseRate,
@@ -1054,8 +1054,6 @@ export function createApp() {
     if (cityCorporationId !== undefined) provider.cityCorporationId = cityCorporationId || null;
     if (unionOrAreaId !== undefined) provider.unionOrAreaId = unionOrAreaId || null;
     if (wardId !== undefined) provider.wardId = wardId || null;
-    if (typeof wardName === 'string') provider.wardName = wardName.trim().slice(0,80);
-    if (typeof localAreaName === 'string') provider.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof wardName === 'string') provider.wardName = wardName.trim().slice(0,80);
     if (typeof localAreaName === 'string') provider.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);

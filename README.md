@@ -1312,3 +1312,27 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - [ ] অসম্পূর্ণতা স্পষ্টভাবে Pending হিসেবে রিপোর্ট করা হয়েছে।
 
 **Release Status Rule:** ২০২৬-১২-০৩ Audit অনুযায়ী Render Preview Deploy live হলেও TypeScript Check Failed এবং Unit Test/Production Build CI-তে চালানো হয়নি। তাই এই পর্যায়ে সফটওয়্যার Fully Verified বা Release Complete নয়।
+
+---
+
+## ৩১. AI Service Search ও Map Location Correction — ২০২৬-১২-০৩
+
+- CNG/সিএনজি/Driver/ড্রাইভার/চালক শব্দকে Service Search Intent হিসেবে শনাক্ত করতে হবে; সক্রিয় Category Slug-এ সরাসরি “CNG” না থাকলেও Provider Name, Skills, Bio ও সংশ্লিষ্ট Category Text-এ মিল খুঁজতে হবে।
+- সেবা বোঝা গেলে এলাকা উল্লেখ না থাকলেও প্রথমে পুরো অনুমোদিত Provider Directory-তে যাচাইকৃত ফল খুঁজতে হবে; এলাকা না থাকাকে স্বয়ংক্রিয়ভাবে Search Blocker করা যাবে না। এলাকা দিলে সেই Location Scope প্রয়োগ হবে।
+- Gemini Model-এর Intent Extraction fallback deterministic intent-কে মুছে দিতে পারবে না; fallback-এ শনাক্ত Category/Transport Intent ও Location অকারণে বাদ দেওয়া যাবে না।
+- AI Search Result-এর Provider Card নির্বাচন করলে Marketplace Discover Map View খুলবে, নির্বাচিত Provider-এর Marker/Location Focus হবে এবং Profile/Booking Map Panel থেকে খোলা যাবে।
+- Map-এ OpenStreetMap Tiles ও Leaflet Interactive Map, Provider Markers, List↔Marker Sync, Zoom/Pan, Fullscreen ও Attribution থাকতে হবে। Leaflet CDN/Tile Load ব্যর্থ হলে স্পষ্ট fallback/error দেখাতে হবে।
+- Provider-এর GPS Coordinate না থাকলে তার Saved Bangladesh Location Hierarchy থেকে Area-level Coordinate resolve করা যাবে; সেটিকে আনুমানিক এলাকা হিসেবে Label করতে হবে, Exact GPS হিসেবে নয়।
+- পুরোনো ভুল Default Dhaka Coordinate (23.8103, 90.4125) কোনো ভিন্ন জেলার Provider-কে ভুলভাবে দেখালে Provider-এর Saved Location Hierarchy-এর Area Coordinate অগ্রাধিকার পাবে।
+- Provider-এর কোনো নির্ভরযোগ্য Coordinate/Location পাওয়া না গেলে 0,0, Dhaka বা অনুমান করা Driver Location দেখানো যাবে না; Map-এ Coordinate Missing বলে জানাতে হবে এবং Admin/Provider-কে Location Correction করতে হবে।
+- নতুন Provider Create-এ অনির্বাচিত/অকার্যকর Location-এর বদলে db.locations[0] বা Dhaka/Chattogram hardcoded Coordinate বসানো যাবে না। Valid selected Location থাকলে তার Area Coordinate ব্যবহার হবে; না থাকলে Coordinate Unknown থাকবে।
+- AI-কে কেবল বাস্তব Database-এ থাকা Verified Provider দেখাতে হবে। CNG Driver না থাকলে কোনো কাল্পনিক Driver/Pin তৈরি করা যাবে না; কোন এলাকায়/কোন তথ্য দিয়ে অনুসন্ধান বিস্তৃত করা যায় তা স্পষ্টভাবে জানাতে হবে।
+- [ ] “CNG driver” ও “সিএনজি চালক” বাংলা/ইংরেজি/Banglish অনুসন্ধান Category/Skills/Name থেকে শনাক্ত হয়।
+- [ ] এলাকা ছাড়া CNG অনুসন্ধানে verified Directory Search হয়; এলাকা থাকলে Location Scope সঠিক হয়।
+- [ ] AI Result নির্বাচন করলে Discover Map খোলে এবং সঠিক Provider Marker Focus হয়।
+- [ ] একাধিক Provider থাকলে সব Valid Marker ও List Item Sync হয়।
+- [ ] GPS বন্ধ থাকলেও saved location hierarchy থেকে Area-level Marker আসে।
+- [ ] Legacy Dhaka default coordinate ভুল জেলার Provider-কে Dhaka-তে দেখায় না।
+- [ ] Invalid/Unknown Coordinate হলে ভুল Marker না দেখিয়ে Missing Location সতর্কতা দেখায়।
+- [ ] Leaflet/OSM Tile, Zoom, Pan, Fullscreen, Attribution ও Mobile Map পরীক্ষা সফল।
+- [ ] কোনো Verified CNG Driver Database-এ না থাকলে AI স্পষ্টভাবে “পাওয়া যায়নি” জানায়; Fake Result নয়।

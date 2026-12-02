@@ -112,7 +112,9 @@ export function ServiceMapView({
                 <div className="text-xs text-emerald-200 mt-1">{category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}</div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  {hasCoordinates ? 'Map Coordinate পাওয়া গেছে' : 'সঠিক Map Coordinate নেই'}
+                  {hasCoordinates
+                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার অবস্থান' : 'প্রোভাইডারের Map Coordinate পাওয়া গেছে'
+                    : 'সঠিক Map Coordinate নেই'}
                 </div>
               </button>
             );

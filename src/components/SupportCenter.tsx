@@ -209,7 +209,7 @@ export function SupportCenter({ currentUser }: { currentUser: UserAccount | null
                     ))}
                   </div>
                 )}
-                {currentUser && (t.customerUserId === currentUser.id || t.providerUserId === currentUser.id) && t.status !== 'resolved' && (
+                {currentUser && (t.customerUserId === currentUser.id || t.providerUserId === currentUser.id) && (
                   <div className="pt-2 flex gap-2">
                     <input value={replyDrafts[t.id] || ''} onChange={(e) => setReplyDrafts((items) => ({ ...items, [t.id]: e.target.value }))} placeholder="এই টিকেটে উত্তর লিখুন..." className="min-w-0 flex-1 px-3 py-2 text-xs bg-[#0D261D] border border-[#235643] rounded-lg text-[#F1F7F4]" />
                     <button type="button" onClick={() => handleReply(t.id)} className="px-3 py-2 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-lg">পাঠান</button>

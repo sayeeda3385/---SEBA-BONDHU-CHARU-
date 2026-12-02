@@ -161,13 +161,14 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);
   const serviceMode: ExtractedSearchIntent['serviceMode'] = home && shop ? 'both' : home ? 'home' : shop ? 'shop' : 'all';
   const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(query);
+  const cngRequest = /cng|সিএনজি/.test(query);
   const missingCategory = categorySlugs.length === 0 && !transportRequest;
   const language = inferLanguage(message);
-  const clarifyingQuestions = missingCategory
-    ? [language === 'bn'
-        ? 'আপনি কোন ধরনের সেবা বা যানবাহন খুঁজছেন?'
-        : 'Which service or vehicle are you looking for?']
-    : [];
+  const clarifyingQuestions = !locationQuery && transportRequest
+    ? [language === 'bn' ? 'কোন এলাকা বা থানায় CNG চালক খুঁজছেন? এলাকা বললে শুধু ওই এলাকার উপযুক্ত চালকের নম্বর দেখাব।' : 'Which area or police station do you need a CNG driver in?']
+    : missingCategory
+      ? [language === 'bn' ? 'আপনি কোন ধরনের সেবা বা যানবাহন খুঁজছেন?' : 'Which service or vehicle are you looking for?']
+      : [];
 
   return {
     categorySlugs,
@@ -284,7 +285,11 @@ export async function runGroundedAiAssistant(params: {
           locationQuery: modelIntent.locationQuery || fallbackIntent.locationQuery,
         };
         const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
-        if (intent.categorySlugs.length > 0 || transportRequest) {
+        // A model must never cancel a deterministic missing-area question.
+        if (fallbackIntent.needsClarification) {
+          intent.needsClarification = true;
+          intent.clarifyingQuestions = fallbackIntent.clarifyingQuestions;
+        } else if (intent.categorySlugs.length > 0 || transportRequest) {
           intent.needsClarification = false;
           intent.clarifyingQuestions = [];
         }
@@ -302,8 +307,13 @@ export async function runGroundedAiAssistant(params: {
   }).map((category) => category.id);
   const locMatches = intent.locationQuery ? searchLocations(db.locations, intent.locationQuery) : [];
   const primaryLoc = locMatches[0]?.location || null;
-  const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
-  const matchedProviders = db.providers.filter((provider) => {
+  const currentQuery = normalizeSearchText(message);
+  const cngRequest = /cng|সিএনজি/.test(currentQuery);
+  const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(currentQuery);
+  // For transport requests, ignore any broad category guessed by the language
+  // model. CNG requests require explicit CNG evidence in the provider's own
+  // category or skills; the generic word "driver" is not sufficient.
+  const matchedProviders = intent.needsClarification ? [] : db.providers.filter((provider) => {
     if (provider.verificationStatus !== 'verified') return false;
     const providerCategoryNames = activeCategories
       .filter((category) => provider.categoryIds.includes(category.id))
@@ -313,11 +323,12 @@ export async function runGroundedAiAssistant(params: {
       providerCategoryNames,
       ...(provider.skills || []),
     ].join(' '));
-    const transportProvider = transportRequest &&
-      /cng|সিএনজি|ড্রাইভার|চালক|transport|driver|vehicle|যানবাহন|পরিবহন/.test(transportEvidence);
-    const categoryProvider = matchedCatIds.length > 0 &&
+    const cngProvider = /cng|সিএনজি/.test(transportEvidence);
+    const driverProvider = /driver|ড্রাইভার|চালক/.test(transportEvidence);
+    const transportProvider = transportRequest && (cngRequest ? cngProvider : driverProvider);
+    const categoryProvider = !transportRequest && matchedCatIds.length > 0 &&
       provider.categoryIds.some((id) => matchedCatIds.includes(id));
-    if (!transportProvider && !categoryProvider) return false;
+    if (transportRequest ? !transportProvider : !categoryProvider) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;
     if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;
     return true;

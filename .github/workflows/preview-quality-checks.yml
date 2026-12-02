@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - phase-0-1-preview-foundation
+      - fix/preview-map-category-booking-security-audit-2026-12-01
   pull_request:
     branches:
       - main

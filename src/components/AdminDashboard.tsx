@@ -393,7 +393,7 @@ export function AdminDashboard({
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
-              ['complaints', 'অভিযোগ'],
+              ['complaints', 'অভিযোগ / বিরোধ নিষ্পত্তি (' + complaints.filter((item) => item.status !== 'resolved').length + ')'],
               ['audit', 'অডিট লগ'],
               ['publish', 'ফ্রি পাবলিশ'],
             ] as const

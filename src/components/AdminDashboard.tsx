@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
   AuditLogEntry,
+  Booking,
   ComplaintTicket,
   LocationSearchResult,
   NoticeItem,
@@ -24,6 +25,7 @@ import { ProfileImagePicker } from './ProfileImagePicker';
 export type AdminSection =
   | 'overview'
   | 'analytics'
+  | 'bookings'
   | 'notices'
   | 'categories'
   | 'providers'
@@ -54,6 +56,8 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [section, setSection] = useState<AdminSection>(initialSection);
   const [stats, setStats] = useState<Record<string, number>>({});
+  const [adminBookings, setAdminBookings] = useState<Booking[]>([]);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
@@ -140,6 +144,13 @@ export function AdminDashboard({
     setSection(initialSection);
   }, [initialSection]);
 
+  async function loadAdminBookings() {
+    setBookingsLoading(true);
+    try { const result = await api.getBookings(); setAdminBookings(result.items || []); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'বুকিং তালিকা লোড করা যায়নি।'); }
+    finally { setBookingsLoading(false); }
+  }
+
   async function loadPendingReviewProviders() {
     setPendingReviewLoading(true);
     setPendingReviewError('');
@@ -186,6 +197,10 @@ export function AdminDashboard({
   }, [currentUser]);
 
   useEffect(() => {
+    if (section === 'bookings' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) void loadAdminBookings();
+  }, [section, currentUser]);
+
+  useEffect(() => {
     if (section === 'reviewInbox' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin')) {
       void loadPendingReviewProviders();
     }
@@ -193,9 +208,9 @@ export function AdminDashboard({
 
   if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'super_admin')) {
     return (
-      <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-10 text-center space-y-2">
+      <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-10 text-center space-y-2">
         <Shield className="w-8 h-8 text-amber-400 mx-auto" />
-        <h2 className="text-lg font-bold text-[#F5F2E8]">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
+        <h2 className="text-lg font-bold text-[#F1F7F4]">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
         <p className="text-sm text-[#A7C4B8]">এই অংশে প্রবেশের জন্য অ্যাডমিন অনুমতি প্রয়োজন।</p>
       </div>
     );
@@ -409,11 +424,12 @@ export function AdminDashboard({
   }
 
   const inputClass =
-    'w-full px-3 py-2 text-sm bg-[#0B1224] border border-[#39465E] rounded-xl text-[#F5F2E8] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
+    'w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:border-emerald-400';
 
   const adminModules = [
     ['overview', 'ওভারভিউ ও সেটিংস', 'সিস্টেমের সারাংশ ও নিয়ন্ত্রণ', '▦'],
     ['analytics', 'অ্যানালিটিক্স', 'ব্যবহার, বুকিং ও কার্যক্রম বিশ্লেষণ', '▥'],
+    ['bookings', 'বুকিং ও কোটেশন', 'বুকিং, কোটেশন ও কাজের অগ্রগতি পর্যবেক্ষণ', '▣'],
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
@@ -427,19 +443,19 @@ export function AdminDashboard({
   ] as const;
 
   return (
-    <div className="admin-dashboard w-full min-w-0 max-w-full space-y-5 text-[#F5F2E8]">
-      <section className="relative overflow-hidden rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#111A2D] via-[#0B1224] to-[#171323] p-4 sm:p-6 shadow-xl shadow-black/30">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-amber-300/10 blur-3xl" />
+    <div className="admin-dashboard w-full min-w-0 max-w-full space-y-5 text-[#F1F7F4]">
+      <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-[#0D261D] via-[#081D16] to-[#101D28] p-4 sm:p-6 shadow-xl shadow-black/30">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-emerald-300/10 blur-3xl" />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-amber-300 uppercase"><Shield className="h-3.5 w-3.5"/> Creator Administration</div>
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-emerald-300 uppercase"><Shield className="h-3.5 w-3.5"/> Creator Administration</div>
             <h2 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-white">Creator Control Panel</h2>
             <p className="mt-1 text-xs sm:text-sm text-slate-300">সেবা বন্ধু (চারু) · পরিচালনা, যাচাই, বিশ্লেষণ ও নিরাপত্তা</p>
           </div>
-          <div className="rounded-xl border border-amber-300/20 bg-black/25 px-3 py-2">
+          <div className="rounded-xl border border-emerald-300/20 bg-black/25 px-3 py-2">
             <div className="text-[9px] tracking-wider text-slate-400">SIGNED IN AS</div>
             <div className="mt-1 text-sm font-bold text-white">{currentUser.fullName}</div>
-            <div className="text-[11px] text-amber-300">{currentUser.role} · নিরাপদ প্রবেশ</div>
+            <div className="text-[11px] text-emerald-300">{currentUser.role} · নিরাপদ প্রবেশ</div>
           </div>
         </div>
       </section>
@@ -450,8 +466,8 @@ export function AdminDashboard({
           {label:'কর্মী ও প্রতিষ্ঠান',value:(stats.totalProviders ?? 0)+(stats.totalShops ?? 0),icon:'▣'},
           {label:'যাচাই অপেক্ষমাণ',value:stats.pendingApprovals ?? pendingReviewProviders.length,icon:'◷'},
         ].map(item=>(
-          <div key={item.label} className="min-w-0 rounded-xl border border-slate-700 bg-[#101A2D] p-3 sm:p-4 shadow-lg">
-            <div className="text-lg text-amber-300">{item.icon}</div>
+          <div key={item.label} className="min-w-0 rounded-xl border border-slate-700 bg-[#0D261D] p-3 sm:p-4 shadow-lg">
+            <div className="text-lg text-emerald-300">{item.icon}</div>
             <div className="mt-1 text-xl sm:text-2xl font-black tabular-nums text-white">{item.value}</div>
             <div className="mt-0.5 text-[10px] sm:text-xs text-slate-300">{item.label}</div>
           </div>
@@ -466,13 +482,13 @@ export function AdminDashboard({
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
           {adminModules.map(([id,label,description,icon])=>(
             <button key={id} type="button" onClick={()=>setSection(id)}
-              className={`group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-all ${section===id?'border-amber-400/70 bg-[#302719] shadow-md shadow-amber-950/20':'border-slate-700 bg-[#101A2D] hover:border-amber-400/45 hover:bg-[#172238]'}`}>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-400/10 text-lg font-bold text-amber-300">{icon}</span>
+              className={`group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-all ${section===id?'border-emerald-400/70 bg-[#123629] shadow-md shadow-emerald-950/20':'border-slate-700 bg-[#0D261D] hover:border-emerald-400/45 hover:bg-[#123629]'}`}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-lg font-bold text-emerald-300">{icon}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs sm:text-sm font-bold text-slate-100">{label}{id==='reviewInbox'?` (${pendingReviewProviders.length})`:''}</span>
                 <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">{description}</span>
               </span>
-              <span className="text-slate-500 group-hover:text-amber-300">›</span>
+              <span className="text-slate-500 group-hover:text-emerald-300">›</span>
             </button>
           ))}
         </div>
@@ -497,16 +513,16 @@ export function AdminDashboard({
               {label:'হোম বুকিং',value:stats.homeBookings ?? 0},
               {label:'দোকান বুকিং',value:stats.shopBookings ?? 0},
               {label:'খোলা অভিযোগ',value:stats.openComplaints ?? 0},
-            ].map(item=><div key={item.label} className="rounded-xl border border-slate-700 bg-[#101A2D] p-3"><div className="text-lg font-black text-amber-300 tabular-nums">{item.value}</div><div className="text-[10px] text-slate-400">{item.label}</div></div>)}
+            ].map(item=><div key={item.label} className="rounded-xl border border-slate-700 bg-[#0D261D] p-3"><div className="text-lg font-black text-emerald-300 tabular-nums">{item.value}</div><div className="text-[10px] text-slate-400">{item.label}</div></div>)}
           </div>
 
           {sysConfig && (
-            <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-4">
-              <h3 className="text-base font-bold text-[#F5F2E8]">সিস্টেম কনফিগারেশন ও AI নিয়ন্ত্রণ</h3>
+            <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4">
+              <h3 className="text-base font-bold text-[#F1F7F4]">সিস্টেম কনফিগারেশন ও AI নিয়ন্ত্রণ</h3>
               <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
                 <div>
-                  <div className="font-semibold text-[#F5F2E8]">Gemini AI সহকারী চালু/বন্ধ</div>
-                  <div className="text-xs text-[#A8B3C7] font-mono-tabular">
+                  <div className="font-semibold text-[#F1F7F4]">Gemini AI সহকারী চালু/বন্ধ</div>
+                  <div className="text-xs text-[#9CC0B1] font-mono-tabular">
                     আজকের টোকেন ব্যবহার: {sysConfig.aiTokensUsedToday} / {sysConfig.aiDailyBudgetTokens}
                   </div>
                 </div>
@@ -518,19 +534,19 @@ export function AdminDashboard({
                   }}
                   className={`px-4 py-2 text-xs font-bold rounded-xl ${
                     sysConfig.aiEnabled
-                      ? 'bg-[#E7B84B] text-[#151A24]'
-                      : 'bg-[#0B1224] border border-[#39465E] text-[#A8B3C7]'
+                      ? 'bg-[#6EE7B7] text-[#05241B]'
+                      : 'bg-[#081D16] border border-[#235643] text-[#9CC0B1]'
                   }`}
                 >
                   {sysConfig.aiEnabled ? 'AI সক্রিয় (বন্ধ করতে ক্লিক)' : 'AI বন্ধ (চালু করতে ক্লিক)'}
                 </button>
               </div>
-              <div className="border-t border-[#29364D] pt-4 space-y-2">
-                <div className="text-sm font-semibold text-[#F5F2E8]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
-                <p className="text-[11px] text-[#A8B3C7]">মোবাইলের ফাইল ম্যানেজার থেকে ছবি নিন অথবা ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
-                {sysConfig.heroImageUrl && <img src={sysConfig.heroImageUrl} alt="বর্তমান হোমপেজ ব্যানার" className="w-full max-w-md h-28 rounded-xl object-cover border border-[#39465E]"/>}
-                <input type="file" accept="image/*" capture="environment" className="w-full text-xs text-[#D7DCE7] file:mr-2 file:rounded-lg file:border-0 file:bg-[#29364D] file:px-3 file:py-2 file:text-emerald-100" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:String(reader.result||'')});setSysConfig(res.systemConfig);setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');setError('');}catch(err){setError(err instanceof Error?err.message:'হোমপেজের ছবি সংরক্ষণ হয়নি।');}};reader.readAsDataURL(file);e.currentTarget.value='';}}/>
-                <button type="button" onClick={async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:''});setSysConfig(res.systemConfig);setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'ছবি পরিবর্তন ব্যর্থ।');}}} className="px-3 py-2 text-xs rounded-lg border border-[#39465E] text-[#A8B3C7]">ডিফল্ট ছবি ফিরিয়ে আনুন</button>
+              <div className="border-t border-[#1E4A3A] pt-4 space-y-2">
+                <div className="text-sm font-semibold text-[#F1F7F4]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
+                <p className="text-[11px] text-[#9CC0B1]">মোবাইলের ফাইল ম্যানেজার থেকে ছবি নিন অথবা ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
+                {sysConfig.heroImageUrl && <img src={sysConfig.heroImageUrl} alt="বর্তমান হোমপেজ ব্যানার" className="w-full max-w-md h-28 rounded-xl object-cover border border-[#235643]"/>}
+                <input type="file" accept="image/*" capture="environment" className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#1E4A3A] file:px-3 file:py-2 file:text-emerald-100" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:String(reader.result||'')});setSysConfig(res.systemConfig);setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');setError('');}catch(err){setError(err instanceof Error?err.message:'হোমপেজের ছবি সংরক্ষণ হয়নি।');}};reader.readAsDataURL(file);e.currentTarget.value='';}}/>
+                <button type="button" onClick={async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:''});setSysConfig(res.systemConfig);setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'ছবি পরিবর্তন ব্যর্থ।');}}} className="px-3 py-2 text-xs rounded-lg border border-[#235643] text-[#9CC0B1]">ডিফল্ট ছবি ফিরিয়ে আনুন</button>
               </div>
             </div>
           )}
@@ -539,17 +555,42 @@ export function AdminDashboard({
 
       {section === 'analytics' && <AdminAnalyticsSection />}
 
+      {section === 'bookings' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-base font-extrabold text-[#F1F7F4]">বুকিং ও কোটেশন পর্যবেক্ষণ</h3><p className="text-xs text-[#9CC0B1]">সিস্টেমে দৃশ্যমান বুকিংগুলোর অবস্থা ও কোটেশন দেখুন</p></div>
+            <button type="button" onClick={()=>void loadAdminBookings()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-200">রিফ্রেশ</button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              {label:'মোট দৃশ্যমান বুকিং',value:adminBookings.length},
+              {label:'অপেক্ষমাণ',value:adminBookings.filter(b=>String(b.status).includes('pending')).length},
+              {label:'চলমান',value:adminBookings.filter(b=>String(b.status).includes('progress')||String(b.status).includes('accepted')).length},
+              {label:'সম্পন্ন',value:adminBookings.filter(b=>String(b.status).includes('completed')).length},
+            ].map(k=><div key={k.label} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-xl font-black text-emerald-200">{k.value}</div><div className="text-[10px] text-[#9CC0B1]">{k.label}</div></div>)}
+          </div>
+          {bookingsLoading ? <p className="py-8 text-center text-sm text-[#9CC0B1]">বুকিং লোড হচ্ছে…</p> : adminBookings.length===0 ? <p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-sm text-[#9CC0B1]">কোনো বুকিং পাওয়া যায়নি।</p> :
+            <div className="space-y-2">{adminBookings.map((booking:any)=><article key={booking.id} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="text-sm font-bold text-white">{booking.serviceName || booking.categoryName || 'সেবা বুকিং'}</div><div className="mt-1 text-[11px] text-[#9CC0B1]">Booking ID: {booking.id}</div></div><span className="rounded-full border border-emerald-700 bg-emerald-950/60 px-2 py-1 text-[10px] text-emerald-200">{String(booking.status || 'অজানা')}</span></div>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#C7DFD4]"><div>গ্রাহক: {booking.customerName || booking.customerId || 'তথ্য নেই'}</div><div>সেবাদাতা: {booking.providerName || booking.providerId || 'নির্ধারিত নয়'}</div><div>তারিখ: {booking.createdAt ? new Date(booking.createdAt).toLocaleString('bn-BD') : 'তথ্য নেই'}</div><div>কোটেশন: {booking.quotation ? 'জমা হয়েছে' : 'এখনো জমা হয়নি'}</div></div>
+            </article>)}</div>}
+          <p className="text-[10px] text-[#8EAD9F]">এই প্যানেল বুকিংয়ের পর্যবেক্ষণ দেখায়; গ্রাহক/সেবাদাতার অনুমতি ছাড়া বুকিংয়ের অবস্থা পরিবর্তন করে না।</p>
+        </section>
+      )}
+
+
+
       {section === 'categories' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateCategory}
-            className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3.5"
+            className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3.5"
           >
-            <h3 className="text-base font-bold text-[#F5F2E8] flex items-center gap-2">
-              <FolderPlus className="w-4 h-4 text-[#E7B84B]" /> নতুন ডাইনামিক ক্যাটাগরি
+            <h3 className="text-base font-bold text-[#F1F7F4] flex items-center gap-2">
+              <FolderPlus className="w-4 h-4 text-[#6EE7B7]" /> নতুন ডাইনামিক ক্যাটাগরি
             </h3>
             <div>
-              <label className="block text-xs font-semibold text-[#D7DCE7] mb-1">বাংলা নাম *</label>
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">বাংলা নাম *</label>
               <input
                 type="text"
                 required
@@ -560,7 +601,7 @@ export function AdminDashboard({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#D7DCE7] mb-1">English Name *</label>
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">English Name *</label>
               <input
                 type="text"
                 required
@@ -571,14 +612,14 @@ export function AdminDashboard({
               />
             </div>
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#D7DCE7] mb-1">ক্যাটাগরির ছবি (ফাইল ম্যানেজার বা ক্যামেরা)</label>
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">ক্যাটাগরির ছবি (ফাইল ম্যানেজার বা ক্যামেরা)</label>
               <input type="url" value={catImageUrl.startsWith('data:')?'':catImageUrl} onChange={(e) => {setCatImageUrl(e.target.value);setCatImageFileName('');}} placeholder="ছবির URL (ঐচ্ছিক)" className={inputClass} />
-              <input type="file" accept="image/*" capture="environment" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=()=>{setCatImageUrl(String(reader.result||''));setCatImageFileName(file.name);setError('');};reader.readAsDataURL(file);e.currentTarget.value='';}} className="w-full text-xs text-[#D7DCE7] file:mr-2 file:rounded-lg file:border-0 file:bg-[#29364D] file:px-3 file:py-2 file:text-emerald-100" />
+              <input type="file" accept="image/*" capture="environment" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=()=>{setCatImageUrl(String(reader.result||''));setCatImageFileName(file.name);setError('');};reader.readAsDataURL(file);e.currentTarget.value='';}} className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#1E4A3A] file:px-3 file:py-2 file:text-emerald-100" />
               {catImageFileName && <div className="text-[11px] text-emerald-300">নির্বাচিত ছবি: {catImageFileName}</div>}
-              {catImageUrl && <img src={catImageUrl} alt="ক্যাটাগরি প্রিভিউ" className="h-20 w-28 rounded-lg border border-[#39465E] object-cover" />}
+              {catImageUrl && <img src={catImageUrl} alt="ক্যাটাগরি প্রিভিউ" className="h-20 w-28 rounded-lg border border-[#235643] object-cover" />}
             </div>
             <div>
-              <span className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 অনুমোদিত সেবার স্থান (Allowed Service Modes)
               </span>
               <div className="flex gap-3 text-xs text-[#D6EAE1]">
@@ -600,7 +641,7 @@ export function AdminDashboard({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+              <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 বাধ্যতামূলক মোড (ঐচ্ছিক)
               </label>
               <select
@@ -613,20 +654,20 @@ export function AdminDashboard({
                 <option value="shop">শুধু Shop বাধ্যতামূলক</option>
               </select>
             </div>
-            <div className="pt-2 border-t border-[#29364D] space-y-2">
-              <div className="text-xs font-semibold text-[#D7DCE7]">কাস্টম ফিল্ড যোগ করুন</div>
+            <div className="pt-2 border-t border-[#1E4A3A] space-y-2">
+              <div className="text-xs font-semibold text-[#C7DFD4]">কাস্টম ফিল্ড যোগ করুন</div>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={cfLabelBn}
                   onChange={(e) => setCfLabelBn(e.target.value)}
                   placeholder="ফিল্ডের নাম"
-                  className="flex-1 px-2.5 py-1.5 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8] placeholder:text-[#789D8D]"
+                  className="flex-1 px-2.5 py-1.5 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
                 />
                 <select
                   value={cfType}
                   onChange={(e) => setCfType(e.target.value as 'text' | 'number' | 'dropdown' | 'checkbox')}
-                  className="px-2 py-1.5 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8]"
+                  className="px-2 py-1.5 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
                 >
                   <option value="text">Text</option>
                   <option value="number">Number</option>
@@ -649,13 +690,13 @@ export function AdminDashboard({
                     ]);
                     setCfLabelBn('');
                   }}
-                  className="px-2.5 py-1.5 text-xs font-semibold bg-[#133A2C] text-[#E7B84B] border border-[#245C47] rounded-lg"
+                  className="px-2.5 py-1.5 text-xs font-semibold bg-[#133A2C] text-[#6EE7B7] border border-[#245C47] rounded-lg"
                 >
                   +
                 </button>
               </div>
               {customFields.length > 0 && (
-                <div className="text-[11px] text-[#A8B3C7]">
+                <div className="text-[11px] text-[#9CC0B1]">
                   যুক্ত ফিল্ড: {customFields.map((f) => f.labelBn).join(', ')}
                 </div>
               )}
@@ -668,9 +709,9 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#111A2D] border border-[#29364D] rounded-2xl overflow-hidden">
+          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B1224] border-b border-[#29364D] text-[#A8B3C7]">
+              <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">ক্যাটাগরি/ছবি</th>
                   <th className="px-4 py-3 font-semibold">অনুমোদিত মোড</th>
@@ -678,39 +719,39 @@ export function AdminDashboard({
                   <th className="px-4 py-3 font-semibold text-right">অ্যাকশন</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#29364D]">
+              <tbody className="divide-y divide-[#1E4A3A]">
                 {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2"><img src={cat.imageUrl||""} alt={cat.nameBn} className="w-12 h-12 object-cover rounded-md bg-[#183F30]"/><div><div className="font-semibold text-[#F5F2E8]">{cat.nameBn}</div>
+                      <div className="flex items-center gap-2"><img src={cat.imageUrl||""} alt={cat.nameBn} className="w-12 h-12 object-cover rounded-md bg-[#183F30]"/><div><div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
                       <div className="text-[#8BB3A3]">{cat.nameEn}</div></div></div>
                     </td>
-                    <td className="px-4 py-3 text-[#D7DCE7]">
+                    <td className="px-4 py-3 text-[#C7DFD4]">
                       {cat.allowedServiceModes.join(', ')}
                       {cat.mandatoryServiceMode ? ` (বাধ্যতামূলক: ${cat.mandatoryServiceMode})` : ''}
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`font-semibold ${
-                          cat.status === 'active' ? 'text-[#E7B84B]' : 'text-[#8BB3A3]'
+                          cat.status === 'active' ? 'text-[#6EE7B7]' : 'text-[#8BB3A3]'
                         }`}
                       >
                         {cat.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#0B1224] text-amber-300 border border-[#39465E] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
+                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-emerald-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
                       <button
                         type="button"
                         onClick={() => handleEditCategory(cat)}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#0B1224] text-[#E7B84B] border border-[#39465E] rounded-md hover:border-emerald-400 inline-flex items-center gap-1 mr-1"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-[#6EE7B7] border border-[#235643] rounded-md hover:border-emerald-400 inline-flex items-center gap-1 mr-1"
                       >
                         <Edit3 className="w-3 h-3" /> সম্পাদনা
                       </button>
                       <button
                         type="button"
                         onClick={() => handleArchiveCategory(cat.id)}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#0B1224] text-[#D6EAE1] border border-[#39465E] rounded-md hover:border-amber-400 inline-flex items-center gap-1"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-amber-400 inline-flex items-center gap-1"
                       >
                         <Archive className="w-3 h-3" />
                         {cat.status === 'archived' ? 'সক্রিয় করুন' : 'আর্কাইভ'}
@@ -726,24 +767,24 @@ export function AdminDashboard({
 
       {section === 'providers' && (
         <div className="space-y-5">
-          <section className="bg-[#111A2D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
-            <div><h3 className="text-sm font-bold text-white">ডুপ্লিকেট কর্মী / দোকান প্রোফাইল একত্র করুন</h3><p className="text-xs text-[#D7DCE7] mt-1">একই মোবাইল নম্বরের দুটি প্রোফাইল হলে একটি মূল ID রেখে অন্যটির অ্যাকাউন্ট, বুকিং ও রিভিউ স্থানান্তর করুন। শুধু Super Admin এই কাজ করতে পারবেন।</p></div>
+          <section className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
+            <div><h3 className="text-sm font-bold text-white">ডুপ্লিকেট কর্মী / দোকান প্রোফাইল একত্র করুন</h3><p className="text-xs text-[#C7DFD4] mt-1">একই মোবাইল নম্বরের দুটি প্রোফাইল হলে একটি মূল ID রেখে অন্যটির অ্যাকাউন্ট, বুকিং ও রিভিউ স্থানান্তর করুন। শুধু Super Admin এই কাজ করতে পারবেন।</p></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="text-xs text-[#D7DCE7]">যে ID একত্র হবে (Source ID)<input value={mergeSourceId} onChange={e=>setMergeSourceId(e.target.value)} placeholder="যেমন: prv-cb5fe7f8" className={inputClass}/></label>
-              <label className="text-xs text-[#D7DCE7]">যে ID থাকবে (মূল / Target ID)<input value={mergeTargetId} onChange={e=>setMergeTargetId(e.target.value)} placeholder="যেমন: prv-54273470" className={inputClass}/></label>
+              <label className="text-xs text-[#C7DFD4]">যে ID একত্র হবে (Source ID)<input value={mergeSourceId} onChange={e=>setMergeSourceId(e.target.value)} placeholder="যেমন: prv-cb5fe7f8" className={inputClass}/></label>
+              <label className="text-xs text-[#C7DFD4]">যে ID থাকবে (মূল / Target ID)<input value={mergeTargetId} onChange={e=>setMergeTargetId(e.target.value)} placeholder="যেমন: prv-54273470" className={inputClass}/></label>
             </div>
-            {(()=>{const a=providers.find(p=>p.id===mergeSourceId.trim());const b=providers.find(p=>p.id===mergeTargetId.trim());return (a||b)?<div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">{a&&<div className="rounded-lg bg-[#0B1224] p-3"><b className="text-amber-200">Source · একত্র হবে</b><p>{a.displayName} · {a.entityKind}</p><p className="font-mono">{a.id}</p><p>{a.phoneNormalized}</p></div>}{b&&<div className="rounded-lg bg-[#0B1224] p-3"><b className="text-emerald-200">Target · থাকবে</b><p>{b.displayName} · {b.entityKind}</p><p className="font-mono">{b.id}</p><p>{b.phoneNormalized}</p></div>}</div>:null})()}
-            <label className="block text-xs text-[#D7DCE7]">নিশ্চিতকরণ লিখুন: <span className="font-mono text-amber-200">MERGE {mergeSourceId||'SOURCE_ID'} INTO {mergeTargetId||'TARGET_ID'}</span><input value={mergeConfirmation} onChange={e=>setMergeConfirmation(e.target.value)} placeholder="উপরের বাক্যটি হুবহু লিখুন" className={inputClass}/></label>
+            {(()=>{const a=providers.find(p=>p.id===mergeSourceId.trim());const b=providers.find(p=>p.id===mergeTargetId.trim());return (a||b)?<div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">{a&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-amber-200">Source · একত্র হবে</b><p>{a.displayName} · {a.entityKind}</p><p className="font-mono">{a.id}</p><p>{a.phoneNormalized}</p></div>}{b&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-emerald-200">Target · থাকবে</b><p>{b.displayName} · {b.entityKind}</p><p className="font-mono">{b.id}</p><p>{b.phoneNormalized}</p></div>}</div>:null})()}
+            <label className="block text-xs text-[#C7DFD4]">নিশ্চিতকরণ লিখুন: <span className="font-mono text-amber-200">MERGE {mergeSourceId||'SOURCE_ID'} INTO {mergeTargetId||'TARGET_ID'}</span><input value={mergeConfirmation} onChange={e=>setMergeConfirmation(e.target.value)} placeholder="উপরের বাক্যটি হুবহু লিখুন" className={inputClass}/></label>
             <button type="button" disabled={mergeBusy||!mergeSourceId||!mergeTargetId||!mergeConfirmation} onClick={handleMergeProviderProfiles} className="px-4 py-2.5 rounded-lg bg-amber-500 disabled:opacity-40 text-[#172016] text-sm font-bold">{mergeBusy?'একত্র করা হচ্ছে…':'প্রোফাইল একত্র করুন'}</button>
-            <p className="text-[11px] text-[#A8B3C7]">নিরাপত্তা: মোবাইল নম্বর একই হতে হবে; ভিন্ন অ্যাকাউন্ট থাকলে বা ফোন না মিললে সার্ভার merge আটকে দেবে। মূল ID-এর পরিচয় থাকবে, বুকিং ও রিভিউ মূল ID-তে যাবে এবং Audit Log-এ রেকর্ড হবে।</p>
+            <p className="text-[11px] text-[#9CC0B1]">নিরাপত্তা: মোবাইল নম্বর একই হতে হবে; ভিন্ন অ্যাকাউন্ট থাকলে বা ফোন না মিললে সার্ভার merge আটকে দেবে। মূল ID-এর পরিচয় থাকবে, বুকিং ও রিভিউ মূল ID-তে যাবে এবং Audit Log-এ রেকর্ড হবে।</p>
           </section>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateWorker}
-            className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3"
+            className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3"
           >
-            <h3 className="text-base font-bold text-[#F5F2E8]">নতুন কর্মী / দোকান তৈরি (Admin)</h3>
-            <p className="text-[11px] text-[#A8B3C7]">
+            <h3 className="text-base font-bold text-[#F1F7F4]">নতুন কর্মী / দোকান তৈরি (Admin)</h3>
+            <p className="text-[11px] text-[#9CC0B1]">
               একই মোবাইল নম্বর আগে থাকলে স্বয়ংক্রিয়ভাবে বিদ্যমান অ্যাকাউন্টের সাথে লিংক হবে (Phone Deduplication)।
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -752,8 +793,8 @@ export function AdminDashboard({
                 onClick={() => setWrkKind('worker')}
                 className={`py-1.5 text-xs font-semibold rounded-xl border ${
                   wrkKind === 'worker'
-                    ? 'bg-[#E7B84B] text-[#151A24] border-[#E7B84B]'
-                    : 'bg-[#0B1224] text-[#D7DCE7] border-[#39465E]'
+                    ? 'bg-[#6EE7B7] text-[#05241B] border-[#6EE7B7]'
+                    : 'bg-[#081D16] text-[#C7DFD4] border-[#235643]'
                 }`}
               >
                 কর্মী / মিস্ত্রি
@@ -763,8 +804,8 @@ export function AdminDashboard({
                 onClick={() => setWrkKind('shop')}
                 className={`py-1.5 text-xs font-semibold rounded-xl border ${
                   wrkKind === 'shop'
-                    ? 'bg-[#E7B84B] text-[#151A24] border-[#E7B84B]'
-                    : 'bg-[#0B1224] text-[#D7DCE7] border-[#39465E]'
+                    ? 'bg-[#6EE7B7] text-[#05241B] border-[#6EE7B7]'
+                    : 'bg-[#081D16] text-[#C7DFD4] border-[#235643]'
                 }`}
               >
                 দোকান / ওয়ার্কশপ
@@ -816,19 +857,19 @@ export function AdminDashboard({
               <option value="shop">শুধু Shop Service</option>
             </select>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#D7DCE7]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
+              <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
               <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#D7DCE7]">বিস্তারিত ঠিকানা *</span>
+              <span className="text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা *</span>
               <input type="text" required value={wrkAddr} onChange={(e) => setWrkAddr(e.target.value)} placeholder="রোড, বাজার, বাসা বা মার্কেটের নাম" className={inputClass} />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#D7DCE7]">শুরুর মজুরি (৳)</span>
+              <span className="text-xs font-semibold text-[#C7DFD4]">শুরুর মজুরি (৳)</span>
               <input type="number" min="0" value={wrkRate} onChange={(e) => setWrkRate(e.target.value)} placeholder="সংশ্লিষ্ট ব্যক্তি নিজে পূরণ করবেন" className={`${inputClass} font-mono-tabular`} />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#D7DCE7]">দক্ষতা / সেবার বিবরণ (কমা দিয়ে)</span>
+              <span className="text-xs font-semibold text-[#C7DFD4]">দক্ষতা / সেবার বিবরণ (কমা দিয়ে)</span>
               <input type="text" value={wrkSkills} onChange={(e) => setWrkSkills(e.target.value)} placeholder="যেমন: ওয়্যারিং, এসি গ্যাস রিফিল, মোটর মেরামত" className={inputClass} />
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -848,9 +889,9 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#111A2D] border border-[#29364D] rounded-2xl overflow-hidden">
+          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B1224] border-b border-[#29364D] text-[#A8B3C7]">
+              <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও ধরন</th>
                   <th className="px-4 py-3 font-semibold">সার্ভিস মোড</th>
@@ -858,19 +899,19 @@ export function AdminDashboard({
                   <th className="px-4 py-3 font-semibold text-right">যাচাই</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#29364D]">
+              <tbody className="divide-y divide-[#1E4A3A]">
                 {providers.map((p) => (
                   <tr key={p.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-[#F5F2E8]">{p.displayName}</div>
+                      <div className="font-semibold text-[#F1F7F4]">{p.displayName}</div>
                       <div className="text-[10px] font-mono text-emerald-300">Provider ID: {p.id}</div>
                       <div className="text-[#8BB3A3] font-mono-tabular">{p.phoneNormalized}</div>
                     </td>
-                    <td className="px-4 py-3 text-[#D7DCE7]">{p.serviceMode}</td>
+                    <td className="px-4 py-3 text-[#C7DFD4]">{p.serviceMode}</td>
                     <td className="px-4 py-3 font-semibold">
                       <span
                         className={
-                          p.verificationStatus === 'verified' ? 'text-[#E7B84B]' : 'text-amber-300'
+                          p.verificationStatus === 'verified' ? 'text-[#6EE7B7]' : 'text-emerald-300'
                         }
                       >
                         {p.verificationStatus}
@@ -878,14 +919,14 @@ export function AdminDashboard({
                     </td>
                     <td className="px-4 py-3 text-right space-x-1.5">
                       <div className="mb-2 text-left min-w-44">
-                        <div className="text-[10px] text-[#A8B3C7] mb-1">রিভিউ দায়িত্ব: {p.reviewAssignedToName || 'এখনো বরাদ্দ হয়নি'}</div>
-                        <select value={p.reviewAssignedToUserId || ''} onChange={(e) => handleAssignProviderReviewer(p, e.target.value)} className="w-full px-2 py-1 bg-[#0B1224] border border-[#39465E] rounded-md text-[10px] text-[#F5F2E8]">
+                        <div className="text-[10px] text-[#9CC0B1] mb-1">রিভিউ দায়িত্ব: {p.reviewAssignedToName || 'এখনো বরাদ্দ হয়নি'}</div>
+                        <select value={p.reviewAssignedToUserId || ''} onChange={(e) => handleAssignProviderReviewer(p, e.target.value)} className="w-full px-2 py-1 bg-[#081D16] border border-[#235643] rounded-md text-[10px] text-[#F1F7F4]">
                           <option value="">রিভিউয়ার নির্বাচন / বাতিল</option>
                           {users.filter((u) => u.accountStatus === 'active' && (u.role === 'admin' || u.role === 'super_admin')).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.role})</option>)}
                         </select>
                         {p.reviewAssignedAt && <div className="text-[9px] text-[#8BB3A3] mt-1">বরাদ্দ: {new Date(p.reviewAssignedAt).toLocaleString('bn-BD')}</div>}
                       </div>
-                      <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#0B1224] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
+                      <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
 
                       <button
                         type="button"
@@ -893,7 +934,7 @@ export function AdminDashboard({
                           await api.adminVerifyProvider(p.id, 'verified');
                           onRefreshCatalog();
                         }}
-                        className="px-2.5 py-1 bg-[#E7B84B] text-[#151A24] rounded-md text-[11px] font-bold inline-flex items-center gap-1"
+                        className="px-2.5 py-1 bg-[#6EE7B7] text-[#05241B] rounded-md text-[11px] font-bold inline-flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3 h-3" /> Verify
                       </button>
@@ -933,12 +974,12 @@ export function AdminDashboard({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleAddLocation}
-            className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3"
+            className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3"
           >
-            <h3 className="text-base font-bold text-[#F5F2E8] flex items-center gap-2">
+            <h3 className="text-base font-bold text-[#F1F7F4] flex items-center gap-2">
               <MapPin className="w-4 h-4 text-amber-400" /> নতুন লোকেশন যোগ করুন
             </h3>
-            <p className="text-[11px] text-[#A8B3C7]">
+            <p className="text-[11px] text-[#9CC0B1]">
               থানা (Police Station) ও উপজেলা আলাদা entity হিসেবে সংরক্ষিত হয়।
             </p>
             <select
@@ -974,7 +1015,7 @@ export function AdminDashboard({
               className={inputClass}
             />
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#D7DCE7]">প্যারেন্ট লোকেশন নির্বাচন *</label>
+              <label className="block text-xs font-semibold text-[#C7DFD4]">প্যারেন্ট লোকেশন নির্বাচন *</label>
               <input
                 type="search"
                 value={locParentSearch}
@@ -1019,28 +1060,28 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#111A2D] border border-[#29364D] rounded-2xl overflow-hidden">
-            <div className="sticky top-0 z-10 bg-[#111A2D] p-3 border-b border-[#29364D]">
+          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
+            <div className="sticky top-0 z-10 bg-[#0D261D] p-3 border-b border-[#1E4A3A]">
               <input type="search" value={locationSearch} onChange={(e)=>setLocationSearch(e.target.value)} placeholder="পুরোনো লোকেশন খুঁজুন: নাম, ইংরেজি নাম, কোড, ধরন, প্যারেন্ট..." className={inputClass}/>
-              <div className="mt-1 text-[11px] text-[#A8B3C7]">মোট {locations.length}টি · পাওয়া গেছে {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).length}টি</div>
+              <div className="mt-1 text-[11px] text-[#9CC0B1]">মোট {locations.length}টি · পাওয়া গেছে {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).length}টি</div>
             </div>
             <div className="max-h-[460px] overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B1224] border-b border-[#29364D] text-[#A8B3C7] sticky top-0">
+              <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1] sticky top-0">
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও প্যারেন্ট</th>
                   <th className="px-4 py-3 font-semibold">ধরন (Entity)</th>
                   <th className="px-4 py-3 font-semibold">কোড</th><th className="px-4 py-3 font-semibold">অ্যাকশন</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#29364D]">
+              <tbody className="divide-y divide-[#1E4A3A]">
                 {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).map((item) => (
                   <tr key={item.location.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-2.5">
-                      <div className="font-semibold text-[#F5F2E8]">{item.displayBn}</div>
+                      <div className="font-semibold text-[#F1F7F4]">{item.displayBn}</div>
                       <div className="text-[#8BB3A3]">{item.displayEn}</div>
                     </td>
-                    <td className="px-4 py-2.5 font-mono-tabular text-[#E7B84B]">{item.location.type}</td>
+                    <td className="px-4 py-2.5 font-mono-tabular text-[#6EE7B7]">{item.location.type}</td>
                     <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3]">{item.location.code}</td><td className="px-4 py-2.5 space-x-1"><button type="button" onClick={()=>handleEditLocation(item)} className="px-2 py-1 rounded border border-emerald-500/40 text-emerald-200">Edit</button><button type="button" onClick={async()=>{try{await api.adminUpdateLocation(item.location.id,{status:item.location.status==="inactive"?"active":"inactive"});loadAdminData();onRefreshCatalog();}catch(e){setError(e instanceof Error?e.message:"Status update failed");}}} className="px-2 py-1 rounded border border-amber-500/40 text-amber-200">{item.location.status==="inactive"?"সক্রিয়":"নিষ্ক্রিয়"}</button></td>
                   </tr>
                 ))}
@@ -1053,31 +1094,31 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#111A2D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <div className="grid sm:grid-cols-4 gap-2">
               <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
               <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX" className={inputClass}/>
               <input required minLength={6} type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড" className={inputClass}/>
               <div className="flex gap-2"><select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider</option><option value="shop_owner">Shop Owner</option></select><button className="min-h-11 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">তৈরি</button></div>
-            </div><p className="text-[11px] text-[#A8B3C7]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
+            </div><p className="text-[11px] text-[#9CC0B1]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
           </form>
 
           {resetReqs.length > 0 && (
             <div className="bg-[#9A3D12]/20 border border-[#C25A27]/50 rounded-2xl p-4 space-y-3">
-              <h3 className="text-sm font-bold text-[#F5F2E8]">
+              <h3 className="text-sm font-bold text-[#F1F7F4]">
                 অ্যাডমিন-সহায়তা পাসওয়ার্ড রিকভারি অনুরোধ (OTP ছাড়া)
               </h3>
               {resetReqs.map((r) => (
                 <div
                   key={r.id}
-                  className="bg-[#111A2D] border border-[#29364D] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  className="bg-[#0D261D] border border-[#1E4A3A] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
                 >
                   <div>
-                    <div className="font-bold text-[#F5F2E8]">
+                    <div className="font-bold text-[#F1F7F4]">
                       {r.fullName} ({r.phoneNormalized}) — {r.status}
                     </div>
-                    <div className="text-[#A8B3C7]">{r.reason}</div>
+                    <div className="text-[#9CC0B1]">{r.reason}</div>
                   </div>
                   {r.status === 'pending' && (
                     <div className="flex gap-2">
@@ -1088,7 +1129,7 @@ export function AdminDashboard({
                         onChange={(e) =>
                           setTempPwMap((prev) => ({ ...prev, [r.id]: e.target.value }))
                         }
-                        className="px-2.5 py-1.5 bg-[#0B1224] border border-[#39465E] rounded-md text-xs text-[#F5F2E8]"
+                        className="px-2.5 py-1.5 bg-[#081D16] border border-[#235643] rounded-md text-xs text-[#F1F7F4]"
                       />
                       <button
                         type="button"
@@ -1098,7 +1139,7 @@ export function AdminDashboard({
                           setNotice(`নতুন অস্থায়ী পাসওয়ার্ড সেট হয়েছে (${r.phoneNormalized})।`);
                           loadAdminData();
                         }}
-                        className="px-3 py-1.5 bg-[#E7B84B] text-[#151A24] rounded-md font-bold"
+                        className="px-3 py-1.5 bg-[#6EE7B7] text-[#05241B] rounded-md font-bold"
                       >
                         পাসওয়ার্ড রিসেট করুন
                       </button>
@@ -1133,9 +1174,9 @@ export function AdminDashboard({
                   setError(err instanceof Error ? err.message : 'অ্যাডমিন তৈরি ব্যর্থ।');
                 }
               }}
-              className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3"
+              className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3"
             >
-              <h3 className="text-sm font-bold text-[#F5F2E8] flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#F1F7F4] flex items-center gap-2">
                 <Shield className="w-4 h-4 text-amber-400" />
                 <span>নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন (Super Admin)</span>
               </h3>
@@ -1146,7 +1187,7 @@ export function AdminDashboard({
                   value={admName}
                   onChange={(e) => setAdmName(e.target.value)}
                   placeholder="পূর্ণ নাম *"
-                  className="px-3 py-2 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8] placeholder:text-[#789D8D]"
+                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
                 />
                 <input
                   type="tel"
@@ -1154,14 +1195,14 @@ export function AdminDashboard({
                   value={admPhone}
                   onChange={(e) => setAdmPhone(e.target.value)}
                   placeholder="মোবাইল 01XXXXXXXXX *"
-                  className="px-3 py-2 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8] placeholder:text-[#789D8D] font-mono-tabular"
+                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
                 />
                 <input
                   type="email"
                   value={admEmail}
                   onChange={(e) => setAdmEmail(e.target.value)}
                   placeholder="ইমেইল (ঐচ্ছিক)"
-                  className="px-3 py-2 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8] placeholder:text-[#789D8D]"
+                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
                 />
                 <input
                   type="password"
@@ -1170,13 +1211,13 @@ export function AdminDashboard({
                   value={admPassword}
                   onChange={(e) => setAdmPassword(e.target.value)}
                   placeholder="পাসওয়ার্ড (৬+ অক্ষর) *"
-                  className="px-3 py-2 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8] placeholder:text-[#789D8D]"
+                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
                 />
                 <div className="flex gap-2">
                   <select
                     value={admRole}
                     onChange={(e) => setAdmRole(e.target.value as 'admin' | 'super_admin')}
-                    className="flex-1 px-2.5 py-2 text-xs bg-[#0B1224] border border-[#39465E] rounded-lg text-[#F5F2E8]"
+                    className="flex-1 px-2.5 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
                   >
                     <option value="admin">Admin</option>
                     <option value="super_admin">Super Admin</option>
@@ -1196,7 +1237,7 @@ export function AdminDashboard({
             <form onSubmit={async (e) => { e.preventDefault(); try {
               await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,email:editUserEmail,villageName:editUserVillage,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
-            } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#111A2D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
+            } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 <input required value={editUserName} onChange={e=>setEditUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
@@ -1211,13 +1252,13 @@ export function AdminDashboard({
             </form>
           )}
 
-          <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#29364D] flex items-center gap-2 bg-[#0B1224]">
-              <Users className="w-4 h-4 text-[#E7B84B]" />
-              <span className="text-sm font-bold text-[#F5F2E8]">সকল ব্যবহারকারী ও অ্যাডমিন ({users.length})</span>
+          <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#1E4A3A] flex items-center gap-2 bg-[#081D16]">
+              <Users className="w-4 h-4 text-[#6EE7B7]" />
+              <span className="text-sm font-bold text-[#F1F7F4]">সকল ব্যবহারকারী ও অ্যাডমিন ({users.length})</span>
             </div>
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B1224] border-b border-[#29364D] text-[#A8B3C7]">
+              <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও মোবাইল</th>
                   <th className="px-4 py-3 font-semibold">Role</th>
@@ -1225,11 +1266,11 @@ export function AdminDashboard({
                   <th className="px-4 py-3 font-semibold text-right">সম্পাদনা ও অ্যাকাউন্ট নিয়ন্ত্রণ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#29364D]">
+              <tbody className="divide-y divide-[#1E4A3A]">
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-[#F5F2E8]">{u.fullName}</div>
+                      <div className="font-semibold text-[#F1F7F4]">{u.fullName}</div>
                       <div className="text-[10px] font-mono text-emerald-300">User ID: {u.id}</div>
                       <div className="font-mono-tabular text-[#8BB3A3]">{u.phoneNormalized}</div>
                     </td>
@@ -1243,7 +1284,7 @@ export function AdminDashboard({
                             setNotice(`${u.fullName}-এর রোল আপডেট হয়েছে।`);
                             loadAdminData();
                           }}
-                          className="px-2 py-1 text-xs bg-[#0B1224] border border-[#39465E] rounded-md text-[#F5F2E8]"
+                          className="px-2 py-1 text-xs bg-[#081D16] border border-[#235643] rounded-md text-[#F1F7F4]"
                         >
                           <option value="customer">customer</option>
                           <option value="provider">provider</option>
@@ -1255,7 +1296,7 @@ export function AdminDashboard({
                         u.role
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[#A8B3C7]">{u.phoneVerificationStatus}</td>
+                    <td className="px-4 py-3 text-[#9CC0B1]">{u.phoneVerificationStatus}</td>
                     <td className="px-3 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin' || u.id === currentUser.id) && (
@@ -1268,10 +1309,10 @@ export function AdminDashboard({
                           <button type="button" onClick={async()=>{try{await api.adminArchiveUser(u.id,false);setNotice('অ্যাকাউন্ট পুনরুদ্ধার হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'পুনরুদ্ধার ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200">Restore</button>
                         )}
                         {u.role !== 'super_admin' && !u.archivedAt && (
-                          <button type="button" onClick={async()=>{try{const next=u.accountStatus==='suspended'?'active':'suspended';await api.adminSetUserStatus(u.id,next);await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।');}}} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${u.accountStatus==='suspended'?'bg-[#E7B84B] text-[#151A24]':'bg-rose-950/60 text-rose-200 border border-rose-500/40'}`}>{u.accountStatus==='suspended'?'Reactivate':'Suspend'}</button>
+                          <button type="button" onClick={async()=>{try{const next=u.accountStatus==='suspended'?'active':'suspended';await api.adminSetUserStatus(u.id,next);await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে।');}}} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${u.accountStatus==='suspended'?'bg-[#6EE7B7] text-[#05241B]':'bg-rose-950/60 text-rose-200 border border-rose-500/40'}`}>{u.accountStatus==='suspended'?'Reactivate':'Suspend'}</button>
                         )}
                       </div>
-                      {u.archivedAt && <div className="mt-1 text-[10px] text-amber-300">আর্কাইভ করা</div>}
+                      {u.archivedAt && <div className="mt-1 text-[10px] text-emerald-300">আর্কাইভ করা</div>}
                     </td>
                   </tr>
                 ))}
@@ -1284,27 +1325,27 @@ export function AdminDashboard({
       {section === 'complaints' && (
         <div className="space-y-3">
           {complaints.length === 0 && (
-            <div className="rounded-2xl border border-[#29364D] bg-[#111A2D] p-5 text-sm text-[#BBD6CB]">
+            <div className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 text-sm text-[#BBD6CB]">
               বর্তমানে কোনো অভিযোগ বা বিরোধের টিকেট নেই।
             </div>
           )}
           {complaints.map((t) => (
-            <div key={t.id} className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-4 space-y-3">
+            <div key={t.id} className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono-tabular font-bold text-[#F5F2E8]">
+                <span className="font-mono-tabular font-bold text-[#F1F7F4]">
                   {t.ticketNo} · {t.customerName} ({t.phoneNormalized})
                 </span>
-                <span className={`font-semibold ${t.status === 'resolved' ? 'text-emerald-300' : 'text-amber-300'}`}>{t.status}</span>
+                <span className={`font-semibold ${t.status === 'resolved' ? 'text-emerald-300' : 'text-emerald-300'}`}>{t.status}</span>
               </div>
               {t.bookingId && <div className="text-xs text-sky-300">সংশ্লিষ্ট বুকিং: {t.bookingId}</div>}
-              {t.providerName && <div className="text-xs text-[#A8B3C7]">সংশ্লিষ্ট সেবাদাতা: {t.providerName}</div>}
+              {t.providerName && <div className="text-xs text-[#9CC0B1]">সংশ্লিষ্ট সেবাদাতা: {t.providerName}</div>}
               {t.workCompletedAt && <div className="text-xs text-emerald-300">কাজ সম্পন্ন: {new Date(t.workCompletedAt).toLocaleString('bn-BD')}</div>}
-              {!t.workCompletedAt && (t.completionConfirmedByUserIds || []).length > 0 && <div className="text-xs text-amber-300">কাজ সম্পন্ন নিশ্চিতকরণ: {(t.completionConfirmedByUserIds || []).length} পক্ষ</div>}
-              <div className="text-sm font-bold text-[#F5F2E8]">{t.subject}</div>
+              {!t.workCompletedAt && (t.completionConfirmedByUserIds || []).length > 0 && <div className="text-xs text-emerald-300">কাজ সম্পন্ন নিশ্চিতকরণ: {(t.completionConfirmedByUserIds || []).length} পক্ষ</div>}
+              <div className="text-sm font-bold text-[#F1F7F4]">{t.subject}</div>
               <p className="text-xs leading-6 text-[#BBD6CB]">{t.message}</p>
               {(t.replies || []).map((reply, index) => (
-                <div key={index} className="rounded-lg border border-[#39465E] bg-[#0B1224] p-3">
-                  <div className="text-[11px] font-bold text-[#E7B84B]">{reply.actorName} · {new Date(reply.timestamp).toLocaleString('bn-BD')}</div>
+                <div key={index} className="rounded-lg border border-[#235643] bg-[#081D16] p-3">
+                  <div className="text-[11px] font-bold text-[#6EE7B7]">{reply.actorName} · {new Date(reply.timestamp).toLocaleString('bn-BD')}</div>
                   <p className="mt-1 text-xs text-[#D6E8DF]">{reply.message}</p>
                 </div>
               ))}
@@ -1323,7 +1364,7 @@ export function AdminDashboard({
                     if (decision === null || !decision.trim()) return;
                     await api.adminReplyComplaint(t.id, decision.trim(), 'resolved');
                     await loadAdminData();
-                  }} className="px-3 py-2 text-xs font-bold bg-[#E7B84B] text-[#151A24] rounded-lg">
+                  }} className="px-3 py-2 text-xs font-bold bg-[#6EE7B7] text-[#05241B] rounded-lg">
                     সিদ্ধান্ত লিখে সমাধান করুন
                   </button>
                 </div>
@@ -1335,53 +1376,53 @@ export function AdminDashboard({
 
 
       {section === 'reviewInbox' && (
-        <div className="bg-[#111A2D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length})</h3><p className="text-xs text-[#A8B3C7] mt-1">Super Admin সব অপেক্ষমাণ দোকান/কর্মী দেখতে পাবেন। তালিকা আলাদাভাবে সার্ভার থেকে লোড হয়।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#E7B84B] text-[#151A24] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
+        <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length})</h3><p className="text-xs text-[#9CC0B1] mt-1">Super Admin সব অপেক্ষমাণ দোকান/কর্মী দেখতে পাবেন। তালিকা আলাদাভাবে সার্ভার থেকে লোড হয়।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#6EE7B7] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
           {pendingReviewError && <p className="text-sm text-rose-300">তালিকা লোড হয়নি: {pendingReviewError}</p>}
-          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#A8B3C7]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#A8B3C7]">সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।</p> : pendingReviewProviders.map(p=>(
-            <div key={p.id} className="rounded-xl border border-[#39465E] bg-[#0B1224] p-4 space-y-3">
-              <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-amber-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#A8B3C7]">{p.phoneNormalized}</div><div className="text-xs text-[#A8B3C7] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-amber-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
-              <div className="text-xs text-[#D7DCE7]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>
-              <label className="block text-xs text-[#A8B3C7]">রিভিউ দায়িত্ব বরাদ্দ<select value={p.reviewAssignedToUserId||''} onChange={e=>handleAssignProviderReviewer(p,e.target.value)} className="mt-1 w-full px-2 py-2 bg-[#111A2D] border border-[#39465E] rounded-md text-white"><option value="">Unassigned</option>{users.filter(u=>u.accountStatus==='active'&&(u.role==='admin'||u.role==='super_admin')).map(u=><option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
-              <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>handleEditProvider(p)} className="px-3 py-2 text-xs rounded-lg border border-sky-500/50 text-sky-200">তথ্য সম্পাদনা</button><button type="button" onClick={async()=>{try{await api.adminVerifyProvider(p.id,'verified');setNotice('অনুমোদন সম্পন্ন হয়েছে।');await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'অনুমোদন ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg bg-[#E7B84B] text-[#151A24] font-bold">অনুমোদন</button><button type="button" onClick={async()=>{const reason=window.prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক)');if(reason===null)return;try{await api.adminVerifyProvider(p.id,'rejected');setNotice('রিভিউ বাতিল করা হয়েছে। '+(reason?'কারণ: '+reason:''));await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'বাতিল ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg border border-rose-500/50 text-rose-200">বাতিল / Reject</button></div>
+          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।</p> : pendingReviewProviders.map(p=>(
+            <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
+              <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-emerald-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-emerald-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
+              <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>
+              <label className="block text-xs text-[#9CC0B1]">রিভিউ দায়িত্ব বরাদ্দ<select value={p.reviewAssignedToUserId||''} onChange={e=>handleAssignProviderReviewer(p,e.target.value)} className="mt-1 w-full px-2 py-2 bg-[#0D261D] border border-[#235643] rounded-md text-white"><option value="">Unassigned</option>{users.filter(u=>u.accountStatus==='active'&&(u.role==='admin'||u.role==='super_admin')).map(u=><option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>handleEditProvider(p)} className="px-3 py-2 text-xs rounded-lg border border-sky-500/50 text-sky-200">তথ্য সম্পাদনা</button><button type="button" onClick={async()=>{try{await api.adminVerifyProvider(p.id,'verified');setNotice('অনুমোদন সম্পন্ন হয়েছে।');await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'অনুমোদন ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg bg-[#6EE7B7] text-[#05241B] font-bold">অনুমোদন</button><button type="button" onClick={async()=>{const reason=window.prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক)');if(reason===null)return;try{await api.adminVerifyProvider(p.id,'rejected');setNotice('রিভিউ বাতিল করা হয়েছে। '+(reason?'কারণ: '+reason:''));await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'বাতিল ব্যর্থ');}}} className="px-3 py-2 text-xs rounded-lg border border-rose-500/50 text-rose-200">বাতিল / Reject</button></div>
             </div>
           ))}
         </div>
       )}
 
       {section === 'reviews' && (
-        <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#F5F2E8] flex items-center gap-2">
+            <h3 className="text-base font-bold text-[#F1F7F4] flex items-center gap-2">
               <Star className="w-4 h-4 text-amber-400" />
               <span>গ্রাহক রিভিউ ও রেটিং মডারেশন ({reviewsList.length})</span>
             </h3>
           </div>
           {reviewsList.length === 0 ? (
-            <p className="text-xs text-[#A8B3C7]">এখনো কোনো রিভিউ জমা হয়নি।</p>
+            <p className="text-xs text-[#9CC0B1]">এখনো কোনো রিভিউ জমা হয়নি।</p>
           ) : (
             <div className="space-y-3">
               {reviewsList.map((rev) => (
                 <div
                   key={rev.id}
-                  className="bg-[#0B1224] border border-[#1B4636] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-[#081D16] border border-[#1B4636] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-[#F5F2E8]">{rev.providerName || rev.providerId}</span>
+                      <span className="font-bold text-[#F1F7F4]">{rev.providerName || rev.providerId}</span>
                       <span className="text-[#8BB3A3]">· গ্রাহক: {rev.customerName}</span>
                       <span className="text-amber-400 font-bold font-mono-tabular">
                         {rev.rating}★
                       </span>
                       <span
                         className={`font-semibold ${
-                          rev.moderationStatus === 'approved' ? 'text-[#E7B84B]' : 'text-rose-300'
+                          rev.moderationStatus === 'approved' ? 'text-[#6EE7B7]' : 'text-rose-300'
                         }`}
                       >
                         [{rev.moderationStatus === 'approved' ? 'প্রকাশিত' : 'লুকানো'}]
                       </span>
                     </div>
-                    <p className="text-xs text-[#D7DCE7]">{rev.comment}</p>
+                    <p className="text-xs text-[#C7DFD4]">{rev.comment}</p>
                     <div className="text-[11px] text-[#789D8D] font-mono-tabular">
                       বুকিং #{rev.bookingId} · {new Date(rev.createdAt).toLocaleString('bn-BD')}
                     </div>
@@ -1403,7 +1444,7 @@ export function AdminDashboard({
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
                         rev.moderationStatus === 'approved'
                           ? 'bg-rose-950/70 text-rose-200 border border-rose-500/40'
-                          : 'bg-[#E7B84B] text-[#151A24]'
+                          : 'bg-[#6EE7B7] text-[#05241B]'
                       }`}
                     >
                       {rev.moderationStatus === 'approved' ? 'লুকান (Hide)' : 'প্রকাশ করুন (Approve)'}
@@ -1417,9 +1458,9 @@ export function AdminDashboard({
       )}
 
       {section === 'audit' && (
-        <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl overflow-hidden">
+        <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#0B1224] border-b border-[#29364D] text-[#A8B3C7]">
+            <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
               <tr>
                 <th className="px-4 py-3 font-semibold">সময়</th>
                 <th className="px-4 py-3 font-semibold">অ্যাক্টর</th>
@@ -1427,17 +1468,17 @@ export function AdminDashboard({
                 <th className="px-4 py-3 font-semibold">বিবরণ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#29364D]">
+            <tbody className="divide-y divide-[#1E4A3A]">
               {auditLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-[#113327]">
                   <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3] whitespace-nowrap">
                     {new Date(log.timestamp).toLocaleString('bn-BD')}
                   </td>
-                  <td className="px-4 py-2.5 font-semibold text-[#F5F2E8]">
+                  <td className="px-4 py-2.5 font-semibold text-[#F1F7F4]">
                     {log.actorName} ({log.actorRole})
                   </td>
-                  <td className="px-4 py-2.5 font-mono-tabular text-amber-300">{log.action}</td>
-                  <td className="px-4 py-2.5 text-[#D7DCE7]">{log.summary}</td>
+                  <td className="px-4 py-2.5 font-mono-tabular text-emerald-300">{log.action}</td>
+                  <td className="px-4 py-2.5 text-[#C7DFD4]">{log.summary}</td>
                 </tr>
               ))}
             </tbody>
@@ -1487,10 +1528,10 @@ export function AdminDashboard({
                 setError(err instanceof Error ? err.message : 'নোটিশ সংরক্ষণ করা যায়নি।');
               }
             }}
-            className="lg:col-span-5 bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3.5"
+            className="lg:col-span-5 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-[#F5F2E8] flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#F1F7F4] flex items-center gap-2">
                 <Megaphone className="w-4 h-4 text-amber-400" />
                 <span>{ntcEditingId ? 'নোটিশ এডিট করুন' : 'নতুন স্ক্রলযোগ্য নোটিশ যুক্ত করুন'}</span>
               </h3>
@@ -1506,7 +1547,7 @@ export function AdminDashboard({
                     setNtcPinned(false);
                     setNtcActive(true);
                   }}
-                  className="text-xs font-semibold text-[#A8B3C7] hover:text-white"
+                  className="text-xs font-semibold text-[#9CC0B1] hover:text-white"
                 >
                   নতুন ফর্ম
                 </button>
@@ -1514,7 +1555,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label htmlFor="ntc-title-bn" className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+              <label htmlFor="ntc-title-bn" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 নোটিশের শিরোনাম (বাংলা) *
               </label>
               <input
@@ -1529,7 +1570,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label htmlFor="ntc-title-en" className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+              <label htmlFor="ntc-title-en" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 English Title (ঐচ্ছিক)
               </label>
               <input
@@ -1543,7 +1584,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label htmlFor="ntc-body-bn" className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+              <label htmlFor="ntc-body-bn" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 বিস্তারিত বার্তা
               </label>
               <textarea
@@ -1558,7 +1599,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="ntc-priority" className="block text-xs font-semibold text-[#D7DCE7] mb-1">
+                <label htmlFor="ntc-priority" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                   গুরুত্ব (Priority)
                 </label>
                 <select
@@ -1602,14 +1643,14 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-[#111A2D] border border-[#29364D] rounded-2xl p-5 space-y-3">
-            <h3 className="text-base font-bold text-[#F5F2E8] border-b border-[#29364D] pb-3">
+          <div className="lg:col-span-7 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3">
+            <h3 className="text-base font-bold text-[#F1F7F4] border-b border-[#1E4A3A] pb-3">
               সকল নোটিশ ({noticesList.length})
             </h3>
             {noticesList.length === 0 ? (
-              <p className="text-xs text-[#A8B3C7] py-8 text-center">কোনো নোটিশ তৈরি করা হয়নি।</p>
+              <p className="text-xs text-[#9CC0B1] py-8 text-center">কোনো নোটিশ তৈরি করা হয়নি।</p>
             ) : (
-              <div className="divide-y divide-[#29364D]">
+              <div className="divide-y divide-[#1E4A3A]">
                 {noticesList.map((n) => (
                   <div key={n.id} className="py-3.5 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0 flex-1">
@@ -1619,26 +1660,26 @@ export function AdminDashboard({
                             n.priority === 'urgent'
                               ? 'text-rose-300 font-bold'
                               : n.priority === 'important'
-                                ? 'text-amber-300 font-bold'
-                                : 'text-[#E7B84B] font-semibold'
+                                ? 'text-emerald-300 font-bold'
+                                : 'text-[#6EE7B7] font-semibold'
                           }
                         >
                           {n.priority}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className={n.isActive ? 'text-[#E7B84B] font-semibold' : 'text-[#789D8D]'}>
+                        <span className={n.isActive ? 'text-[#6EE7B7] font-semibold' : 'text-[#789D8D]'}>
                           {n.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
                         </span>
                         {n.pinned && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold">
+                            <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold">
                               <Pin className="w-3 h-3" /> পিন করা
                             </span>
                           </>
                         )}
                       </div>
-                      <div className="text-sm font-bold text-[#F5F2E8]">{n.titleBn}</div>
+                      <div className="text-sm font-bold text-[#F1F7F4]">{n.titleBn}</div>
                       <div className="text-xs text-[#BBD6CB] line-clamp-2">{n.bodyBn}</div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1649,7 +1690,7 @@ export function AdminDashboard({
                           await loadAdminData();
                           onNoticesUpdated?.();
                         }}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold bg-[#0B1224] text-[#D6EAE1] border border-[#39465E] rounded-md hover:border-emerald-400"
+                        className="px-2.5 py-1.5 text-[11px] font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-emerald-400"
                       >
                         {n.isActive ? 'লুকান' : 'চালু করুন'}
                       </button>
@@ -1691,15 +1732,15 @@ export function AdminDashboard({
 
       {section === 'publish' && (
         <div className="space-y-5">
-          <div className="bg-[#111A2D] border border-[#29364D] rounded-2xl p-6 space-y-4">
+          <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Globe className="w-5 h-5 text-[#E7B84B]" />
-              <h3 className="text-base font-bold text-[#F5F2E8]">
+              <Globe className="w-5 h-5 text-[#6EE7B7]" />
+              <h3 className="text-base font-bold text-[#F1F7F4]">
                 পাবলিশ ও ফ্রি হোস্টিং গাইড (Publish &amp; Free Hosting Guide)
               </h3>
             </div>
             <p className="text-xs text-[#BBD6CB] leading-relaxed">
-              সফটওয়্যারটি প্রোডাকশন বিল্ড (<span className="font-mono-tabular text-[#E7B84B]">npm run build &amp;&amp; npm start</span>) ও ক্লাউড হোস্টিংয়ের জন্য সম্পূর্ণ প্রস্তুত।
+              সফটওয়্যারটি প্রোডাকশন বিল্ড (<span className="font-mono-tabular text-[#6EE7B7]">npm run build &amp;&amp; npm start</span>) ও ক্লাউড হোস্টিংয়ের জন্য সম্পূর্ণ প্রস্তুত।
             </p>
 
             <div className="bg-[#9A3D12]/20 border border-[#C25A27]/60 rounded-xl p-4 space-y-2">
@@ -1715,15 +1756,15 @@ export function AdminDashboard({
               </p>
             </div>
 
-            <div className="bg-[#0B1224] border border-[#1B4636] rounded-xl p-4 space-y-2">
-              <div className="text-xs font-bold text-[#F5F2E8]">
+            <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-4 space-y-2">
+              <div className="text-xs font-bold text-[#F1F7F4]">
                 ১. তাৎক্ষণিক শেয়ার লিংক (কোনো বিলিং ছাড়া প্রিভিউ শেয়ার)
               </div>
-              <p className="text-xs text-[#A8B3C7]">
-                টেস্টিং বা ব্যবহারকারীদের সাথে লিংক শেয়ার করতে AI Studio-র উপরের <strong>Share</strong> ব্যবহার করুন। অ্যাডমিন কোড ও AI ফিচারের জন্য Settings -&gt; Secrets-এ <span className="font-mono-tabular text-[#E7B84B]">ADMIN_SETUP_CODE</span> এবং <span className="font-mono-tabular text-[#E7B84B]">GEMINI_API_KEY</span> যুক্ত রাখুন।
+              <p className="text-xs text-[#9CC0B1]">
+                টেস্টিং বা ব্যবহারকারীদের সাথে লিংক শেয়ার করতে AI Studio-র উপরের <strong>Share</strong> ব্যবহার করুন। অ্যাডমিন কোড ও AI ফিচারের জন্য Settings -&gt; Secrets-এ <span className="font-mono-tabular text-[#6EE7B7]">ADMIN_SETUP_CODE</span> এবং <span className="font-mono-tabular text-[#6EE7B7]">GEMINI_API_KEY</span> যুক্ত রাখুন।
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <code className="px-3 py-1.5 bg-[#111A2D] border border-[#39465E] rounded-lg text-xs font-mono-tabular text-[#E7B84B] break-all">
+                <code className="px-3 py-1.5 bg-[#0D261D] border border-[#235643] rounded-lg text-xs font-mono-tabular text-[#6EE7B7] break-all">
                   {typeof window !== 'undefined' ? window.location.origin : ''}
                 </code>
                 <button
@@ -1744,20 +1785,20 @@ export function AdminDashboard({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="bg-[#0B1224] border border-[#1B4636] rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-[#F5F2E8]">২. Render.com Free Tier (কোনো কার্ড/বিলিং ছাড়াই ফ্রি)</div>
-                <p className="text-[#A8B3C7] leading-relaxed">
-                  প্রজেক্টটি ডাউনলোড করে GitHub-এ আপলোড করুন, তারপর Render.com-এ <strong>New Blueprint</strong> নির্বাচন করলেই সাথে থাকা <span className="font-mono-tabular text-[#E7B84B]">render.yaml</span> দিয়ে সম্পূর্ণ ফ্রি HTTPS লাইভ ওয়েবসাইট চালু হয়ে যাবে।
+              <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-4 space-y-1.5">
+                <div className="font-bold text-[#F1F7F4]">২. Render.com Free Tier (কোনো কার্ড/বিলিং ছাড়াই ফ্রি)</div>
+                <p className="text-[#9CC0B1] leading-relaxed">
+                  প্রজেক্টটি ডাউনলোড করে GitHub-এ আপলোড করুন, তারপর Render.com-এ <strong>New Blueprint</strong> নির্বাচন করলেই সাথে থাকা <span className="font-mono-tabular text-[#6EE7B7]">render.yaml</span> দিয়ে সম্পূর্ণ ফ্রি HTTPS লাইভ ওয়েবসাইট চালু হয়ে যাবে।
                 </p>
                 <div className="font-mono-tabular text-[11px] text-[#D6EAE1] pt-1">
                   Build: npm install &amp;&amp; npm run build · Start: npm start
                 </div>
               </div>
 
-              <div className="bg-[#0B1224] border border-[#1B4636] rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-[#F5F2E8]">৩. Firebase + Google Cloud Run (ফ্রি কোটা)</div>
-                <p className="text-[#A8B3C7] leading-relaxed">
-                  প্রজেক্টে Firebase Firestore rules ডিপ্লয় করা আছে (<span className="font-mono-tabular text-[#E7B84B]">ai-studio-applet-webapp-c5f30</span>)। GCP বিলিং অ্যাকাউন্ট লিংক করা থাকলে AI Studio-র Publish বাটন দিয়ে এক ক্লিকেই Cloud Run-এ পাবলিশ করা যায়।
+              <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-4 space-y-1.5">
+                <div className="font-bold text-[#F1F7F4]">৩. Firebase + Google Cloud Run (ফ্রি কোটা)</div>
+                <p className="text-[#9CC0B1] leading-relaxed">
+                  প্রজেক্টে Firebase Firestore rules ডিপ্লয় করা আছে (<span className="font-mono-tabular text-[#6EE7B7]">ai-studio-applet-webapp-c5f30</span>)। GCP বিলিং অ্যাকাউন্ট লিংক করা থাকলে AI Studio-র Publish বাটন দিয়ে এক ক্লিকেই Cloud Run-এ পাবলিশ করা যায়।
                 </p>
               </div>
             </div>
@@ -1767,63 +1808,63 @@ export function AdminDashboard({
 
       {editingProvider && (
         <div className="fixed inset-0 z-[100] bg-black/80 overflow-y-auto p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="কর্মী বা দোকানের সম্পূর্ণ তথ্য সম্পাদনা">
-          <form onSubmit={handleSaveProviderEdit} className="mx-auto my-2 max-w-5xl bg-[#111A2D] border border-amber-500/50 rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xl">
-            <div className="flex justify-between items-start gap-3 border-b border-[#39465E] pb-3"><div><h2 className="text-lg font-bold text-white">কর্মী / দোকানের সম্পূর্ণ তথ্য সম্পাদনা</h2><p className="text-xs text-[#A8B3C7] mt-1">Provider ID: {editingProvider.id} · সব সংরক্ষিত প্রোফাইল তথ্য</p></div><button type="button" onClick={()=>setEditingProvider(null)} className="px-3 py-2 rounded-lg border border-[#68758D] text-white">বন্ধ</button></div>
+          <form onSubmit={handleSaveProviderEdit} className="mx-auto my-2 max-w-5xl bg-[#0D261D] border border-amber-500/50 rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xl">
+            <div className="flex justify-between items-start gap-3 border-b border-[#235643] pb-3"><div><h2 className="text-lg font-bold text-white">কর্মী / দোকানের সম্পূর্ণ তথ্য সম্পাদনা</h2><p className="text-xs text-[#9CC0B1] mt-1">Provider ID: {editingProvider.id} · সব সংরক্ষিত প্রোফাইল তথ্য</p></div><button type="button" onClick={()=>setEditingProvider(null)} className="px-3 py-2 rounded-lg border border-[#68758D] text-white">বন্ধ</button></div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-1 bg-[#0B1224] border border-[#39465E] rounded-xl p-3 space-y-3">
+              <div className="lg:col-span-1 bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">
                 <ProfileImagePicker value={providerDraft.profileImageUrl} onChange={v=>setProviderDraft(d=>({...d,profileImageUrl:v}))} label="প্রোফাইল / প্রতিষ্ঠানের ছবি"/>
-                <label className="block text-xs text-[#D7DCE7]">নাম / প্রতিষ্ঠানের নাম *<input required value={providerDraft.displayName} onChange={e=>setProviderDraft({...providerDraft,displayName:e.target.value})} className={inputClass}/></label>
-                {editingProvider.entityKind==='shop'&&<label className="block text-xs text-[#D7DCE7]">প্রতিষ্ঠান / দোকান মালিকের নাম<input value={providerDraft.ownerName} onChange={e=>setProviderDraft({...providerDraft,ownerName:e.target.value})} className={inputClass}/></label>}
-                <label className="block text-xs text-[#D7DCE7]">প্রধান মোবাইল নম্বর *<input required type="tel" value={providerDraft.phone} onChange={e=>setProviderDraft({...providerDraft,phone:e.target.value})} className={inputClass}/></label>
-                <label className="block text-xs text-[#D7DCE7]">বিকল্প মোবাইল নম্বর<input type="tel" value={providerDraft.altPhone} onChange={e=>setProviderDraft({...providerDraft,altPhone:e.target.value})} className={inputClass}/></label>
-                <label className="block text-xs text-[#D7DCE7]">সেবা ধরন<select value={providerDraft.serviceMode} onChange={e=>setProviderDraft({...providerDraft,serviceMode:e.target.value as ServiceLocationType})} className={inputClass}><option value="home">গ্রাহকের বাসায়</option><option value="shop">দোকানে</option><option value="both">বাসা ও দোকান উভয়ই</option></select></label>
+                <label className="block text-xs text-[#C7DFD4]">নাম / প্রতিষ্ঠানের নাম *<input required value={providerDraft.displayName} onChange={e=>setProviderDraft({...providerDraft,displayName:e.target.value})} className={inputClass}/></label>
+                {editingProvider.entityKind==='shop'&&<label className="block text-xs text-[#C7DFD4]">প্রতিষ্ঠান / দোকান মালিকের নাম<input value={providerDraft.ownerName} onChange={e=>setProviderDraft({...providerDraft,ownerName:e.target.value})} className={inputClass}/></label>}
+                <label className="block text-xs text-[#C7DFD4]">প্রধান মোবাইল নম্বর *<input required type="tel" value={providerDraft.phone} onChange={e=>setProviderDraft({...providerDraft,phone:e.target.value})} className={inputClass}/></label>
+                <label className="block text-xs text-[#C7DFD4]">বিকল্প মোবাইল নম্বর<input type="tel" value={providerDraft.altPhone} onChange={e=>setProviderDraft({...providerDraft,altPhone:e.target.value})} className={inputClass}/></label>
+                <label className="block text-xs text-[#C7DFD4]">সেবা ধরন<select value={providerDraft.serviceMode} onChange={e=>setProviderDraft({...providerDraft,serviceMode:e.target.value as ServiceLocationType})} className={inputClass}><option value="home">গ্রাহকের বাসায়</option><option value="shop">দোকানে</option><option value="both">বাসা ও দোকান উভয়ই</option></select></label>
                 <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={providerDraft.availableNow} onChange={e=>setProviderDraft({...providerDraft,availableNow:e.target.checked})}/> বর্তমানে সেবা দিতে উপলব্ধ</label>
                 <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={providerDraft.appointmentRequired} onChange={e=>setProviderDraft({...providerDraft,appointmentRequired:e.target.checked})}/> আগে থেকে অ্যাপয়েন্টমেন্ট প্রয়োজন</label>
               </div>
               <div className="lg:col-span-2 space-y-4">
-                <section className="bg-[#0B1224] border border-[#39465E] rounded-xl p-3 space-y-3">
+                <section className="bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">
                   <h3 className="text-sm font-bold text-white">ক্যাটাগরি ও ঠিকানা</h3>
-                  <label className="block text-xs text-[#D7DCE7]">ক্যাটাগরি ID (কমা দিয়ে)<input value={providerDraft.categoryIds} onChange={e=>setProviderDraft({...providerDraft,categoryIds:e.target.value})} className={inputClass}/></label>
+                  <label className="block text-xs text-[#C7DFD4]">ক্যাটাগরি ID (কমা দিয়ে)<input value={providerDraft.categoryIds} onChange={e=>setProviderDraft({...providerDraft,categoryIds:e.target.value})} className={inputClass}/></label>
                   <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);setProviderDraft(d=>({...d,locationId:loc?.location.id||''}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}/>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="text-xs text-[#D7DCE7]">পোস্ট অফিসের নাম<input value={providerPostOffice.name} onChange={e=>setProviderPostOffice({...providerPostOffice,name:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">পোস্ট কোড<input value={providerPostOffice.code} onChange={e=>setProviderPostOffice({...providerPostOffice,code:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7] sm:col-span-2">বিস্তারিত ঠিকানা (বাংলা)<textarea rows={2} value={providerDraft.addressBn} onChange={e=>setProviderDraft({...providerDraft,addressBn:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7] sm:col-span-2">Detailed Address (English)<textarea rows={2} value={providerDraft.addressEn} onChange={e=>setProviderDraft({...providerDraft,addressEn:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">পোস্ট অফিসের নাম<input value={providerPostOffice.name} onChange={e=>setProviderPostOffice({...providerPostOffice,name:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">পোস্ট কোড<input value={providerPostOffice.code} onChange={e=>setProviderPostOffice({...providerPostOffice,code:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4] sm:col-span-2">বিস্তারিত ঠিকানা (বাংলা)<textarea rows={2} value={providerDraft.addressBn} onChange={e=>setProviderDraft({...providerDraft,addressBn:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4] sm:col-span-2">Detailed Address (English)<textarea rows={2} value={providerDraft.addressEn} onChange={e=>setProviderDraft({...providerDraft,addressEn:e.target.value})} className={inputClass}/></label>
                     <div className="sm:col-span-2 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 space-y-2">
                       <p className="text-xs font-semibold text-amber-200">Admin Map Location Correction (Bangladesh coordinates)</p>
-                      <p className="text-[11px] text-[#D7DCE7]">সঠিক Latitude ও Longitude জানা থাকলে দিন। দুটো ঘর খালি রাখলে নির্বাচিত ঠিকানার এলাকার আনুমানিক অবস্থান ব্যবহার হবে; ভুল পিন বসাবেন না।</p>
+                      <p className="text-[11px] text-[#C7DFD4]">সঠিক Latitude ও Longitude জানা থাকলে দিন। দুটো ঘর খালি রাখলে নির্বাচিত ঠিকানার এলাকার আনুমানিক অবস্থান ব্যবহার হবে; ভুল পিন বসাবেন না।</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label className="text-xs text-[#D7DCE7]">Latitude<input type="number" step="any" min="20.5" max="26.8" value={providerDraft.mapLat} onChange={e=>setProviderDraft({...providerDraft,mapLat:e.target.value})} className={inputClass} placeholder="যেমন 22.3569"/></label>
-                        <label className="text-xs text-[#D7DCE7]">Longitude<input type="number" step="any" min="88" max="93" value={providerDraft.mapLng} onChange={e=>setProviderDraft({...providerDraft,mapLng:e.target.value})} className={inputClass} placeholder="যেমন 91.7832"/></label>
+                        <label className="text-xs text-[#C7DFD4]">Latitude<input type="number" step="any" min="20.5" max="26.8" value={providerDraft.mapLat} onChange={e=>setProviderDraft({...providerDraft,mapLat:e.target.value})} className={inputClass} placeholder="যেমন 22.3569"/></label>
+                        <label className="text-xs text-[#C7DFD4]">Longitude<input type="number" step="any" min="88" max="93" value={providerDraft.mapLng} onChange={e=>setProviderDraft({...providerDraft,mapLng:e.target.value})} className={inputClass} placeholder="যেমন 91.7832"/></label>
                       </div>
                     </div>
                   </div>
                 </section>
-                <section className="bg-[#0B1224] border border-[#39465E] rounded-xl p-3 space-y-3">
+                <section className="bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">
                   <h3 className="text-sm font-bold text-white">মূল্য, দক্ষতা ও সময়সূচি</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="text-xs text-[#D7DCE7]">সেবা মূল্য / প্রাথমিক মজুরি (৳)<input type="number" min="0" value={providerDraft.baseRate} onChange={e=>setProviderDraft({...providerDraft,baseRate:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">যাতায়াত ফি (৳)<input type="number" min="0" value={providerDraft.travelFeeBase} onChange={e=>setProviderDraft({...providerDraft,travelFeeBase:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">সেবা দূরত্ব (কিমি)<input type="number" min="0" value={providerDraft.maxTravelRadiusKm} onChange={e=>setProviderDraft({...providerDraft,maxTravelRadiusKm:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">অভিজ্ঞতা (বছর)<input type="number" min="0" value={providerDraft.experienceYears} onChange={e=>setProviderDraft({...providerDraft,experienceYears:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7] sm:col-span-2">দক্ষতা / সেবা (কমা দিয়ে)<textarea rows={2} value={providerDraft.skills} onChange={e=>setProviderDraft({...providerDraft,skills:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">কাজের সময়<input value={providerDraft.openingHours} onChange={e=>setProviderDraft({...providerDraft,openingHours:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7]">কাজের দিন (কমা দিয়ে)<input value={providerDraft.workingDays} onChange={e=>setProviderDraft({...providerDraft,workingDays:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7] sm:col-span-2">যাতায়াত ফি নীতি<textarea rows={2} value={providerDraft.travelFeePolicy} onChange={e=>setProviderDraft({...providerDraft,travelFeePolicy:e.target.value})} className={inputClass}/></label>
-                    <label className="text-xs text-[#D7DCE7] sm:col-span-2">কোটেশন / মূল্যনীতি<textarea rows={2} value={providerDraft.quotationPolicy} onChange={e=>setProviderDraft({...providerDraft,quotationPolicy:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">সেবা মূল্য / প্রাথমিক মজুরি (৳)<input type="number" min="0" value={providerDraft.baseRate} onChange={e=>setProviderDraft({...providerDraft,baseRate:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">যাতায়াত ফি (৳)<input type="number" min="0" value={providerDraft.travelFeeBase} onChange={e=>setProviderDraft({...providerDraft,travelFeeBase:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">সেবা দূরত্ব (কিমি)<input type="number" min="0" value={providerDraft.maxTravelRadiusKm} onChange={e=>setProviderDraft({...providerDraft,maxTravelRadiusKm:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">অভিজ্ঞতা (বছর)<input type="number" min="0" value={providerDraft.experienceYears} onChange={e=>setProviderDraft({...providerDraft,experienceYears:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4] sm:col-span-2">দক্ষতা / সেবা (কমা দিয়ে)<textarea rows={2} value={providerDraft.skills} onChange={e=>setProviderDraft({...providerDraft,skills:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">কাজের সময়<input value={providerDraft.openingHours} onChange={e=>setProviderDraft({...providerDraft,openingHours:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4]">কাজের দিন (কমা দিয়ে)<input value={providerDraft.workingDays} onChange={e=>setProviderDraft({...providerDraft,workingDays:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4] sm:col-span-2">যাতায়াত ফি নীতি<textarea rows={2} value={providerDraft.travelFeePolicy} onChange={e=>setProviderDraft({...providerDraft,travelFeePolicy:e.target.value})} className={inputClass}/></label>
+                    <label className="text-xs text-[#C7DFD4] sm:col-span-2">কোটেশন / মূল্যনীতি<textarea rows={2} value={providerDraft.quotationPolicy} onChange={e=>setProviderDraft({...providerDraft,quotationPolicy:e.target.value})} className={inputClass}/></label>
                   </div>
                 </section>
               </div>
             </div>
-            <section className="bg-[#0B1224] border border-[#39465E] rounded-xl p-3 space-y-3">
+            <section className="bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">
               <h3 className="text-sm font-bold text-white">পরিচিতি, ইংরেজি তথ্য ও অতিরিক্ত ব্যবস্থাপনা</h3>
-              <label className="block text-xs text-[#D7DCE7]">বিস্তারিত পরিচিতি (বাংলা)<textarea rows={3} value={providerDraft.bioBn} onChange={e=>setProviderDraft({...providerDraft,bioBn:e.target.value})} className={inputClass}/></label>
-              <label className="block text-xs text-[#D7DCE7]">Description (English)<textarea rows={2} value={providerDraft.bioEn} onChange={e=>setProviderDraft({...providerDraft,bioEn:e.target.value})} className={inputClass}/></label>
-              <label className="block text-xs text-[#D7DCE7]">শাখার তথ্য (JSON)<textarea rows={4} value={providerDraft.branches} onChange={e=>setProviderDraft({...providerDraft,branches:e.target.value})} className={inputClass}/></label>
-              <label className="block text-xs text-[#D7DCE7]">কর্মীদের নাম (কমা দিয়ে)<input value={providerDraft.staffNames} onChange={e=>setProviderDraft({...providerDraft,staffNames:e.target.value})} className={inputClass}/></label>
+              <label className="block text-xs text-[#C7DFD4]">বিস্তারিত পরিচিতি (বাংলা)<textarea rows={3} value={providerDraft.bioBn} onChange={e=>setProviderDraft({...providerDraft,bioBn:e.target.value})} className={inputClass}/></label>
+              <label className="block text-xs text-[#C7DFD4]">Description (English)<textarea rows={2} value={providerDraft.bioEn} onChange={e=>setProviderDraft({...providerDraft,bioEn:e.target.value})} className={inputClass}/></label>
+              <label className="block text-xs text-[#C7DFD4]">শাখার তথ্য (JSON)<textarea rows={4} value={providerDraft.branches} onChange={e=>setProviderDraft({...providerDraft,branches:e.target.value})} className={inputClass}/></label>
+              <label className="block text-xs text-[#C7DFD4]">কর্মীদের নাম (কমা দিয়ে)<input value={providerDraft.staffNames} onChange={e=>setProviderDraft({...providerDraft,staffNames:e.target.value})} className={inputClass}/></label>
             </section>
-            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end border-t border-[#39465E] pt-3"><button type="button" onClick={()=>setEditingProvider(null)} className="w-full sm:w-auto px-4 py-3 rounded-lg border border-[#68758D] text-white">বাতিল</button><button type="submit" className="w-full sm:w-auto px-4 py-3 rounded-lg bg-amber-500 text-[#172016] font-bold">সম্পূর্ণ তথ্য সংরক্ষণ করুন</button></div>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end border-t border-[#235643] pt-3"><button type="button" onClick={()=>setEditingProvider(null)} className="w-full sm:w-auto px-4 py-3 rounded-lg border border-[#68758D] text-white">বাতিল</button><button type="submit" className="w-full sm:w-auto px-4 py-3 rounded-lg bg-amber-500 text-[#172016] font-bold">সম্পূর্ণ তথ্য সংরক্ষণ করুন</button></div>
           </form>
         </div>
       )}

@@ -826,7 +826,12 @@ function MarketplaceApp() {
                   providers={providers}
                   categories={categories}
                   radiusKm={radiusKm ?? null}
-                  onSelectProvider={(p) => setSelectedProvider(p)}
+                  onSelectProvider={(p) => {
+          setActiveTab('home');
+          setProviders((current) => [p, ...current.filter((item) => item.id !== p.id)]);
+          setViewMode('map');
+          setSelectedProvider(null);
+        }}
                   onRequestGps={handleRequestGps}
                   gpsStatus={gpsStatus}
                   userCoords={userCoords}

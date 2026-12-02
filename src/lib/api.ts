@@ -112,6 +112,7 @@ export const api = {
     upazilaId?: string | null;
     policeStationId?: string | null;
     policeStationName?: string;
+    policeStationName?: string;
     municipalityId?: string | null;
     cityCorporationId?: string | null;
     unionOrAreaId?: string | null;

@@ -79,7 +79,7 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, { bn: string; en: string
   division: { bn: 'বিভাগ', en: 'Division' },
   district: { bn: 'জেলা', en: 'District' },
   upazila: { bn: 'উপজেলা', en: 'Upazila' },
-  police_station: { bn: 'থানা', en: 'Police Station (Thana)' },
+  police_station: { bn: 'পুলিশ থানা', en: 'Police Station' },
   union: { bn: 'ইউনিয়ন', en: 'Union' },
   municipality: { bn: 'পৌরসভা', en: 'Municipality' },
   city_corporation: { bn: 'সিটি কর্পোরেশন', en: 'City Corporation' },

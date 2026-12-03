@@ -1368,6 +1368,62 @@ export function createApp() {
     res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
 
+  // Consent-based live location sharing for an active booking. Only the assigned provider can publish GPS.
+  app.get('/api/bookings/:id/location-sharing', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const auth = req.authUser!;
+    const booking = db.bookings.find((item) => item.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((item) => item.id === booking.providerId);
+    if (booking.customerId !== auth.userId && provider?.userId !== auth.userId && !isAdminRole(auth.role)) return res.status(403).json({ error: 'Access denied.' });
+    const share = booking.locationSharing;
+    if (!share?.enabled) return res.json({ locationSharing: { enabled: false, stoppedAt: share?.stoppedAt } });
+    const { enabled, consentAt, lat, lng, accuracy, updatedAt } = share;
+    res.json({ locationSharing: { enabled, consentAt, lat, lng, accuracy, updatedAt, stale: !updatedAt || Date.now() - Date.parse(updatedAt) > 120000 } });
+  });
+
+  app.post('/api/bookings/:id/location-sharing/start', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const auth = req.authUser!;
+    const booking = db.bookings.find((item) => item.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((item) => item.id === booking.providerId);
+    if (provider?.userId !== auth.userId) return res.status(403).json({ error: 'শুধু বুকিংয়ের নির্ধারিত সেবাদাতা নিজের সম্মতিতে লোকেশন শেয়ার শুরু করতে পারবেন।' });
+    if (!['accepted', 'confirmed', 'in_progress'].includes(booking.status)) return res.status(400).json({ error: 'কাজ গ্রহণ/নিশ্চিত হওয়ার পর লোকেশন শেয়ার শুরু করা যাবে।' });
+    booking.locationSharing = { enabled: true, consentAt: new Date().toISOString() };
+    booking.updatedAt = new Date().toISOString();
+    persistDb();
+    res.json({ booking });
+  });
+
+  app.post('/api/bookings/:id/location-sharing/point', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const auth = req.authUser!;
+    const booking = db.bookings.find((item) => item.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((item) => item.id === booking.providerId);
+    if (provider?.userId !== auth.userId) return res.status(403).json({ error: 'শুধু নির্ধারিত সেবাদাতা GPS পাঠাতে পারবেন।' });
+    if (!booking.locationSharing?.enabled || ['completed', 'cancelled', 'rejected'].includes(booking.status)) return res.status(409).json({ error: 'এই বুকিংয়ে লাইভ লোকেশন শেয়ার চালু নেই।' });
+    const lat = Number(req.body?.lat); const lng = Number(req.body?.lng); const accuracy = Number(req.body?.accuracy);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93 || (Number.isFinite(accuracy) && accuracy > 500)) return res.status(400).json({ error: 'GPS অবস্থান বৈধ নয় বা নির্ভুলতা খুব কম।' });
+    booking.locationSharing = { ...booking.locationSharing, enabled: true, lat, lng, accuracy: Number.isFinite(accuracy) ? accuracy : undefined, updatedAt: new Date().toISOString() };
+    persistDb();
+    res.json({ booking });
+  });
+
+  app.post('/api/bookings/:id/location-sharing/stop', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const auth = req.authUser!;
+    const booking = db.bookings.find((item) => item.id === req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+    const provider = db.providers.find((item) => item.id === booking.providerId);
+    if (booking.customerId !== auth.userId && provider?.userId !== auth.userId && !isAdminRole(auth.role)) return res.status(403).json({ error: 'Access denied.' });
+    booking.locationSharing = { enabled: false, stoppedAt: new Date().toISOString() };
+    booking.updatedAt = new Date().toISOString();
+    persistDb();
+    res.json({ booking });
+  });
+
   app.post('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
@@ -1558,6 +1614,7 @@ export function createApp() {
     const oldStatus = booking.status;
     const now = new Date().toISOString();
     booking.status = nextStatus;
+    if (['completed', 'cancelled', 'rejected'].includes(nextStatus) && booking.locationSharing?.enabled) booking.locationSharing = { enabled: false, stoppedAt: now };
     booking.updatedAt = now;
     booking.statusHistory.push({
       oldStatus,

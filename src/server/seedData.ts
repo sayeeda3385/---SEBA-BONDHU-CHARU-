@@ -1640,6 +1640,7 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   aiEnabled: true,
   aiDailyBudgetTokens: 250000,
   aiTokensUsedToday: 0,
+  aiUsageDate: new Date().toISOString().slice(0,10),
   contactSharingPolicy: 'after_acceptance',
   maxComplaintPerHour: 5,
   cancellationPolicyNote: 'বুকিং নিশ্চিত হওয়ার পর কাজ শুরুর অন্তত ২ ঘণ্টা আগে বাতিল করলে কোনো চার্জ প্রযোজ্য হবে না।',

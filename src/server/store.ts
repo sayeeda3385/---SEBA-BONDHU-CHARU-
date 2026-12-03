@@ -205,6 +205,7 @@ function getNeonSql() {
 
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
+  await sql`CREATE TABLE IF NOT EXISTS public.app_state_backups (id BIGSERIAL PRIMARY KEY, state JSONB NOT NULL, revision BIGINT NOT NULL DEFAULT 0, backup_reason TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
   const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
   if (rows.length > 0) {
     cachedState = rows[0].state as DatabaseState;
@@ -299,6 +300,12 @@ export function getDb(): DatabaseState {
   cachedState = createInitialDbForEnv();
   persistDb();
   return cachedState;
+}
+
+export function replaceDatabaseState(nextState: DatabaseState): void {
+  if (!nextState || !Array.isArray(nextState.users) || !Array.isArray(nextState.locations) || !Array.isArray(nextState.providers) || !Array.isArray(nextState.bookings) || !Array.isArray(nextState.sessions)) throw new Error('Backup file has an invalid database structure.');
+  cachedState = nextState;
+  persistDb();
 }
 
 export function persistDb(): void {

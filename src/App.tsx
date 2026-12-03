@@ -100,6 +100,10 @@ function MarketplaceApp() {
   const [mapFocusProviderId, setMapFocusProviderId] = useState<string | null>(null);
 
   useEffect(() => {
+    setHeroImgFailed(false);
+  }, [heroImageUrl]);
+
+  useEffect(() => {
     testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();

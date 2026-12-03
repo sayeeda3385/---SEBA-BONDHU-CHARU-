@@ -2886,7 +2886,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     }
     if (moduleEnabled !== undefined || roleModulePermissions !== undefined) {
       if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Module access ও role permission পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
-      const allowedModuleIds = ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai'];
+      const allowedModuleIds = ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai','creator'];
       if (moduleEnabled && typeof moduleEnabled === 'object' && !Array.isArray(moduleEnabled)) {
         const clean: Record<string, boolean> = {};
         for (const id of allowedModuleIds) if (typeof moduleEnabled[id] === 'boolean') clean[id] = moduleEnabled[id];

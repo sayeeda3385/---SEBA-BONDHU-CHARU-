@@ -431,6 +431,7 @@ export function BookingWorkspace({
                       <span className="text-sm font-bold text-[#6EE7B7] font-mono-tabular">
                         মোট: ৳{liveQuotationTotal}
                       </span>
+                      <button type="button" onClick={()=>handleStatusChange('rejected','সেবাদাতা বুকিং অনুরোধ গ্রহণ করতে পারেননি')} className="px-4 py-2 text-xs font-semibold text-rose-200 bg-rose-950/70 border border-rose-500/40 rounded-lg">অনুরোধ প্রত্যাখ্যান</button>
                       <button
                         type="submit"
                         className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-lg"

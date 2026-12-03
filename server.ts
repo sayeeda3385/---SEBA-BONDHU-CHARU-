@@ -2418,12 +2418,19 @@ export function createApp() {
 
   app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
     const { verificationStatus } = req.body || {};
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    if (provider.verificationStatus === 'pending_review' && req.authUser!.role !== 'super_admin' && provider.reviewAssignedToUserId && provider.reviewAssignedToUserId !== req.authUser!.userId) {
+      return res.status(403).json({ error: 'এই প্রোফাইলটি অন্য Admin-এর রিভিউ দায়িত্বে বরাদ্দ।' });
+    }
     const allowed = ['unverified', 'pending_review', 'verified', 'rejected', 'suspended'];
     if (!allowed.includes(verificationStatus)) {
       return res.status(400).json({ error: 'Invalid verification status.' });
+    }
+    if (verificationStatus === 'rejected' && !reason) {
+      return res.status(400).json({ error: 'বাতিলের কারণ লিখুন।' });
     }
     provider.verificationStatus = verificationStatus;
     provider.updatedAt = new Date().toISOString();
@@ -2434,7 +2441,9 @@ export function createApp() {
       action: 'PROVIDER_VERIFICATION_CHANGED',
       entity: 'provider_profile',
       entityId: provider.id,
-      summary: `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
+      summary: verificationStatus === 'rejected'
+        ? `Rejected ${provider.displayName}. Reason: ${reason}`
+        : `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
     });
     res.json({ provider });
   });

@@ -361,6 +361,7 @@ export interface SystemConfig {
   heroImageUrl?: string;
   moduleEnabled?: Record<string, boolean>;
   roleModulePermissions?: Partial<Record<UserRole, string[]>>;
+  adminNotificationReadIds?: string[];
 }
 
 export type NoticePriority = 'normal' | 'important' | 'urgent';

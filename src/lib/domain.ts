@@ -242,7 +242,7 @@ export function resolveProviderMapCoordinates(
     lat !== 0 && lng !== 0;
 
   const byId = new Map(locations.map((location) => [location.id, location]));
-  const villageQuery = normalizeSearchText(provider.villageName || provider.localAreaName || '');
+  const villageQuery = normalizeSearchText([provider.villageName, provider.localAreaName, provider.addressBn].filter(Boolean).join(' '));
   // Provider forms store village/area as text in older records. Resolve that
   // text against the selected district/upazila catalog so GPS-off map pins can
   // still use the village's registered representative coordinate.
@@ -255,7 +255,7 @@ export function resolveProviderMapCoordinates(
         // name or alias. Substring matching can select a different village
         // (for example, a short name contained inside a longer village name).
         [location.nameBn, location.nameEn, ...location.aliases]
-          .some((candidate) => normalizeSearchText(candidate) === villageQuery) &&
+          .some((candidate) => villageQuery.includes(normalizeSearchText(candidate))) &&
         (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
         (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
         (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId)
@@ -313,7 +313,8 @@ export function resolveProviderMapCoordinates(
     /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
 
   // A legacy default Dhaka pin is not trusted for a provider registered elsewhere.
-  if (provider.mapLocationPrecision === 'exact' && currentIsValid &&
+  // Older records may have valid GPS coordinates without a precision flag.
+  if ((provider.mapLocationPrecision === 'exact' || !provider.mapLocationPrecision) && currentIsValid &&
     !(looksLikeLegacyDhakaDefault && provider.districtId && !providerIsDhaka)) {
     return {
       lat: provider.lat,

@@ -530,6 +530,8 @@ export const api = {
   getPublicSiteConfig: () => requestJson<{ heroImageUrl: string }>('/api/public/site-config'),
 
   adminNotifications: () => requestJson<{ items: AdminNotification[]; unreadCount: number }>('/api/admin/notifications'),
+  adminMarkNotificationsRead: (ids: string[]) => requestJson<{ok:boolean}>('/api/admin/notifications/read',{method:'POST',body:JSON.stringify({ids})}),
+  adminAiStatus: () => requestJson<{keyConfigured:boolean;model:string;fallbackModel:string;enabled:boolean;dailyBudgetTokens:number;tokensUsedToday:number}>('/api/admin/ai/status'),
   adminExportBackup: async () => {
     const headers = new Headers();
     if (accessTokenMemory) headers.set('Authorization', `Bearer ${accessTokenMemory}`);

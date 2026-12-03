@@ -73,7 +73,7 @@ export function ServiceMapView({
   const tileLayerRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasExactProviderCoordinates(focused);
-  const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
+  const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
   const exactProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
   const coordinateCounts = new Map<string, number>();
   exactProviders.forEach((provider) => {
@@ -273,7 +273,7 @@ export function ServiceMapView({
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {hasCoordinates
-                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান' : 'সংরক্ষিত GPS Coordinate পাওয়া গেছে'
+                    ? 'সংরক্ষিত GPS Coordinate পাওয়া গেছে' : duplicateCoordinateIds.has(provider.id) ? 'একই স্থানাঙ্কে একাধিক ঠিকানা — পিন যাচাই প্রয়োজন'
                     : 'নির্ভুল GPS পিন নেই — শুধু প্রশাসনিক এলাকার তথ্য আছে'}
                 </div>
               </button>

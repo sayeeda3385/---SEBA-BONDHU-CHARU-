@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import type { LocationSearchResult } from '../lib/types';
+import { MapPinPicker } from './MapPinPicker';
 
 export interface RegistrationAddressParts {
   divisionId: string;
@@ -25,6 +26,7 @@ interface Props {
   onChange: (location: LocationSearchResult | null) => void;
   onAddressChange?: (parts: RegistrationAddressParts) => void;
   initialParts?: RegistrationAddressParts;
+  onCoordinatesChange?: (point: { lat: number; lng: number }) => void;
 }
 const empty: RegistrationAddressParts = {
   divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '',
@@ -32,7 +34,8 @@ const empty: RegistrationAddressParts = {
   wardName: '', localAreaName: '', villageName: '', stationName: '', postOfficeId: '', postOfficeName: '', postOfficeCode: '',
 };
 
-export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts }: Props) {
+export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts, onCoordinatesChange }: Props) {
+  const [showMapPicker, setShowMapPicker] = useState(false);
   const [parts, setParts] = useState<RegistrationAddressParts>({ ...empty, ...initialParts });
   const [divisions, setDivisions] = useState<LocationSearchResult[]>([]);
   const [districts, setDistricts] = useState<LocationSearchResult[]>([]);
@@ -163,6 +166,10 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   }
 
   return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div className="sm:col-span-2 space-y-2 rounded-xl border border-emerald-500/30 bg-[#0A241B] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-emerald-200">সঠিক GPS লোকেশন নির্বাচন</p><p className="text-[11px] text-[#A9C9BC]">ঠিকানার এলাকার আনুমানিক পিন নয়—ম্যাপে বাড়ি/দোকানের জায়গা নিজে ঠিক করুন।</p></div><button type="button" onClick={() => setShowMapPicker(v => !v)} className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs font-semibold text-emerald-200">{showMapPicker ? 'ম্যাপ বন্ধ করুন' : 'ম্যাপ খুলে লোকেশন বাছুন'}</button></div>
+      {showMapPicker && <MapPinPicker onSelect={(point) => { onCoordinatesChange?.(point); setShowMapPicker(false); }} />}
+    </div>
     {field('বিভাগ', parts.divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
     {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
     {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলা নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}

@@ -2877,7 +2877,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
       const budget = Number(aiDailyBudgetTokens);
@@ -2914,6 +2914,9 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if (typeof heroImageUrl === 'string' && heroImageUrl.length <= 1900000) {
       db.systemConfig.heroImageUrl = heroImageUrl;
     }
+    for (const [key, value, max] of [['creatorName', creatorName, 120], ['creatorTitle', creatorTitle, 180], ['creatorPhone', creatorPhone, 40], ['creatorAddress', creatorAddress, 300], ['creatorPhotoUrl', creatorPhotoUrl, 1900000], ['appLogoUrl', appLogoUrl, 1900000]] as const) {
+      if (typeof value === 'string' && value.length <= max) (db.systemConfig as any)[key] = value;
+    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -2928,7 +2931,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.get('/api/public/site-config', (_req, res) => {
     const db = getDb();
-    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '' });
+    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '', creatorName: db.systemConfig.creatorName || 'এস এম মফিজুর রহমান', creatorTitle: db.systemConfig.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫', creatorAddress: db.systemConfig.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: db.systemConfig.creatorPhotoUrl || '', appLogoUrl: db.systemConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg' });
   });
 
   // ---------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import type {
   AdminAnalyticsData,
+  AdminNotification,
   AuditLogEntry,
   BangladeshLocation,
   Booking,
@@ -527,6 +528,19 @@ export const api = {
   adminAuditLogs: () => requestJson<{ items: AuditLogEntry[] }>('/api/admin/audit-logs'),
 
   getPublicSiteConfig: () => requestJson<{ heroImageUrl: string }>('/api/public/site-config'),
+
+  adminNotifications: () => requestJson<{ items: AdminNotification[]; unreadCount: number }>('/api/admin/notifications'),
+  adminExportBackup: async () => {
+    const headers = new Headers();
+    if (accessTokenMemory) headers.set('Authorization', `Bearer ${accessTokenMemory}`);
+    const response = await fetch('/api/admin/backups/export', { headers });
+    if (!response.ok) { const data = await response.json().catch(()=>({})); throw new Error(data.error || 'Backup export failed.'); }
+    return await response.blob();
+  },
+  adminRestoreBackup: (backup: unknown, confirmation: string) =>
+    requestJson<{ ok: boolean; message: string }>('/api/admin/backups/restore', { method:'POST', body:JSON.stringify({backup,confirmation}) }),
+  rescheduleBooking: (bookingId: string, scheduledDate: string, scheduledTime: string, note?: string) =>
+    requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/reschedule`, { method:'POST', body:JSON.stringify({scheduledDate,scheduledTime,note}) }),
 
   adminUpdateSettings: (body: Partial<SystemConfig>) =>
     requestJson<{ systemConfig: SystemConfig }>('/api/admin/settings', {

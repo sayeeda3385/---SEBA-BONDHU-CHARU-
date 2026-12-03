@@ -362,13 +362,14 @@ export function calculateQuotationTotal(params: {
 
 const VALID_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   draft: ['pending_provider_response', 'cancelled'],
-  pending_provider_response: ['quotation_sent', 'accepted', 'cancelled', 'disputed'],
+  pending_provider_response: ['quotation_sent', 'accepted', 'rejected', 'cancelled', 'disputed'],
   quotation_sent: ['accepted', 'cancelled', 'disputed'],
   accepted: ['confirmed', 'cancelled', 'disputed'],
   confirmed: ['in_progress', 'cancelled', 'disputed'],
   in_progress: ['completed', 'disputed', 'cancelled'],
   completed: ['disputed'],
   cancelled: [],
+  rejected: [],
   disputed: ['confirmed', 'completed', 'cancelled'],
 };
 

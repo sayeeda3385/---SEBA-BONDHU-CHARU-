@@ -2141,7 +2141,26 @@ export function AdminDashboard({
               <div className="lg:col-span-2 space-y-4">
                 <section className="bg-[#081D16] border border-[#235643] rounded-xl p-3 space-y-3">
                   <h3 className="text-sm font-bold text-white">ক্যাটাগরি ও ঠিকানা</h3>
-                  <label className="block text-xs text-[#C7DFD4]">ক্যাটাগরি ID (কমা দিয়ে)<input value={providerDraft.categoryIds} onChange={e=>setProviderDraft({...providerDraft,categoryIds:e.target.value})} className={inputClass}/></label>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-[#C7DFD4]">সেবা ক্যাটাগরি নির্বাচন করুন <span className="text-rose-300">*</span></label>
+                      <span className="text-[10px] text-[#9CC0B1]">{providerDraft.categoryIds.split(',').map(id=>id.trim()).filter(Boolean).length}টি নির্বাচিত</span>
+                    </div>
+                    <p className="text-[11px] text-[#9CC0B1]">এক বা একাধিক ক্যাটাগরি টিক দিন। Worker / Shop-এর সেবার সঙ্গে মিল রেখে নির্বাচন করুন।</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-[#235643] bg-[#061710] p-3 max-h-64 overflow-y-auto">
+                      {categories.filter(cat => cat.status === 'active' || providerDraft.categoryIds.split(',').map(id=>id.trim()).includes(cat.id)).map(cat => {
+                        const selected = providerDraft.categoryIds.split(',').map(id=>id.trim()).includes(cat.id);
+                        return (
+                          <label key={cat.id} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer ${selected ? 'border-emerald-400/70 bg-emerald-950/50 text-emerald-100' : 'border-[#235643] bg-[#0D261D] text-[#C7DFD4]'}`}>
+                            <input type="checkbox" checked={selected} onChange={e=>setProviderDraft(d=>({...d,categoryIds:e.target.checked ? [...new Set([...d.categoryIds.split(',').map(id=>id.trim()).filter(Boolean),cat.id])].join(',') : d.categoryIds.split(',').map(id=>id.trim()).filter(id=>id && id!==cat.id).join(',')}))} className="h-4 w-4 accent-emerald-400"/>
+                            <span className="min-w-0 flex-1">{cat.nameBn || cat.nameEn}</span>
+                            {selected && <span className="text-[10px] text-emerald-300">নির্বাচিত</span>}
+                          </label>
+                        );
+                      })}
+                      {categories.filter(cat => cat.status === 'active' || providerDraft.categoryIds.split(',').map(id=>id.trim()).includes(cat.id)).length === 0 && <p className="col-span-full text-xs text-amber-200">কোনো সক্রিয় ক্যাটাগরি পাওয়া যায়নি। আগে Category Management থেকে ক্যাটাগরি যোগ করুন।</p>}
+                    </div>
+                  </div>
                   <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);setProviderDraft(d=>({...d,locationId:loc?.location.id||''}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}/>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="text-xs text-[#C7DFD4]">পোস্ট অফিসের নাম<input value={providerPostOffice.name} onChange={e=>setProviderPostOffice({...providerPostOffice,name:e.target.value})} className={inputClass}/></label>

@@ -86,6 +86,39 @@ test('provider area coordinates prefer the selected union village over a stale u
   assert.equal(result.lng, 91.9845);
 });
 
+test('provider map resolver rejects stale unlabelled GPS and falls back to deepest valid address area', () => {
+  const staleDhaka = resolveProviderMapCoordinates({
+    villageName: 'পূর্ব কোলাগাঁও',
+    unionOrAreaId: 'bd-area-663',
+    upazilaId: 'upz-patiya',
+    districtId: 'dist-ctg',
+    divisionId: 'div-ctg',
+    lat: 23.8103,
+    lng: 90.4125,
+  } as any, SEED_LOCATIONS);
+  assert.equal(staleDhaka.precision, 'area');
+  assert.equal(staleDhaka.lat, 22.2952);
+  assert.equal(staleDhaka.lng, 91.9797);
+
+  const zeroGps = resolveProviderMapCoordinates({
+    unionOrAreaId: 'bd-area-663',
+    upazilaId: 'upz-patiya',
+    districtId: 'dist-ctg',
+    divisionId: 'div-ctg',
+    lat: 0,
+    lng: 0,
+  } as any, SEED_LOCATIONS);
+  assert.equal(zeroGps.lat, 22.2952);
+  assert.equal(zeroGps.lng, 91.9797);
+
+  const noAddressAndLegacyGps = resolveProviderMapCoordinates({
+    lat: 22.2415,
+    lng: 91.9845,
+  } as any, SEED_LOCATIONS);
+  assert.equal(noAddressAndLegacyGps.lat, null);
+  assert.equal(noAddressAndLegacyGps.lng, null);
+});
+
 test('matchesServiceLocationFilter handles Home, Shop, and Both modes accurately', () => {
   assert.equal(matchesServiceLocationFilter('home', 'home'), true);
   assert.equal(matchesServiceLocationFilter('home', 'shop'), false);

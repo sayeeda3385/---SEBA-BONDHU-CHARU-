@@ -154,7 +154,11 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
       .map((candidate) => ({ candidate, length: normalizeSearchText(candidate).length })));
   locationCandidates.sort((a, b) => b.length - a.length);
   const wantsAllAreas = /সকল|সব\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\s*বাংলাদেশ|যেকোনো\s*এলাকা|all\s*areas|everywhere/.test(query);
-  const wantsMyArea = /আমার\s*(এলাকা|আশেপাশে|কাছাকাছি)|near\s*me|my\s*area|nearby/.test(query);\n  const locationQuery = wantsAllAreas ? '' : wantsMyArea && userLocationQuery ? userLocationQuery :\n    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    (/নয়াহাট|নয়াহাট/.test(query) ? 'নয়াহাট' : '');
+  const wantsMyArea = /আমার\s*(এলাকা|আশেপাশে|কাছাকাছি)|near\s*me|my\s*area|nearby/.test(query);
+  const locationQuery = wantsAllAreas ? '' : wantsMyArea && userLocationQuery ? userLocationQuery :
+    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||
+    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate ||
+    (/নয়াহাট|নয়াহাট/.test(query) ? 'নয়াহাট' : '');
 
   const home = /বাসায়|বাড়িতে|বাড়িতে|home|at home|বাসা/.test(query);
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);
@@ -287,7 +291,8 @@ export async function runGroundedAiAssistant(params: {
         };
         const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
         // A model must never cancel a deterministic missing-area question.
-        const explicitAllAreas = /সকল|সব\\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\\s*বাংলাদেশ|যেকোনো\\s*এলাকা|all\\s*areas|everywhere/.test(normalizeSearchText(message));\n        if (transportRequest && !fallbackIntent.locationQuery && !explicitAllAreas) {
+        const explicitAllAreas = /সকল|সব\\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\\s*বাংলাদেশ|যেকোনো\\s*এলাকা|all\\s*areas|everywhere/.test(normalizeSearchText(message));
+        if (transportRequest && !fallbackIntent.locationQuery && !explicitAllAreas) {
           intent.needsClarification = true;
           intent.clarifyingQuestions = fallbackIntent.clarifyingQuestions;
         } else if (intent.categorySlugs.length > 0 || transportRequest) {

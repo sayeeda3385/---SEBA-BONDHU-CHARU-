@@ -451,7 +451,7 @@ function MarketplaceApp() {
                   }
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImgFailed(true)}
-                  className="absolute inset-0 w-full h-full object-cover object-center"
+                  className="absolute inset-0 w-full h-full object-contain object-center"
                 />
               )}
               <div

@@ -153,7 +153,8 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
       .filter((candidate) => candidate && normalizeSearchText(candidate).length >= 3)
       .map((candidate) => ({ candidate, length: normalizeSearchText(candidate).length })));
   locationCandidates.sort((a, b) => b.length - a.length);
-  const wantsAllAreas = /সকল|সব\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\s*বাংলাদেশ|যেকোনো\s*এলাকা|all\s*areas|everywhere/.test(query);\n  const wantsMyArea = /আমার\s*(এলাকা|আশেপাশে|কাছাকাছি)|near\s*me|my\s*area|nearby/.test(query);\n  const locationQuery = wantsAllAreas ? '' : wantsMyArea && userLocationQuery ? userLocationQuery :\n    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    (/নয়াহাট|নয়াহাট/.test(query) ? 'নয়াহাট' : '');
+  const wantsAllAreas = /সকল|সব\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\s*বাংলাদেশ|যেকোনো\s*এলাকা|all\s*areas|everywhere/.test(query);
+  const wantsMyArea = /আমার\s*(এলাকা|আশেপাশে|কাছাকাছি)|near\s*me|my\s*area|nearby/.test(query);\n  const locationQuery = wantsAllAreas ? '' : wantsMyArea && userLocationQuery ? userLocationQuery :\n    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    (/নয়াহাট|নয়াহাট/.test(query) ? 'নয়াহাট' : '');
 
   const home = /বাসায়|বাড়িতে|বাড়িতে|home|at home|বাসা/.test(query);
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);

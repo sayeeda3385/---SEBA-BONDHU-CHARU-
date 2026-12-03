@@ -341,6 +341,16 @@ export interface PasswordResetRequest {
   createdAt: string;
 }
 
+export interface AdminNotification {
+  id: string;
+  type: 'booking' | 'message' | 'complaint' | 'review';
+  title: string;
+  body: string;
+  createdAt: string;
+  entityId: string;
+  read: boolean;
+}
+
 export interface SystemConfig {
   aiEnabled: boolean;
   aiDailyBudgetTokens: number;

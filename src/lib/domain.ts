@@ -319,9 +319,6 @@ export function resolveProviderMapCoordinates(
   const isLegacyDhakaDefault = currentIsValid &&
     Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
     Math.abs((provider.lng as number) - 90.4125) < 0.0002;
-  const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
-  const providerIsDhaka = Boolean(providerDistrict &&
-    /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
   const districtMismatchDefault = isLegacyDhakaDefault && provider.districtId && !providerIsDhaka;
 
   if (areaLocation) {

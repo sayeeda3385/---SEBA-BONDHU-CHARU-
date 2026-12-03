@@ -474,6 +474,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  adminUpdateProviderBranches: (id:string,body:{branches:NonNullable<ProviderProfile['branches']>;staffNames:string[]}) => requestJson<{provider:ProviderProfile}>(`/api/admin/branches/${id}`,{method:'PUT',body:JSON.stringify(body)}),
   adminUpdateProvider: (id:string,body:Partial<ProviderProfile> & {phone?:string;locationId?:string;mapLat?:number|null;mapLng?:number|null}) => requestJson<{provider:ProviderProfile}>(`/api/admin/workers/${id}`,{method:'PUT',body:JSON.stringify(body)}),
   adminMergeProviders: (body:{sourceProviderId:string;targetProviderId:string;confirmation:string}) => requestJson<{provider:ProviderProfile;mergedProviderId:string;transferredBookings:number;transferredReviews:number}>('/api/admin/workers/merge',{method:'POST',body:JSON.stringify(body)}),
 

@@ -246,8 +246,8 @@ export function resolveProviderMapCoordinates(
   // Provider forms store village/area as text in older records. Resolve that
   // text against the selected district/upazila catalog so GPS-off map pins can
   // still use the village's registered representative coordinate.
-  const villageLocation = villageQuery
-    ? locations.find((location) =>
+  const villageLocations = villageQuery
+    ? locations.filter((location) =>
         location.type === 'village' &&
         location.status === 'active' &&
         isValid(location.lat, location.lng) &&
@@ -259,8 +259,17 @@ export function resolveProviderMapCoordinates(
         (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
         (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
         (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId)
-      ) || null
-    : null;
+      )
+    : [];
+  // Duplicate village names are common. Prefer the village that belongs to
+  // the provider's selected ward/union/thana instead of the first catalog row.
+  const villageLocation = villageLocations.sort((a, b) => {
+    const score = (location: BangladeshLocation) =>
+      (location.parentId === provider.wardId ? 0 :
+        location.parentId === provider.unionOrAreaId ? 1 :
+          location.parentId === provider.policeStationId ? 2 : 3);
+    return score(a) - score(b);
+  })[0] || null;
   const expectedIds = [
     provider.wardId,
     provider.unionOrAreaId,
@@ -304,11 +313,12 @@ export function resolveProviderMapCoordinates(
     /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
 
   // A legacy default Dhaka pin is not trusted for a provider registered elsewhere.
-  if (currentIsValid && !(looksLikeLegacyDhakaDefault && provider.districtId && !providerIsDhaka)) {
+  if (provider.mapLocationPrecision === 'exact' && currentIsValid &&
+    !(looksLikeLegacyDhakaDefault && provider.districtId && !providerIsDhaka)) {
     return {
       lat: provider.lat,
       lng: provider.lng,
-      precision: provider.mapLocationPrecision === 'exact' ? 'exact' : 'area',
+      precision: 'exact',
     };
   }
   if (areaLocation) {

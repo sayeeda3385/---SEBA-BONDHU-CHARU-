@@ -9,6 +9,7 @@ import {
   computeAdminAnalytics,
   matchesServiceLocationFilter,
   normalizeBdPhone,
+  resolveProviderMapCoordinates,
   searchLocations,
   validateReviewSubmission,
 } from './domain';
@@ -66,6 +67,23 @@ test('Patiya Upazila and Habilas Dwip Union are searchable in Bangla and English
   }
   assert.ok(habilasBangla.length > 0);
   assert.ok(habilasEnglish.length > 0);
+});
+
+test('provider area coordinates prefer the selected union village over a stale upazila coordinate', () => {
+  const result = resolveProviderMapCoordinates({
+    villageName: 'হুলাইন',
+    unionOrAreaId: 'uni-habilasdwip',
+    policeStationId: 'thn-patiya',
+    upazilaId: 'upz-patiya',
+    districtId: 'dist-ctg',
+    divisionId: 'div-ctg',
+    lat: 22.2952,
+    lng: 91.9797,
+    mapLocationPrecision: 'area',
+  } as any, SEED_LOCATIONS);
+  assert.equal(result.precision, 'area');
+  assert.equal(result.lat, 22.2415);
+  assert.equal(result.lng, 91.9845);
 });
 
 test('matchesServiceLocationFilter handles Home, Shop, and Both modes accurately', () => {

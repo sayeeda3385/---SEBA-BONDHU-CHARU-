@@ -85,7 +85,7 @@ export function BookingWorkspace({
 
   useEffect(() => {
     if (locationWatchRef.current !== null) { navigator.geolocation?.clearWatch(locationWatchRef.current); locationWatchRef.current = null; }
-    if (!selected || !liveLocation?.enabled || !['provider','shop_owner','admin','super_admin'].includes(currentUser?.role || '') || !navigator.geolocation) return;
+    if (!selected || !liveLocation?.enabled || !['provider','shop_owner'].includes(currentUser?.role || '') || !navigator.geolocation) return;
     locationWatchRef.current = navigator.geolocation.watchPosition(async (position) => {
       if (Date.now() - lastLocationSentRef.current < 8000) return;
       lastLocationSentRef.current = Date.now();
@@ -321,7 +321,7 @@ export function BookingWorkspace({
               <section className="rounded-xl border border-cyan-500/30 bg-[#081D16] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><h4 className="text-sm font-bold text-cyan-200">সেবাদাতার লাইভ লোকেশন</h4><p className="text-[11px] text-[#9CC0B1]">শুধু এই বুকিংয়ের গ্রাহক ও নির্ধারিত সেবাদাতা দেখতে পারবেন।</p></div>
-                  {isProviderRole && ['accepted','confirmed','in_progress'].includes(selected.status) && <button type="button" disabled={locationBusy} onClick={async()=>{setLocationBusy(true);setErrorMsg('');try{if(liveLocation?.enabled){await api.stopBookingLocationSharing(selected.id);setLiveLocation({enabled:false});}else{await api.startBookingLocationSharing(selected.id);setLiveLocation({enabled:true,consentAt:new Date().toISOString()});setFeedbackMsg('লাইভ লোকেশন শেয়ার চালু হয়েছে। এই পেজ খোলা ও GPS অনুমতি চালু রাখুন।');}}catch(err){setErrorMsg(err instanceof Error?err.message:'লোকেশন শেয়ার পরিবর্তন করা যায়নি।');}finally{setLocationBusy(false);}}} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{locationBusy?'অপেক্ষা করুন…':liveLocation?.enabled?'লোকেশন শেয়ার বন্ধ করুন':'নিজের লাইভ লোকেশন শেয়ার করুন'}</button>}
+                  {['provider','shop_owner'].includes(currentUser.role) && ['accepted','confirmed','in_progress'].includes(selected.status) && <button type="button" disabled={locationBusy} onClick={async()=>{setLocationBusy(true);setErrorMsg('');try{if(liveLocation?.enabled){await api.stopBookingLocationSharing(selected.id);setLiveLocation({enabled:false});}else{await api.startBookingLocationSharing(selected.id);setLiveLocation({enabled:true,consentAt:new Date().toISOString()});setFeedbackMsg('লাইভ লোকেশন শেয়ার চালু হয়েছে। এই পেজ খোলা ও GPS অনুমতি চালু রাখুন।');}}catch(err){setErrorMsg(err instanceof Error?err.message:'লোকেশন শেয়ার পরিবর্তন করা যায়নি।');}finally{setLocationBusy(false);}}} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{locationBusy?'অপেক্ষা করুন…':liveLocation?.enabled?'লোকেশন শেয়ার বন্ধ করুন':'নিজের লাইভ লোকেশন শেয়ার করুন'}</button>}
                 </div>
                 {liveLocation?.enabled && liveLocation.lat !== undefined && liveLocation.lng !== undefined ? <div className="space-y-2 text-xs text-emerald-200">
                   <p>সর্বশেষ GPS: {liveLocation.lat.toFixed(6)}, {liveLocation.lng.toFixed(6)} {liveLocation.accuracy ? `(±${Math.round(liveLocation.accuracy)} মিটার)` : ''}</p>

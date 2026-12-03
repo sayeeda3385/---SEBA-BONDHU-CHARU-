@@ -242,25 +242,26 @@ export function resolveProviderMapCoordinates(
     lat !== 0 && lng !== 0;
 
   const byId = new Map(locations.map((location) => [location.id, location]));
-  const villageQuery = normalizeSearchText([provider.villageName, provider.localAreaName, provider.addressBn].filter(Boolean).join(' '));
-  // Provider forms store village/area as text in older records. Resolve that
-  // text against the selected district/upazila catalog so GPS-off map pins can
-  // still use the village's registered representative coordinate.
-  const villageLocations = villageQuery
-    ? locations.filter((location) =>
-        location.type === 'village' &&
-        location.status === 'active' &&
-        isValid(location.lat, location.lng) &&
-        // Match the provider's saved village/area against one complete catalog
-        // name or alias. Substring matching can select a different village
-        // (for example, a short name contained inside a longer village name).
-        [location.nameBn, location.nameEn, ...location.aliases]
-          .some((candidate) => villageQuery.includes(normalizeSearchText(candidate))) &&
-        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
-        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
-        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId)
-      )
-    : [];
+  // Prefer the dedicated village/area fields. The full address is only a
+  // last-resort source: it often contains several repeated parent names and
+  // station/market labels, which must never be mistaken for a village.
+  const explicitVillageNames = [provider.villageName, provider.localAreaName]
+    .map((value) => normalizeSearchText(value || ''))
+    .filter(Boolean);
+  const addressText = normalizeSearchText(provider.addressBn || '');
+  const villageLocations = locations.filter((location) => {
+    if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
+    const names = [location.nameBn, location.nameEn, ...location.aliases]
+      .map(normalizeSearchText).filter(Boolean);
+    const explicitMatch = explicitVillageNames.some((value) => names.includes(value));
+    const addressMatch = explicitVillageNames.length === 0 && names.some((name) =>
+      (` ${addressText} `).includes(` ${name} `)
+    );
+    return (explicitMatch || addressMatch) &&
+      (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
+      (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
+      (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId);
+  });
   // Duplicate village names are common. Prefer the village that belongs to
   // the provider's selected ward/union/thana instead of the first catalog row.
   const villageLocation = villageLocations.sort((a, b) => {

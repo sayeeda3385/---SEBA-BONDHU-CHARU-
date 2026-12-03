@@ -212,6 +212,7 @@ export function UserPanel({
           displayName,
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : {}),
           phone,
+          altPhone: altPhone.trim() || undefined,
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id || 'thn-kotwali-ctg',

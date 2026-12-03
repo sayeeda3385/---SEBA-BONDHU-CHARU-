@@ -363,7 +363,7 @@ export function calculateQuotationTotal(params: {
 const VALID_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   draft: ['pending_provider_response', 'cancelled'],
   pending_provider_response: ['quotation_sent', 'accepted', 'rejected', 'cancelled', 'disputed'],
-  quotation_sent: ['accepted', 'cancelled', 'disputed'],
+  quotation_sent: ['accepted', 'rejected', 'cancelled', 'disputed'],
   accepted: ['confirmed', 'cancelled', 'disputed'],
   confirmed: ['in_progress', 'cancelled', 'disputed'],
   in_progress: ['completed', 'disputed', 'cancelled'],
@@ -387,7 +387,7 @@ export function canTransitionBookingStatus(
   if (toStatus === 'quotation_sent' || toStatus === 'in_progress' || toStatus === 'completed') {
     return actorRole === 'provider' || actorRole === 'shop_owner';
   }
-  if (toStatus === 'accepted') {
+  if (toStatus === 'accepted' || toStatus === 'rejected') {
     return actorRole === 'customer';
   }
   return true;

@@ -36,6 +36,11 @@ const empty: RegistrationAddressParts = {
 
 export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts, onCoordinatesChange }: Props) {
   const [showMapPicker, setShowMapPicker] = useState(false);
+  const [gpsPoint, setGpsPoint] = useState<{lat:number;lng:number}|null>(null);
+  const [gpsQuery, setGpsQuery] = useState('');
+  const [gpsCandidates, setGpsCandidates] = useState<Array<{lat:number;lng:number;displayName:string}>>([]);
+  const [gpsSearching, setGpsSearching] = useState(false);
+  const [gpsError, setGpsError] = useState('');
   const [parts, setParts] = useState<RegistrationAddressParts>({ ...empty, ...initialParts });
   const [divisions, setDivisions] = useState<LocationSearchResult[]>([]);
   const [districts, setDistricts] = useState<LocationSearchResult[]>([]);
@@ -142,6 +147,26 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     return () => { cancelled = true; };
   }, [parts.wardId, parts.unionOrAreaId, parts.municipalityId, parts.cityCorporationId, parts.upazilaId, parts.policeStationId]);
 
+  async function findPossibleGps() {
+    const query = [gpsQuery, parts.villageName, parts.localAreaName, parts.wardName, parts.stationName,
+      parts.policeStationName, parts.unionOrAreaId ? unions.find(x=>x.location.id===parts.unionOrAreaId)?.displayBn : '',
+      parts.upazilaId ? upazilas.find(x=>x.location.id===parts.upazilaId)?.displayBn : '',
+      parts.districtId ? districts.find(x=>x.location.id===parts.districtId)?.displayBn : '',
+      parts.divisionId ? divisions.find(x=>x.location.id===parts.divisionId)?.displayBn : '', 'Bangladesh'].filter(Boolean).join(', ');
+    if (!query.trim() || query === 'Bangladesh') { setGpsError('আগে ঠিকানার প্রশাসনিক অংশ নির্বাচন বা লিখুন।'); return; }
+    setGpsSearching(true); setGpsError(''); setGpsCandidates([]);
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=bd&q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('GPS অনুসন্ধান করা যায়নি।');
+      const data = await response.json();
+      const candidates = (Array.isArray(data) ? data : []).map((item:any)=>({lat:Number(item.lat),lng:Number(item.lon),displayName:String(item.display_name||'')}))
+        .filter((item:{lat:number;lng:number})=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&item.lat>=20.5&&item.lat<=26.8&&item.lng>=88&&item.lng<=93);
+      setGpsCandidates(candidates);
+      if (!candidates.length) setGpsError('সম্ভাব্য GPS পাওয়া যায়নি। ঠিকানা বাড়িয়ে লিখুন অথবা ম্যাপে পিন বসান।');
+    } catch (error) { setGpsError(error instanceof Error ? error.message : 'GPS অনুসন্ধান ব্যর্থ।'); }
+    finally { setGpsSearching(false); }
+  }
+
   function commit(next: RegistrationAddressParts, item?: LocationSearchResult | null) {
     setParts(next);
     onAddressChange?.(next);
@@ -168,7 +193,17 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
     <div className="sm:col-span-2 space-y-2 rounded-xl border border-emerald-500/30 bg-[#0A241B] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-emerald-200">সঠিক GPS লোকেশন নির্বাচন</p><p className="text-[11px] text-[#A9C9BC]">ঠিকানার এলাকার আনুমানিক পিন নয়—ম্যাপে বাড়ি/দোকানের জায়গা নিজে ঠিক করুন।</p></div><button type="button" onClick={() => setShowMapPicker(v => !v)} className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs font-semibold text-emerald-200">{showMapPicker ? 'ম্যাপ বন্ধ করুন' : 'ম্যাপ খুলে লোকেশন বাছুন'}</button></div>
-      {showMapPicker && <MapPinPicker onSelect={(point) => { onCoordinatesChange?.(point); setShowMapPicker(false); }} />}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label className="block text-xs text-[#C7DFD4] sm:col-span-2">ঠিকানার প্রশাসনিক অংশ / অতিরিক্ত ঠিকানা
+          <input className={cls} value={gpsQuery} onChange={e=>setGpsQuery(e.target.value)} placeholder="গ্রাম, পাড়া, বাজার বা বাড়ির ঠিকানা লিখুন" />
+        </label>
+        <button type="button" disabled={gpsSearching} onClick={()=>void findPossibleGps()} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{gpsSearching?'GPS খোঁজা হচ্ছে…':'ঠিকানা থেকে সম্ভাব্য GPS খুঁজুন'}</button>
+        <span className="self-center text-[11px] text-[#A9C9BC]">অনুসন্ধান: ঠিকানার প্রশাসনিক অংশ</span>
+      </div>
+      {gpsError && <p className="text-xs text-amber-200">{gpsError}</p>}
+      {gpsCandidates.map((candidate,index)=><button key={index} type="button" onClick={()=>{setGpsPoint({lat:candidate.lat,lng:candidate.lng});onCoordinatesChange?.({lat:candidate.lat,lng:candidate.lng});}} className="w-full rounded-lg border border-cyan-500/30 p-2 text-left text-xs text-white">সম্ভাব্য অবস্থান {index+1}: {candidate.displayName}<span className="block text-[10px] text-emerald-200">Lat {candidate.lat.toFixed(6)} · Lng {candidate.lng.toFixed(6)} — ম্যাপে যাচাই করুন</span></button>)}
+      {gpsPoint && <div className="grid grid-cols-2 gap-2 text-xs text-emerald-200"><div>Latitude: {gpsPoint.lat.toFixed(7)}</div><div>Longitude: {gpsPoint.lng.toFixed(7)}</div></div>}
+      {showMapPicker && <MapPinPicker initialPoint={gpsPoint} onSelect={(point) => { setGpsPoint(point); onCoordinatesChange?.(point); setShowMapPicker(false); }} />}
     </div>
     {field('বিভাগ', parts.divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
     {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}

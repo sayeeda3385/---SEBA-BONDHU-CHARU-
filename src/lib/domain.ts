@@ -387,9 +387,8 @@ export function canTransitionBookingStatus(
   if (toStatus === 'quotation_sent' || toStatus === 'in_progress' || toStatus === 'completed') {
     return actorRole === 'provider' || actorRole === 'shop_owner';
   }
-  if (toStatus === 'accepted' || toStatus === 'rejected') {
-    return actorRole === 'customer';
-  }
+  if (toStatus === 'accepted') return actorRole === 'customer';
+  if (toStatus === 'rejected') return fromStatus === 'quotation_sent' ? actorRole === 'customer' : actorRole === 'provider' || actorRole === 'shop_owner';
   return true;
 }
 

@@ -122,7 +122,7 @@ function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
 }
 
-function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText = ''): ExtractedSearchIntent {
+function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText = '', userLocationQuery = ''): ExtractedSearchIntent {
   // Current message owns service/category intent. Old turns must not leak a
   // previous request (e.g. CNG driver) into a new one (e.g. carpenter).
   const query = normalizeSearchText(message);
@@ -153,9 +153,7 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
       .filter((candidate) => candidate && normalizeSearchText(candidate).length >= 3)
       .map((candidate) => ({ candidate, length: normalizeSearchText(candidate).length })));
   locationCandidates.sort((a, b) => b.length - a.length);
-  const locationQuery =
-    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||
-    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate || '';
+  const wantsAllAreas = /সকল|সব\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\s*বাংলাদেশ|যেকোনো\s*এলাকা|all\s*areas|everywhere/.test(query);\n  const wantsMyArea = /আমার\s*(এলাকা|আশেপাশে|কাছাকাছি)|near\s*me|my\s*area|nearby/.test(query);\n  const locationQuery = wantsAllAreas ? '' : wantsMyArea && userLocationQuery ? userLocationQuery :\n    locationCandidates.find((item) => query.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    locationCandidates.find((item) => historyQuery.includes(normalizeSearchText(item.candidate)))?.candidate ||\n    (/নয়াহাট|নয়াহাট/.test(query) ? 'নয়াহাট' : '');
 
   const home = /বাসায়|বাড়িতে|বাড়িতে|home|at home|বাসা/.test(query);
   const shop = /দোকানে|শপে|shop|store|workshop/.test(query);
@@ -164,7 +162,7 @@ function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText 
   const cngRequest = /cng|সিএনজি/.test(query);
   const missingCategory = categorySlugs.length === 0 && !transportRequest;
   const language = inferLanguage(message);
-  const clarifyingQuestions = !locationQuery && transportRequest
+  const clarifyingQuestions = !locationQuery && !wantsAllAreas && transportRequest
     ? [language === 'bn' ? 'কোন এলাকা বা থানায় CNG চালক খুঁজছেন? এলাকা বললে শুধু ওই এলাকার উপযুক্ত চালকের নম্বর দেখাব।' : 'Which area or police station do you need a CNG driver in?']
     : missingCategory
       ? [language === 'bn' ? 'আপনি কোন ধরনের সেবা বা যানবাহন খুঁজছেন?' : 'Which service or vehicle are you looking for?']
@@ -249,7 +247,7 @@ export async function runGroundedAiAssistant(params: {
   const activeCategories = db.categories.filter((c) => c.status === 'active');
   const ai = getAiClient();
   const recentContext = safeHistory(params.history).filter((turn) => turn.role === 'user').map((turn) => turn.text).join(' ');
-  const fallbackIntent = inferIntent(message, db, recentContext);
+  const fallbackIntent = inferIntent(message, db, recentContext, params.userLocationQuery || '');
   let intent = fallbackIntent;
   let aiUsed = false;
 
@@ -288,7 +286,7 @@ export async function runGroundedAiAssistant(params: {
         };
         const transportRequest = /cng|সিএনজি|ড্রাইভার|চালক|ভাড়ার গাড়ি|ভাড়ার গাড়ি|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|যানবাহন/.test(normalizeSearchText(message));
         // A model must never cancel a deterministic missing-area question.
-        if (transportRequest && !fallbackIntent.locationQuery) {
+        const explicitAllAreas = /সকল|সব\\s*(এলাকা|জায়গা|জায়গা|বাংলাদেশ)?|সারা\\s*বাংলাদেশ|যেকোনো\\s*এলাকা|all\\s*areas|everywhere/.test(normalizeSearchText(message));\n        if (transportRequest && !fallbackIntent.locationQuery && !explicitAllAreas) {
           intent.needsClarification = true;
           intent.clarifyingQuestions = fallbackIntent.clarifyingQuestions;
         } else if (intent.categorySlugs.length > 0 || transportRequest) {
@@ -332,7 +330,7 @@ export async function runGroundedAiAssistant(params: {
       provider.categoryIds.some((id) => matchedCatIds.includes(id));
     if (transportRequest ? !transportProvider : !categoryProvider) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;
-    if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;
+    if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;\n    if (intent.locationQuery && !primaryLoc) {\n      const providerAreaText = normalizeSearchText([provider.addressBn, provider.addressEn, provider.villageName, provider.localAreaName, provider.stationName, provider.policeStationName].filter(Boolean).join(' '));\n      if (!providerAreaText.includes(normalizeSearchText(intent.locationQuery))) return false;\n    }
     return true;
   });
 

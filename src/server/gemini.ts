@@ -337,7 +337,11 @@ export async function runGroundedAiAssistant(params: {
       provider.categoryIds.some((id) => matchedCatIds.includes(id));
     if (transportRequest ? !transportProvider : !categoryProvider) return false;
     if (!matchesServiceLocationFilter(provider.serviceMode, intent.serviceMode)) return false;
-    if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;\n    if (intent.locationQuery && !primaryLoc) {\n      const providerAreaText = normalizeSearchText([provider.addressBn, provider.addressEn, provider.villageName, provider.localAreaName, provider.stationName, provider.policeStationName].filter(Boolean).join(' '));\n      if (!providerAreaText.includes(normalizeSearchText(intent.locationQuery))) return false;\n    }
+    if (primaryLoc && !isProviderInLocationScope(provider, primaryLoc)) return false;
+    if (intent.locationQuery && !primaryLoc) {
+      const providerAreaText = normalizeSearchText([provider.addressBn, provider.addressEn, provider.villageName, provider.localAreaName, provider.stationName, provider.policeStationName].filter(Boolean).join(' '));
+      if (!providerAreaText.includes(normalizeSearchText(intent.locationQuery))) return false;
+    }
     return true;
   });
 

@@ -1643,8 +1643,8 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   contactSharingPolicy: 'after_acceptance',
   maxComplaintPerHour: 5,
   cancellationPolicyNote: 'বুকিং নিশ্চিত হওয়ার পর কাজ শুরুর অন্তত ২ ঘণ্টা আগে বাতিল করলে কোনো চার্জ প্রযোজ্য হবে না।',
-  moduleEnabled: { overview:true, analytics:true, bookings:true, inbox:true, branches:true, notices:true, categories:true, providers:true, reviewInbox:true, reviews:true, locations:true, users:true, complaints:true, audit:true, publish:true },
-  roleModulePermissions: { admin: ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','complaints','audit','publish'], super_admin: ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish'] },
+  moduleEnabled: { overview:true, analytics:true, bookings:true, inbox:true, branches:true, notices:true, categories:true, providers:true, reviewInbox:true, reviews:true, locations:true, users:true, complaints:true, audit:true, publish:true, notifications:true, backup:true, ai:true },
+  roleModulePermissions: { admin: ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','complaints','audit','publish','notifications','ai'], super_admin: ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai'] },
 };
 
 export const SEED_NOTICES: import('../lib/types').NoticeItem[] = [

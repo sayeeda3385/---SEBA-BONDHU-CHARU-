@@ -663,6 +663,7 @@ export function UserPanel({
                   setSelectedLocation(location);
                 }}
                 onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}
+                onCoordinatesChange={(point) => { setProviderGps(point); setNotice('ম্যাপ থেকে সঠিক GPS নির্বাচন করা হয়েছে। তথ্য সংরক্ষণ করলে এই অবস্থান যুক্ত হবে।'); }}
               />
               <div className="rounded-xl border border-[#235643] bg-[#081D16] p-3 space-y-2">
                 <button

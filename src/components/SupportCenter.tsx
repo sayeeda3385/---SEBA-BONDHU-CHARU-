@@ -63,7 +63,7 @@ type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creato
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">\n      <section className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 flex flex-col sm:flex-row gap-4 items-center">\n        <img src={creator.creatorPhotoUrl || "/assets/aistudio/Charu_Logo_bb9943f1.jpeg"} alt={creator.creatorName} className="h-28 w-28 rounded-2xl object-cover" />\n        <div className="flex-1 space-y-2"><h2 className="text-xl font-black text-white">{creator.creatorName}</h2><p className="text-sm text-emerald-200">{creator.creatorTitle}</p><p className="text-sm text-[#C7DFD4]">ঠিকানা: {creator.creatorAddress} · মোবাইল: {creator.creatorPhone}</p><p className="text-xs text-[#C7DFD4]">কারিগরি সমস্যা, আপডেট ও ব্যবহারবিধির জন্য সরাসরি যোগাযোগ করুন।</p><div className="flex flex-wrap gap-2"><a href={"tel:+" + phone} className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-[#05241B]">সরাসরি কল দিন</a><a href={"https://wa.me/" + whatsapp + "?text=" + encodeURIComponent("আসসালামু আলাইকুম, সেবা বন্ধু চারু সফটওয়্যার বিষয়ে সহায়তা চাই।")} target="_blank" rel="noreferrer" className="rounded-xl bg-[#20B96B] px-4 py-3 text-sm font-bold text-white">হোয়াটসঅ্যাপে চ্যাট করুন</a></div></div>\n        <img src={creator.appLogoUrl} alt="অ্যাপ লোগো" className="h-14 w-14 rounded-xl object-cover" />\n      </section>\n      <section className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5"><h2 className="text-lg font-extrabold text-white">সেবা বন্ধু (চারু) সফটওয়্যার পরিচিতি</h2><p className="mt-2 text-sm text-[#C7DFD4]">বাংলাদেশের স্থানীয় সেবা মার্কেটপ্লেস। ক্যাটাগরি ও এলাকা অনুযায়ী কর্মী/প্রতিষ্ঠান খোঁজা, হোম বা দোকান সেবা নির্বাচন, প্রোফাইল দেখা, কোটেশন চাওয়া, বুকিং ও কাজের অগ্রগতি অনুসরণ, নোটিশ পড়া, AI সহকারী ব্যবহার এবং অভিযোগ টিকেট জমা দেওয়ার সুবিধা রয়েছে।</p><p className="mt-2 text-xs text-[#C7DFD4]">লোকেশন নির্বাচন: বিভাগ → জেলা → উপজেলা/থানা/সিটি কর্পোরেশন → ইউনিয়ন/পৌরসভা/ওয়ার্ড → গ্রাম। নিরাপত্তার জন্য OTP ব্যবহার হয় না; মোবাইল ও পাসওয়ার্ড ব্যবহার করুন। লাইভ লোকেশন কেবল সেবাদাতার সম্মতিতে শেয়ার হয়।</p></section>\n      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Submit Ticket */}
       <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-2.5">
@@ -226,6 +226,7 @@ type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creato
             ))
           )}
         </div>
+      </div>
       </div>
     </div>
   );

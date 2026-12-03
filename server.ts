@@ -935,6 +935,7 @@ export function createApp() {
       displayName,
       ownerName,
       phone,
+      altPhone,
       categoryIds,
       serviceMode,
       locationId,
@@ -998,6 +999,7 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
+      altPhone: (() => { if (typeof altPhone !== 'string' || !altPhone.trim()) return undefined; const parsed = normalizeBdPhone(altPhone); if (!parsed.valid || !parsed.normalized) throw new Error(parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।'); if (parsed.normalized === phoneRes.normalized) throw new Error('প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।'); return parsed.normalized; })(),
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { ComplaintTicket, UserAccount } from '../lib/types';
 
-export function SupportCenter({ currentUser }: { currentUser: UserAccount | null }) {
+type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string };\nexport function SupportCenter({ currentUser, siteConfig }: { currentUser: UserAccount | null; siteConfig?: PublicCreatorConfig }) {\n  const creator = { creatorName: 'এস এম মফিজুর রহমান', creatorTitle: 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: '০১৮১৬৮৮৩৩৮৫', creatorAddress: 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: '', appLogoUrl: '/assets/aistudio/Charu_Logo_bb9943f1.jpeg', ...(siteConfig || {}) };\n  const phone = creator.creatorPhone.replace(/[^0-9]/g, '').replace(/^0/, '88');\n  const whatsapp = phone.startsWith('88') ? phone : '88' + phone;
   const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.phoneNormalized || '');
   const [subject, setSubject] = useState('');

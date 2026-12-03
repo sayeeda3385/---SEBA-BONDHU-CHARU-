@@ -104,6 +104,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   const db = getDb();
   const pathName = req.path;
   const moduleForPath = pathName.startsWith('/api/admin/analytics') ? 'analytics'
+    : pathName.startsWith('/api/admin/branches') ? 'branches'
     : pathName.startsWith('/api/admin/providers') || pathName.startsWith('/api/admin/workers') ? 'providers'
     : pathName.startsWith('/api/admin/reviews') ? 'reviews'
     : pathName.startsWith('/api/admin/categories') ? 'categories'
@@ -2369,6 +2370,27 @@ export function createApp() {
     p.updatedAt=new Date().toISOString();
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_UPDATED',entity:'provider_profile',entityId:p.id,summary:`Updated provider/shop ${p.displayName}`});
     res.json({provider:p});
+  });
+
+  app.put('/api/admin/branches/:providerId', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const provider = db.providers.find(item=>item.id===req.params.providerId && item.entityKind==='shop');
+    if (!provider) return res.status(404).json({ error:'প্রতিষ্ঠান পাওয়া যায়নি।' });
+    const branches = req.body?.branches;
+    const staffNames = req.body?.staffNames;
+    if (!Array.isArray(branches) || branches.length > 30) return res.status(400).json({ error:'সর্বোচ্চ ৩০টি শাখা যোগ করা যাবে।' });
+    const cleanBranches = [];
+    for (const branch of branches) {
+      const location = db.locations.find(item=>item.id===branch?.locationId && item.status==='active');
+      const lat = Number(branch?.lat); const lng = Number(branch?.lng);
+      if (!branch || typeof branch.id!=='string' || typeof branch.name!=='string' || branch.name.trim().length<2 || typeof branch.address!=='string' || branch.address.trim().length<5 || !location || !Number.isFinite(lat) || !Number.isFinite(lng) || lat<20.5 || lat>26.8 || lng<88 || lng>93 || lat===0 || lng===0) return res.status(400).json({ error:'প্রতিটি শাখার নাম, ঠিকানা, সক্রিয় লোকেশন এবং বৈধ বাংলাদেশ স্থানাঙ্ক প্রয়োজন।' });
+      cleanBranches.push({ id:branch.id.slice(0,80), name:branch.name.trim().slice(0,120), address:branch.address.trim().slice(0,500), locationId:location.id, openingHours:String(branch.openingHours||'').slice(0,160), lat, lng });
+    }
+    provider.branches = cleanBranches;
+    if (Array.isArray(staffNames)) provider.staffNames = [...new Set(staffNames.filter((name:unknown)=>typeof name==='string').map((name:string)=>name.trim()).filter(Boolean).map((name:string)=>name.slice(0,120)))].slice(0,100);
+    provider.updatedAt = new Date().toISOString();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'PROVIDER_BRANCHES_UPDATED', entity:'provider_profile', entityId:provider.id, summary:`Updated ${cleanBranches.length} branch(es) and service team for ${provider.displayName}.` });
+    res.json({ provider });
   });
 
   app.post('/api/admin/workers/:id/reviewer', requireAdmin, (req: AuthedRequest, res) => {

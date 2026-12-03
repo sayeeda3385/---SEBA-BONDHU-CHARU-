@@ -169,7 +169,7 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
 
 export function createApp() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '25mb' }));
   app.use((_req, res, next) => {
     const sendJson = res.json.bind(res);
     res.json = ((body: unknown) => {

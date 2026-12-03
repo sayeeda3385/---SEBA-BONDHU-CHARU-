@@ -532,6 +532,7 @@ export const api = {
   adminNotifications: () => requestJson<{ items: AdminNotification[]; unreadCount: number }>('/api/admin/notifications'),
   adminMarkNotificationsRead: (ids: string[]) => requestJson<{ok:boolean}>('/api/admin/notifications/read',{method:'POST',body:JSON.stringify({ids})}),
   adminAiStatus: () => requestJson<{keyConfigured:boolean;model:string;fallbackModel:string;enabled:boolean;dailyBudgetTokens:number;tokensUsedToday:number}>('/api/admin/ai/status'),
+  adminCreateBackup: () => requestJson<{ok:boolean;backup:{revision:number;createdAt:string}}>('/api/admin/backups/create',{method:'POST'}),
   adminExportBackup: async () => {
     const headers = new Headers();
     if (accessTokenMemory) headers.set('Authorization', `Bearer ${accessTokenMemory}`);

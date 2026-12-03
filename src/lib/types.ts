@@ -225,6 +225,7 @@ export type BookingStatus =
 
 export interface Quotation {
   id: string;
+  items?: { id: string; label: string; amount: number }[];
   bookingId: string;
   labour: number;
   materials: number;

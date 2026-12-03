@@ -44,7 +44,7 @@ export function MobileBottomNav({
     },
     {
       id: 'support',
-      label: lang === 'bn' ? 'সহায়তা' : 'Support',
+      label: lang === 'bn' ? 'যোগাযোগ' : 'Contact',
       active: activeTab === 'support',
       icon: LifeBuoy,
       onClick: () => onNavigate('support'),

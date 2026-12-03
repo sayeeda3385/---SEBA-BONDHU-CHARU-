@@ -35,8 +35,12 @@ function hasValidCoordinates(point?: { lat: number | null; lng: number | null } 
   );
 }
 
+function hasExactProviderCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile & { lat: number; lng: number } {
+  return Boolean(provider && provider.mapLocationPrecision === 'exact' && hasValidCoordinates(provider));
+}
+
 function buildMapUrl(provider?: ProviderProfile | null, user?: { lat: number; lng: number } | null): string | null {
-  const point = provider ? (hasValidCoordinates(provider) ? provider : null) : hasValidCoordinates(user) ? user : null;
+  const point = provider ? (hasExactProviderCoordinates(provider) ? provider : null) : hasValidCoordinates(user) ? user : null;
   if (!point) return null;
   const span = 0.018;
   const bbox = [point.lng - span, point.lat - span, point.lng + span, point.lat + span].join(',');
@@ -68,9 +72,9 @@ export function ServiceMapView({
   const mapRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
-  const providerHasCoordinates = hasValidCoordinates(focused);
+  const providerHasCoordinates = hasExactProviderCoordinates(focused);
   const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
-  const validProviders = providers.filter((provider) => hasValidCoordinates(provider));
+  const validProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
   const externalPoint = focused ? (providerHasCoordinates ? focused : null) : hasValidCoordinates(userCoords) ? userCoords : null;
   const externalUrl = externalPoint
     ? `https://www.openstreetmap.org/?mlat=${externalPoint.lat}&mlon=${externalPoint.lng}#map=16/${externalPoint.lat}/${externalPoint.lng}`
@@ -134,14 +138,14 @@ export function ServiceMapView({
     tileLayer.addTo(map);
 
     providers.forEach((provider) => {
-      if (!hasValidCoordinates(provider)) return;
+      if (!hasExactProviderCoordinates(provider)) return;
       // Keep the pin on the provider's actual resolved coordinates. Never move pins apart
       // to make overlapping records look distinct: even a small offset is a false location.
       const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
       const category = categories.find((item) => provider.categoryIds.includes(item.id));
       const precision = provider.mapLocationPrecision === 'area'
         ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান'
-        : 'প্রোভাইডারের সংরক্ষিত সঠিক Map Coordinate';
+        : 'প্রোভাইডারের সংরক্ষিত GPS Coordinate (ঠিকানা দিয়ে পুনরায় যাচাই প্রয়োজন)';
       const coordinate = `${provider.lat.toFixed(6)}, ${provider.lng.toFixed(6)}`;
       marker.bindPopup(
         `<strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')}<br/>${safePopupText(provider.addressBn || '')}<br/><small>${precision}<br/>সঠিক Map Coordinate: ${coordinate}</small>`
@@ -256,8 +260,8 @@ export function ServiceMapView({
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {hasCoordinates
-                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান' : 'প্রোভাইডারের Map Coordinate পাওয়া গেছে'
-                    : 'Location Missing — সঠিক Map Coordinate নেই'}
+                    ? provider.mapLocationPrecision === 'area' ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান' : 'সংরক্ষিত GPS Coordinate পাওয়া গেছে'
+                    : 'নির্ভুল GPS পিন নেই — শুধু প্রশাসনিক এলাকার তথ্য আছে'}
                 </div>
               </button>
             );

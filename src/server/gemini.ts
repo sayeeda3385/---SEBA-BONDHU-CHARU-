@@ -228,6 +228,8 @@ export async function runGroundedAiAssistant(params: {
 }): Promise<AiAssistantResult> {
   const message = params.message.trim().slice(0, MAX_MESSAGE_LENGTH);
   const db = getDb();
+  const today = new Date().toISOString().slice(0,10);
+  if (db.systemConfig.aiUsageDate !== today) { db.systemConfig.aiUsageDate = today; db.systemConfig.aiTokensUsedToday = 0; persistDb(); }
 
   if (!message) throw new Error('Please enter a message.');
   if (!db.systemConfig.aiEnabled) {

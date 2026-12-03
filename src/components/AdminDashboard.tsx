@@ -163,7 +163,7 @@ function HeroBannerImagePicker({
       </div>
       <div className="w-full max-w-xl overflow-hidden rounded-xl border border-[#235643] bg-[#081D16] aspect-[16/6]">
         {draft ? (
-          <img src={draft} alt="নতুন হোমপেজ ব্যানারের প্রিভিউ" className="h-full w-full object-cover" />
+          <img src={draft} alt="নতুন হোমপেজ ব্যানারের প্রিভিউ" className="h-full w-full object-contain" />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-[#9CC0B1]">ডিফল্ট ব্যানার ছবি ব্যবহার হচ্ছে</div>
         )}

@@ -650,6 +650,59 @@ export function createApp() {
     res.json({ ok: true });
   });
 
+  // Public geocoding: use only broad locality names, never personal/unit/phone details.
+  const geocodeCache = new Map<string, { items: Array<{ lat: number; lng: number; displayName: string; importance: number }> ; cachedAt: number }>();
+  let lastNominatimRequestAt = 0;
+  app.get('/api/locations/geocode', async (req, res) => {
+    const rawQuery = String(req.query.q || '').trim();
+    if (rawQuery.length < 3 || rawQuery.length > 180) {
+      return res.status(400).json({ error: 'কমপক্ষে ৩ অক্ষরের সাধারণ এলাকার নাম লিখুন।' });
+    }
+    // Remove phone numbers, house/holding numbers and detailed personal address fragments.
+    const broadQuery = rawQuery
+      .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, ' ')
+      .replace(/\\b(?:house|holding|flat|floor|road|বাসা|বাড়ি|বাড়ি|হোল্ডিং|ফ্ল্যাট|রোড|ফোন|মোবাইল)\\b[^,;]*/gi, ' ')
+      .replace(/\\d+/g, ' ')
+      .replace(/[;,]+/g, ' ')
+      .replace(/\\s+/g, ' ')
+      .trim();
+    if (broadQuery.length < 3) {
+      return res.status(400).json({ error: 'শুধু গ্রাম, ইউনিয়ন, উপজেলা বা জেলার নাম দিয়ে খুঁজুন।' });
+    }
+    const cacheKey = normalizeSearchText(broadQuery);
+    const cached = geocodeCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 30 * 24 * 60 * 60 * 1000) {
+      return res.json({ items: cached.items, source: 'cache', attribution: '© OpenStreetMap contributors' });
+    }
+    try {
+      const waitMs = Math.max(0, 1100 - (Date.now() - lastNominatimRequestAt));
+      if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      lastNominatimRequestAt = Date.now();
+      const url = new URL('https://nominatim.openstreetmap.org/search');
+      url.searchParams.set('q', `${broadQuery}, Bangladesh`);
+      url.searchParams.set('format', 'jsonv2');
+      url.searchParams.set('limit', '5');
+      url.searchParams.set('countrycodes', 'bd');
+      url.searchParams.set('addressdetails', '1');
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'SebaBondhuCharu/1.0 (location lookup; contact: support@seba-bondhu-charu.com)', 'Accept-Language': 'bn,en' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return res.status(502).json({ error: 'লোকেশন সার্চ সার্ভিস সাময়িকভাবে পাওয়া যাচ্ছে না।' });
+      const data = await response.json() as Array<{ lat?: string; lon?: string; display_name?: string; importance?: number; address?: { country_code?: string } }>;
+      const items = data
+        .filter((item) => item.address?.country_code === 'bd')
+        .map((item) => ({ lat: Number(item.lat), lng: Number(item.lon), displayName: String(item.display_name || ''), importance: Number(item.importance || 0) }))
+        .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng) && item.lat >= 20.5 && item.lat <= 26.8 && item.lng >= 88 && item.lng <= 93);
+      geocodeCache.set(cacheKey, { items, cachedAt: Date.now() });
+      if (geocodeCache.size > 1000) geocodeCache.delete(geocodeCache.keys().next().value!);
+      res.json({ items, source: 'openstreetmap', attribution: '© OpenStreetMap contributors', requiresConfirmation: true });
+    } catch (error) {
+      console.warn('Geocoding lookup failed:', error);
+      res.status(503).json({ error: 'এই মুহূর্তে ঠিকানা থেকে লোকেশন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।' });
+    }
+  });
+
   // ---------------------------------------------------------------------------
   // BANGLADESH LOCATIONS (Thana vs Upazila separation, Bangla/English search)
   // ---------------------------------------------------------------------------

@@ -220,6 +220,7 @@ export type BookingStatus =
   | 'in_progress'
   | 'completed'
   | 'cancelled'
+  | 'rejected'
   | 'disputed';
 
 export interface Quotation {
@@ -348,6 +349,8 @@ export interface SystemConfig {
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;
   heroImageUrl?: string;
+  moduleEnabled?: Record<string, boolean>;
+  roleModulePermissions?: Partial<Record<UserRole, string[]>>;
 }
 
 export type NoticePriority = 'normal' | 'important' | 'urgent';

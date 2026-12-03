@@ -883,12 +883,21 @@ export function createApp() {
         if (maxPrice > 0 && p.baseRate > maxPrice) return false;
         if (areaLocation && !isProviderInLocationScope(p, areaLocation)) return false;
         if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
-        if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
-          if (refLat === null || refLng === null) return false;
-          const resolved = resolveProviderMapCoordinates(p, db.locations);
-          if (resolved.lat === null || resolved.lng === null) return false;
-          const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
-          if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
+        if (selectedLocation) {
+          // A selected upazila (or any child location carrying its upazilaId)
+          // is a hard administrative boundary. Nearby radius must never leak
+          // providers from another upazila into this result set.
+          const selectedUpazilaId = selectedLocation.type === 'upazila'
+            ? selectedLocation.id
+            : selectedLocation.upazilaId;
+          if (selectedUpazilaId && p.upazilaId !== selectedUpazilaId) return false;
+          if (!isProviderInLocationScope(p, selectedLocation)) {
+            if (refLat === null || refLng === null) return false;
+            const resolved = resolveProviderMapCoordinates(p, db.locations);
+            if (resolved.lat === null || resolved.lng === null) return false;
+            const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
+            if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
+          }
         }
         if (q) {
           const catNames = db.categories

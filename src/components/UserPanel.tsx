@@ -63,6 +63,7 @@ export function UserPanel({
   const [displayName, setDisplayName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [altPhone, setAltPhone] = useState('');
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
@@ -125,6 +126,7 @@ export function UserPanel({
     setDisplayName('');
     setOwnerName('');
     setPhone('');
+    setAltPhone('');
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
@@ -145,6 +147,7 @@ export function UserPanel({
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
+    setAltPhone(item.altPhone || '');
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
@@ -189,6 +192,7 @@ export function UserPanel({
           displayName,
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : { ownerName: '' }),
           phone,
+          altPhone: altPhone.trim() || undefined,
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
@@ -564,6 +568,10 @@ export function UserPanel({
                 placeholder="017XXXXXXXX"
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
               />
+            </div>
+            <div>
+              <label htmlFor="comm-alt-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিকল্প মোবাইল নম্বর (ঐচ্ছিক)</label>
+              <input id="comm-alt-phone" type="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder="018XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" />
             </div>
 
             <div>

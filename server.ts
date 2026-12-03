@@ -1480,6 +1480,8 @@ export function createApp() {
     if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) {
       return res.status(400).json({ error: 'ভবিষ্যতের বৈধ তারিখ ও সময় নির্বাচন করুন।' });
     }
+    if ((requestedLat !== undefined || requestedLng !== undefined) && (!Number.isFinite(Number(requestedLat)) || !Number.isFinite(Number(requestedLng)) || Number(requestedLat) < 20.5 || Number(requestedLat) > 26.8 || Number(requestedLng) < 88 || Number(requestedLng) > 93)) return res.status(400).json({ error: 'ম্যাপ থেকে বৈধ বাংলাদেশি GPS অবস্থান নির্বাচন করুন।' });
+
     if (!description || String(description).trim().length < 5) {
       return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
     }

@@ -2061,7 +2061,7 @@ export function createApp() {
     if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, email, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, mapLat, mapLng } = req.body || {};
+    const { fullName, phone, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, mapLat, mapLng } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
     const phoneResult = normalizeBdPhone(String(phone || ''));
     if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
@@ -2075,6 +2075,8 @@ export function createApp() {
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
+    if (locationId && !db.locations.some(location => location.id === locationId)) return res.status(400).json({ error: 'প্রধান লোকেশনটি পাওয়া যায়নি।' });
+    target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
     target.divisionId = divisionId || null; target.districtId = districtId || null; target.upazilaId = upazilaId || null;
     target.policeStationId = policeStationId || null; target.policeStationName = typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '';
     target.municipalityId = municipalityId || null; target.cityCorporationId = cityCorporationId || null; target.unionOrAreaId = unionOrAreaId || null;

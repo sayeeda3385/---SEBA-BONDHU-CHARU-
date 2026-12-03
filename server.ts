@@ -49,6 +49,9 @@ import {
   verifyPassword,
   initializePersistentStore,
   flushPersistentStore,
+  backupCurrentDatabaseState,
+  replaceDatabaseState,
+  type DatabaseState,
 } from './src/server/store';
 
 dotenv.config();
@@ -97,6 +100,25 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   }
   if (!isAdminRole(ctx.role)) {
     return res.status(403).json({ error: 'Admin privileges required.' });
+  }
+  const db = getDb();
+  const pathName = req.path;
+  const moduleForPath = pathName.startsWith('/api/admin/analytics') ? 'analytics'
+    : pathName.startsWith('/api/admin/providers') || pathName.startsWith('/api/admin/workers') ? 'providers'
+    : pathName.startsWith('/api/admin/reviews') ? 'reviews'
+    : pathName.startsWith('/api/admin/categories') ? 'categories'
+    : pathName.startsWith('/api/admin/locations') ? 'locations'
+    : pathName.startsWith('/api/admin/users') || pathName.startsWith('/api/admin/admins') ? 'users'
+    : pathName.startsWith('/api/admin/complaints') ? 'complaints'
+    : pathName.startsWith('/api/admin/audit-logs') ? 'audit'
+    : pathName.startsWith('/api/admin/notifications') ? 'notifications'
+    : pathName.startsWith('/api/admin/backups') ? 'backup'
+    : pathName.startsWith('/api/admin/ai') ? 'ai'
+    : 'overview';
+  if (db.systemConfig.moduleEnabled?.[moduleForPath] === false) return res.status(403).json({ error: 'এই মডিউলটি বর্তমানে Super Admin দ্বারা বন্ধ রাখা হয়েছে।' });
+  const allowedModules = db.systemConfig.roleModulePermissions?.[ctx.role];
+  if (Array.isArray(allowedModules) && !allowedModules.includes(moduleForPath) && ctx.role !== 'super_admin') {
+    return res.status(403).json({ error: 'এই মডিউল ব্যবহারের অনুমতি আপনার নেই।' });
   }
   req.authUser = ctx;
   next();
@@ -1391,6 +1413,22 @@ export function createApp() {
     res.json({ booking });
   });
 
+  app.post('/api/bookings/:id/reschedule', requireAuth, (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    const { scheduledDate, scheduledTime, note } = req.body || {};
+    if (typeof scheduledDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) || typeof scheduledTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduledTime)) return res.status(400).json({ error:'সঠিক নতুন তারিখ ও সময় নির্বাচন করুন।' });
+    const db = getDb();
+    const booking = db.bookings.find(b=>b.id===req.params.id);
+    if (!booking) return res.status(404).json({ error:'Booking not found.' });
+    const provider = db.providers.find(p=>p.id===booking.providerId);
+    if (booking.customerId !== auth.userId && provider?.userId !== auth.userId && !isAdminRole(auth.role)) return res.status(403).json({ error:'Access denied.' });
+    if (['completed','cancelled','rejected'].includes(booking.status)) return res.status(400).json({ error:'সম্পন্ন/বাতিল বুকিংয়ের সময় পরিবর্তন করা যাবে না।' });
+    const oldDate = booking.scheduledDate; const oldTime = booking.scheduledTime; const now = new Date().toISOString();
+    booking.scheduledDate = scheduledDate; booking.scheduledTime = scheduledTime; booking.updatedAt = now;
+    booking.statusHistory.push({ oldStatus:booking.status, newStatus:booking.status, actorId:auth.userId, actorName:auth.fullName, note:String(note || `সময় পুনর্নির্ধারণ: ${oldDate} ${oldTime} → ${scheduledDate} ${scheduledTime}`).slice(0,500), timestamp:now });
+    persistDb(); res.json({ booking });
+  });
+
   app.post('/api/bookings/:id/status', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { status, note } = req.body || {};
@@ -1714,6 +1752,42 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // GEMINI AI ASSISTANT (Server-Side Only, Grounded in Real DB)
   // ---------------------------------------------------------------------------
+  app.get('/api/admin/notifications', requireAdmin, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const items: Array<{id:string;type:'booking'|'message'|'complaint'|'review';title:string;body:string;createdAt:string;entityId:string;read:false}> = [];
+    for (const booking of db.bookings) {
+      items.push({ id:`booking-${booking.id}`, type:'booking', title:'নতুন/আপডেট হওয়া বুকিং', body:`${booking.customerName} — ${booking.providerName} · ${booking.status}`, createdAt:booking.updatedAt || booking.createdAt, entityId:booking.id, read:false });
+    }
+    for (const message of db.messages) items.push({ id:`message-${message.id}`, type:'message', title:'নতুন বার্তা', body:`${message.senderName}: ${message.message.slice(0,120)}`, createdAt:message.createdAt, entityId:message.bookingId, read:false });
+    for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.createdAt || ticket.createdAt, entityId:ticket.id, read:false });
+    for (const review of db.reviews) items.push({ id:`review-${review.id}`, type:'review', title:'নতুন রিভিউ', body:`${review.customerName} · ${review.rating}/5`, createdAt:review.createdAt, entityId:review.id, read:false });
+    items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    res.json({ items:items.slice(0,200), unreadCount:items.length });
+  });
+
+  app.get('/api/admin/backups/export', requireAdmin, async (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'পূর্ণ ডেটাবেস ব্যাকআপ কেবল Super Admin নিতে পারবেন।' });
+    await flushPersistentStore();
+    const db = getDb();
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    res.setHeader('Content-Disposition',`attachment; filename="seba-bondhu-charu-preview-backup-${new Date().toISOString().slice(0,10)}.json"`);
+    res.json({ format:'seba-bondhu-charu-backup-v1', createdAt:new Date().toISOString(), state:db });
+  });
+
+  app.post('/api/admin/backups/restore', requireAdmin, async (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'Backup restore কেবল Super Admin করতে পারবেন।' });
+    if (req.body?.confirmation !== 'RESTORE SEBA PREVIEW') return res.status(400).json({ error:'নিরাপত্তার জন্য RESTORE SEBA PREVIEW লিখে নিশ্চিত করুন।' });
+    const incoming = req.body?.backup?.state as DatabaseState | undefined;
+    if (!incoming || !Array.isArray(incoming.users) || !Array.isArray(incoming.locations) || !Array.isArray(incoming.providers) || !Array.isArray(incoming.bookings) || !Array.isArray(incoming.sessions) || !incoming.systemConfig) return res.status(400).json({ error:'Backup file-এর কাঠামো সঠিক নয়।' });
+    if (incoming.users.length > 100000 || incoming.providers.length > 100000 || incoming.bookings.length > 500000 || incoming.locations.length > 100000) return res.status(413).json({ error:'Backup file-এর রেকর্ড সীমা অতিক্রম করেছে।' });
+    await backupCurrentDatabaseState('pre-restore-automatic-safety-backup');
+    replaceDatabaseState(incoming);
+    await flushPersistentStore();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'DATABASE_RESTORED', entity:'database', entityId:'preview', summary:'Super Admin restored a validated SEBA Preview backup after an automatic safety backup.' });
+    await flushPersistentStore();
+    res.json({ ok:true, message:'Backup restore সম্পন্ন হয়েছে। Restore-এর আগের ডেটার নিরাপত্তা ব্যাকআপও তৈরি হয়েছে।' });
+  });
+
   app.post('/api/ai/chat', async (req, res) => {
     try {
       const { message, history } = req.body || {};
@@ -1723,6 +1797,8 @@ export function createApp() {
       if (history !== undefined && (!Array.isArray(history) || history.length > 30)) {
         return res.status(400).json({ error: 'Conversation history is too long.' });
       }
+      const db = getDb();
+      if (!db.systemConfig.aiEnabled) return res.status(503).json({ error:'AI সহকারী বর্তমানে বন্ধ আছে।' });
       const result = await runGroundedAiAssistant({ message: message.trim(), history });
       res.json(result);
     } catch (err: unknown) {
@@ -2548,8 +2624,30 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, contactSharingPolicy, cancellationPolicyNote, heroImageUrl } = req.body || {};
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
+    if (aiDailyBudgetTokens !== undefined) {
+      const budget = Number(aiDailyBudgetTokens);
+      if (!Number.isInteger(budget) || budget < 1000 || budget > 5000000) return res.status(400).json({ error: 'AI দৈনিক বাজেট ১,০০০ থেকে ৫০,০০,০০০ টোকেনের মধ্যে হতে হবে।' });
+      db.systemConfig.aiDailyBudgetTokens = budget;
+    }
+    if (moduleEnabled !== undefined || roleModulePermissions !== undefined) {
+      if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Module access ও role permission পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
+      const allowedModuleIds = ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai'];
+      if (moduleEnabled && typeof moduleEnabled === 'object' && !Array.isArray(moduleEnabled)) {
+        const clean: Record<string, boolean> = {};
+        for (const id of allowedModuleIds) if (typeof moduleEnabled[id] === 'boolean') clean[id] = moduleEnabled[id];
+        db.systemConfig.moduleEnabled = { ...(db.systemConfig.moduleEnabled || {}), ...clean };
+      }
+      if (roleModulePermissions && typeof roleModulePermissions === 'object' && !Array.isArray(roleModulePermissions)) {
+        const clean: Record<string, string[]> = {};
+        for (const role of ['admin','super_admin'] as const) {
+          const list = roleModulePermissions[role];
+          if (Array.isArray(list)) clean[role] = [...new Set(list.filter((id: unknown) => typeof id === 'string' && allowedModuleIds.includes(id)))];
+        }
+        db.systemConfig.roleModulePermissions = { ...(db.systemConfig.roleModulePermissions || {}), ...clean };
+      }
+    }
     if (
       contactSharingPolicy === 'after_acceptance' ||
       contactSharingPolicy === 'always_masked' ||

@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, Download, MessageSquare, Send, Star, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { calculateQuotationTotal } from '../lib/domain';
 import type { Booking, BookingStatus, ConversationMessage, ComplaintTicket, UserAccount } from '../lib/types';
@@ -59,6 +59,10 @@ export function BookingWorkspace({
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('');
   const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [liveLocation, setLiveLocation] = useState<Booking['locationSharing'] | null>(null);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const locationWatchRef = useRef<number | null>(null);
+  const lastLocationSentRef = useRef(0);
 
   const selected = bookings.find((b) => b.id === selectedId) || bookings[0] || null;
 
@@ -67,6 +71,29 @@ export function BookingWorkspace({
       setSelectedId(bookings[0].id);
     }
   }, [bookings, selectedId]);
+
+  useEffect(() => {
+    if (!selected || !currentUser) { setLiveLocation(null); return; }
+    let cancelled = false;
+    const loadLocation = async () => {
+      try { const result = await api.getBookingLocation(selected.id); if (!cancelled) setLiveLocation(result.locationSharing || null); } catch { if (!cancelled) setLiveLocation(null); }
+    };
+    loadLocation();
+    const timer = window.setInterval(loadLocation, 10000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [selected?.id, currentUser?.id]);
+
+  useEffect(() => {
+    if (locationWatchRef.current !== null) { navigator.geolocation?.clearWatch(locationWatchRef.current); locationWatchRef.current = null; }
+    if (!selected || !liveLocation?.enabled || !isProviderRole || !navigator.geolocation) return;
+    locationWatchRef.current = navigator.geolocation.watchPosition(async (position) => {
+      if (Date.now() - lastLocationSentRef.current < 8000) return;
+      lastLocationSentRef.current = Date.now();
+      try { const result = await api.updateBookingLocation(selected.id, { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy }); setLiveLocation(result.booking.locationSharing || null); }
+      catch (err) { setErrorMsg(err instanceof Error ? err.message : 'লাইভ GPS পাঠানো যায়নি।'); }
+    }, (error) => setErrorMsg(error.code === 1 ? 'লাইভ লোকেশন শেয়ারের জন্য GPS অনুমতি দিন।' : 'GPS অবস্থান পাওয়া যাচ্ছে না।'), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    return () => { if (locationWatchRef.current !== null) navigator.geolocation?.clearWatch(locationWatchRef.current); locationWatchRef.current = null; };
+  }, [selected?.id, liveLocation?.enabled, isProviderRole]);
 
   useEffect(() => {
     if (!selected || !currentUser) return;
@@ -291,6 +318,18 @@ export function BookingWorkspace({
               </div>
 
               {!['completed','cancelled','rejected'].includes(selected.status) && <form className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end rounded-xl border border-[#235643] bg-[#081D16] p-3" onSubmit={async e=>{e.preventDefault();setRescheduleBusy(true);setErrorMsg('');setFeedbackMsg('');try{await api.rescheduleBooking(selected.id,rescheduleDate,rescheduleTime,'গ্রাহক/সেবাদাতা বুকিংয়ের সময় পুনর্নির্ধারণ করেছেন');setFeedbackMsg('বুকিংয়ের নতুন তারিখ ও সময় সংরক্ষণ হয়েছে।');onRefresh();}catch(err){setErrorMsg(err instanceof Error?err.message:'সময় পুনর্নির্ধারণ ব্যর্থ হয়েছে।');}finally{setRescheduleBusy(false);}}}><label className="text-xs text-[#9CC0B1]">তারিখ<input type="date" value={rescheduleDate} onChange={e=>setRescheduleDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#235643] bg-[#0D261D] px-3 py-2 text-sm text-white"/></label><label className="text-xs text-[#9CC0B1]">সময়<input type="time" value={rescheduleTime} onChange={e=>setRescheduleTime(e.target.value)} className="mt-1 w-full rounded-lg border border-[#235643] bg-[#0D261D] px-3 py-2 text-sm text-white"/></label><button type="submit" disabled={rescheduleBusy||!rescheduleDate||!rescheduleTime} className="rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-bold text-[#05241B] disabled:opacity-40">{rescheduleBusy?'সংরক্ষণ হচ্ছে…':'সময় পুনর্নির্ধারণ'}</button></form>}
+              <section className="rounded-xl border border-cyan-500/30 bg-[#081D16] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h4 className="text-sm font-bold text-cyan-200">সেবাদাতার লাইভ লোকেশন</h4><p className="text-[11px] text-[#9CC0B1]">শুধু এই বুকিংয়ের গ্রাহক ও নির্ধারিত সেবাদাতা দেখতে পারবেন।</p></div>
+                  {isProviderRole && ['accepted','confirmed','in_progress'].includes(selected.status) && <button type="button" disabled={locationBusy} onClick={async()=>{setLocationBusy(true);setErrorMsg('');try{if(liveLocation?.enabled){await api.stopBookingLocationSharing(selected.id);setLiveLocation({enabled:false});}else{await api.startBookingLocationSharing(selected.id);setLiveLocation({enabled:true,consentAt:new Date().toISOString()});setFeedbackMsg('লাইভ লোকেশন শেয়ার চালু হয়েছে। এই পেজ খোলা ও GPS অনুমতি চালু রাখুন।');}}catch(err){setErrorMsg(err instanceof Error?err.message:'লোকেশন শেয়ার পরিবর্তন করা যায়নি।');}finally{setLocationBusy(false);}}} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{locationBusy?'অপেক্ষা করুন…':liveLocation?.enabled?'লোকেশন শেয়ার বন্ধ করুন':'নিজের লাইভ লোকেশন শেয়ার করুন'}</button>}
+                </div>
+                {liveLocation?.enabled && liveLocation.lat !== undefined && liveLocation.lng !== undefined ? <div className="space-y-2 text-xs text-emerald-200">
+                  <p>সর্বশেষ GPS: {liveLocation.lat.toFixed(6)}, {liveLocation.lng.toFixed(6)} {liveLocation.accuracy ? `(±${Math.round(liveLocation.accuracy)} মিটার)` : ''}</p>
+                  <p className="text-[#A9C9BC]">{liveLocation.updatedAt ? `আপডেট: ${new Date(liveLocation.updatedAt).toLocaleString('bn-BD')}` : 'লোকেশন পাওয়া যাচ্ছে…'}{liveLocation.stale?' · সর্বশেষ অবস্থান পুরোনো হতে পারে':''}</p>
+                  <a className="inline-flex rounded-lg border border-cyan-500/40 px-3 py-2 text-cyan-200" href={`https://www.openstreetmap.org/?mlat=${liveLocation.lat}&mlon=${liveLocation.lng}#map=18/${liveLocation.lat}/${liveLocation.lng}`} target="_blank" rel="noreferrer">লাইভ অবস্থান ম্যাপে দেখুন</a>
+                </div> : <p className="text-xs text-[#9CC0B1]">{liveLocation?.enabled?'সেবাদাতার GPS অবস্থান পাওয়ার অপেক্ষায়…':'সেবাদাতা সম্মতি দিয়ে লোকেশন শেয়ার শুরু করলে এখানে দেখা যাবে।'}</p>}
+              </section>
+
               <div className="text-sm text-[#D6EAE1] bg-[#081D16] p-4 rounded-xl border border-[#1B4636]">
                 <div className="text-xs font-semibold text-[#8BB3A3] mb-1">কাজের বিবরণ</div>
                 {selected.description}

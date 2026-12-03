@@ -7,7 +7,7 @@ type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creato
 export function SupportCenter({ currentUser, siteConfig }: { currentUser: UserAccount | null; siteConfig?: PublicCreatorConfig }) {
   const creator = { creatorName: 'এস এম মফিজুর রহমান', creatorTitle: 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: '০১৮১৬৮৮৩৩৮৫', creatorAddress: 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: '', appLogoUrl: '/assets/aistudio/Charu_Logo_bb9943f1.jpeg', ...(siteConfig || {}) };
   const creatorCallPhone = creator.creatorPhone.replace(/[^0-9]/g, '').replace(/^0/, '88');
-  const whatsapp = phone.startsWith('88') ? phone : '88' + phone;
+  const whatsapp = creatorCallPhone.startsWith('88') ? creatorCallPhone : '88' + creatorCallPhone;
   const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.phoneNormalized || '');
   const [subject, setSubject] = useState('');

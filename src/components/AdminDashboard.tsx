@@ -281,6 +281,14 @@ export function AdminDashboard({
   const [geocodeCandidates,setGeocodeCandidates]=useState<Array<{lat:number;lng:number;displayName:string;importance:number}>>([]);
   const [geocodeBusy,setGeocodeBusy]=useState(false);
   const [geocodeQuery,setGeocodeQuery]=useState('');
+  const [mapPickerOpen,setMapPickerOpen]=useState(false);
+  const [mapPickerReady,setMapPickerReady]=useState(false);
+  const [mapPickerError,setMapPickerError]=useState('');
+  const mapPickerElementRef=useRef<HTMLDivElement|null>(null);
+  const mapPickerInstanceRef=useRef<any>(null);
+  const mapPickerMarkerRef=useRef<any>(null);
+  const [mapPickerPoint,setMapPickerPoint]=useState<{lat:number;lng:number}|null>(null);
+
 
   const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
@@ -525,6 +533,46 @@ export function AdminDashboard({
   function handleChooseGeocodeCandidate(item:{lat:number;lng:number;displayName:string;importance:number}){
     setProviderDraft(d=>({...d,mapLat:String(item.lat),mapLng:String(item.lng)}));
     setNotice('সম্ভাব্য অবস্থান বসানো হয়েছে। এটি এলাকার আনুমানিক ফল—প্রকৃত দোকান/বাড়ির অবস্থান মানচিত্রে যাচাই করে তারপর সংরক্ষণ করুন।');
+  }
+
+  useEffect(()=>{
+    if(!mapPickerOpen||!mapPickerElementRef.current)return;
+    let cancelled=false;
+    const setup=()=>{
+      if(cancelled||!window.L||!mapPickerElementRef.current)return;
+      const L=window.L;
+      if(mapPickerInstanceRef.current){mapPickerInstanceRef.current.remove();mapPickerInstanceRef.current=null;}
+      const initialLat=mapPickerPoint?.lat??(Number(providerDraft.mapLat)||22.3);
+      const initialLng=mapPickerPoint?.lng??(Number(providerDraft.mapLng)||91.8);
+      const map=L.map(mapPickerElementRef.current,{scrollWheelZoom:true}).setView([initialLat,initialLng],mapPickerPoint||providerDraft.mapLat?16:11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+      const marker=L.marker([initialLat,initialLng],{draggable:true}).addTo(map);
+      const update=(point:any)=>setMapPickerPoint({lat:Number(point.lat.toFixed(7)),lng:Number(point.lng.toFixed(7))});
+      map.on('click',(event:any)=>{marker.setLatLng(event.latlng);update(event.latlng);});
+      marker.on('dragend',()=>update(marker.getLatLng()));
+      mapPickerInstanceRef.current=map;mapPickerMarkerRef.current=marker;
+      setMapPickerPoint({lat:Number(initialLat.toFixed(7)),lng:Number(initialLng.toFixed(7))});
+      setMapPickerReady(true);setMapPickerError('');
+      setTimeout(()=>map.invalidateSize(),120);
+    };
+    const load=()=>{
+      if(window.L){setup();return;}
+      const existing=document.querySelector('script[data-seba-leaflet]');
+      const onReady=()=>setup();
+      if(existing){existing.addEventListener('load',onReady,{once:true});return;}
+      if(!document.querySelector('link[data-seba-leaflet]')){
+        const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';css.dataset.sebaLeaflet='1';document.head.appendChild(css);
+      }
+      const script=document.createElement('script');script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';script.async=true;script.dataset.sebaLeaflet='1';script.onload=onReady;script.onerror=()=>setMapPickerError('ম্যাপ লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');document.body.appendChild(script);
+    };
+    load();
+    return()=>{cancelled=true;if(mapPickerInstanceRef.current){mapPickerInstanceRef.current.remove();mapPickerInstanceRef.current=null;}setMapPickerReady(false);};
+  },[mapPickerOpen]);
+  function confirmMapPickerPoint(){
+    if(!mapPickerPoint)return;
+    setProviderDraft(d=>({...d,mapLat:String(mapPickerPoint.lat),mapLng:String(mapPickerPoint.lng)}));
+    setMapPickerOpen(false);
+    setNotice('ম্যাপ থেকে আপনার নির্বাচিত GPS বসানো হয়েছে। পিনটি বাড়ি/দোকানের সঠিক স্থানে আছে কি না নিশ্চিত করে তথ্য সংরক্ষণ করুন।');
   }
   async function handleSaveProviderEdit(e:React.FormEvent){
     e.preventDefault(); if(!editingProvider)return;
@@ -2204,6 +2252,19 @@ export function AdminDashboard({
                         <button type="button" disabled={geocodeBusy} onClick={handleFindProviderMapLocation} className="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs font-semibold disabled:opacity-50">{geocodeBusy?'খোঁজা হচ্ছে…':'ঠিকানা থেকে সম্ভাব্য GPS খুঁজুন'}</button>
                         <span className="text-[11px] text-[#C7DFD4] self-center">অনুসন্ধান: {geocodeQuery||'ঠিকানার প্রশাসনিক অংশ'}</span>
                       </div>
+
+                      <button type="button" onClick={()=>{setMapPickerPoint(null);setMapPickerOpen(true);}} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold">ম্যাপ খুলে সরাসরি পিন বসান / সঠিক GPS নির্বাচন করুন</button>
+                      {mapPickerOpen&&<div className="fixed inset-0 z-[120] bg-black/80 p-3 sm:p-6 flex items-center justify-center">
+                        <div className="w-full max-w-4xl rounded-xl border border-emerald-500 bg-[#081D16] p-3 space-y-3">
+                          <div className="flex items-center justify-between gap-2"><h3 className="text-white font-bold">ম্যাপ থেকে সঠিক অবস্থান নির্বাচন</h3><button type="button" onClick={()=>setMapPickerOpen(false)} className="px-3 py-1 rounded border border-white/30 text-white">বন্ধ</button></div>
+                          <p className="text-xs text-[#C7DFD4]">ম্যাপে বাড়ি/দোকানের সঠিক জায়গায় ট্যাপ করুন, অথবা পিনটি ধরে টেনে সঠিক স্থানে বসান।</p>
+                          <div ref={mapPickerElementRef} className="w-full h-[55vh] min-h-[300px] rounded-lg overflow-hidden bg-[#18382B]"/>
+                          {mapPickerError&&<p className="text-sm text-red-300">{mapPickerError}</p>}
+                          {mapPickerPoint&&<p className="text-xs text-emerald-200">নির্বাচিত GPS: {mapPickerPoint.lat.toFixed(7)}, {mapPickerPoint.lng.toFixed(7)}</p>}
+                          <div className="flex flex-wrap justify-between gap-2"><button type="button" onClick={()=>{if(mapPickerInstanceRef.current&&mapPickerMarkerRef.current){const p=mapPickerMarkerRef.current.getLatLng();mapPickerInstanceRef.current.setView(p,17);}}} className="px-3 py-2 rounded border border-[#54836F] text-white text-xs">পিনের কাছে জুম</button><button type="button" disabled={!mapPickerReady||!mapPickerPoint} onClick={confirmMapPickerPoint} className="px-4 py-2 rounded bg-emerald-600 text-white text-sm font-bold disabled:opacity-50">এই GPS নির্বাচন করুন</button></div>
+                          <p className="text-[10px] text-[#A9C9BC]">ম্যাপ: © OpenStreetMap contributors</p>
+                        </div>
+                      </div>}
                       {geocodeCandidates.length>0&&<div className="space-y-2 rounded-lg border border-cyan-500/30 p-2">
                         <p className="text-xs font-semibold text-cyan-200">সম্ভাব্য অবস্থান — সঠিকটি যাচাই করে নির্বাচন করুন</p>
                         {geocodeCandidates.map((item,index)=><button type="button" key={index} onClick={()=>handleChooseGeocodeCandidate(item)} className="w-full text-left rounded-lg border border-[#376B58] p-2 text-xs text-white hover:bg-[#173D2D]">

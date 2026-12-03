@@ -1942,6 +1942,7 @@ export function createApp() {
     target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'USER_PROFILE_UPDATED', entity:'user', entityId:target.id, summary:`Updated profile details for ${target.fullName}` });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 

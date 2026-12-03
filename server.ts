@@ -1432,6 +1432,8 @@ export function createApp() {
       serviceMode,
       requestedLocationId,
       requestedAddress,
+      requestedLat,
+      requestedLng,
       landmark,
       selectedBranchId,
       scheduledDate,
@@ -1496,6 +1498,8 @@ export function createApp() {
         serviceMode === 'shop'
           ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
           : String(requestedAddress).trim(),
+      requestedLat: serviceMode === 'home' && Number.isFinite(Number(requestedLat)) ? Number(requestedLat) : undefined,
+      requestedLng: serviceMode === 'home' && Number.isFinite(Number(requestedLng)) ? Number(requestedLng) : undefined,
       landmark: landmark ? String(landmark).trim() : undefined,
       selectedBranchId: selectedBranchId || undefined,
       scheduledDate: String(scheduledDate),

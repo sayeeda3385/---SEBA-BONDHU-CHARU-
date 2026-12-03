@@ -941,6 +941,8 @@ export function createApp() {
       locationId,
       divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName,
       addressBn,
+      mapLat,
+      mapLng,
       baseRate,
       skills,
       travelFeeBase,
@@ -995,6 +997,12 @@ export function createApp() {
             .map((s) => s.trim())
             .filter(Boolean)
         : [];
+    const exactGps = mapLat !== undefined || mapLng !== undefined;
+    const parsedLat = Number(mapLat);
+    const parsedLng = Number(mapLng);
+    if (exactGps && (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || parsedLat < 20.5 || parsedLat > 26.8 || parsedLng < 88 || parsedLng > 93 || parsedLat === 0 || parsedLng === 0)) {
+      return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+    }
 
     const newProvider: ProviderProfile = {
       id: `prv-${crypto.randomUUID().slice(0, 8)}`,
@@ -1035,9 +1043,9 @@ export function createApp() {
           ? addressBn.trim().slice(0, 220)
           : loc?.nameBn || 'বাংলাদেশ',
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
-      lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
-      mapLocationPrecision: loc ? 'area' : undefined,
+      lat: exactGps ? parsedLat : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+      lng: exactGps ? parsedLng : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+      mapLocationPrecision: exactGps ? 'exact' : loc ? 'area' : undefined,
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
@@ -1214,8 +1222,8 @@ export function createApp() {
     // Precise map coordinates are an Admin-only correction. Empty values clear
     // the manual pin so the verified address hierarchy can provide an area pin.
     if (mapLat !== undefined || mapLng !== undefined) {
-      if (!isAdminRole(auth.role)) {
-        return res.status(403).json({ error: 'Map Coordinate শুধুমাত্র Admin সংশোধন করতে পারবেন।' });
+      if (!isAdminRole(auth.role) && provider.userId !== auth.userId && provider.submittedByUserId !== auth.userId) {
+        return res.status(403).json({ error: 'শুধুমাত্র প্রোফাইলের মালিক, সংযোজনকারী বা Admin Map Coordinate সংশোধন করতে পারবেন।' });
       }
       const latText = mapLat === null || mapLat === '' ? '' : String(mapLat);
       const lngText = mapLng === null || mapLng === '' ? '' : String(mapLng);

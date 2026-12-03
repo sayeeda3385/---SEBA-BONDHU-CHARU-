@@ -1,6 +1,7 @@
 import {
   Bookmark,
   Building2,
+  Crosshair,
   Edit3,
   KeyRound,
   Plus,
@@ -75,6 +76,8 @@ export function UserPanel({
   const [skillsText, setSkillsText] = useState('');
   const [bioBn, setBioBn] = useState('');
   const [providerImageUrl, setProviderImageUrl] = useState('');
+  const [providerGps, setProviderGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsSaving, setGpsSaving] = useState(false);
   const [submittingProvider, setSubmittingProvider] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -138,11 +141,13 @@ export function UserPanel({
     setSkillsText('');
     setBioBn('');
     setProviderImageUrl('');
+    setProviderGps(null);
   }
 
   async function startEditContribution(item: ProviderProfile) {
     setEditingId(item.id);
     setProviderImageUrl(item.profileImageUrl || '');
+    setProviderGps(item.mapLocationPrecision === 'exact' && item.lat !== null && item.lng !== null ? { lat: item.lat, lng: item.lng } : null);
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');
@@ -198,6 +203,8 @@ export function UserPanel({
           locationId: selectedLocation?.location.id,
           ...(providerAddressParts.divisionId ? providerAddressParts : {}),
           addressBn: fullAddressBn,
+          mapLat: providerGps?.lat,
+          mapLng: providerGps?.lng,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
           openingHours,
@@ -224,6 +231,8 @@ export function UserPanel({
           skills: skillsArr,
           bioBn,
           profileImageUrl: providerImageUrl || undefined,
+          mapLat: providerGps?.lat,
+          mapLng: providerGps?.lng,
         });
         setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান সফটওয়্যারে যুক্ত হয়েছে এবং সার্চে প্রদর্শিত হচ্ছে।');
       }
@@ -235,6 +244,26 @@ export function UserPanel({
     } finally {
       setSubmittingProvider(false);
     }
+  }
+
+  function captureProviderGps() {
+    if (!navigator.geolocation) {
+      setError('এই ব্রাউজারে GPS সমর্থিত নয়।');
+      return;
+    }
+    setGpsSaving(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setProviderGps({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setNotice(`সঠিক GPS লোকেশন নেওয়া হয়েছে (নির্ভুলতা প্রায় ${Math.round(position.coords.accuracy)} মিটার)।`);
+        setGpsSaving(false);
+      },
+      () => {
+        setError('GPS অনুমতি পাওয়া যায়নি। ব্রাউজারের Location permission চালু করুন।');
+        setGpsSaving(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
   }
 
   async function handleDeleteContribution(id: string) {
@@ -631,6 +660,22 @@ export function UserPanel({
                 }}
                 onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}
               />
+              <div className="rounded-xl border border-[#235643] bg-[#081D16] p-3 space-y-2">
+                <button
+                  type="button"
+                  onClick={captureProviderGps}
+                  disabled={gpsSaving}
+                  className="w-full min-h-11 rounded-lg border border-emerald-500/50 bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-200 inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Crosshair className="w-4 h-4" />
+                  {gpsSaving ? 'GPS লোকেশন নেওয়া হচ্ছে...' : 'এই জায়গার সঠিক GPS লোকেশন নিন'}
+                </button>
+                <p className="text-[11px] text-[#9CC0B1]">
+                  {providerGps
+                    ? `সঠিক GPS সংরক্ষিত: ${providerGps.lat.toFixed(6)}, ${providerGps.lng.toFixed(6)}`
+                    : 'GPS না নিলে নির্বাচিত ঠিকানার এলাকার আনুমানিক অবস্থান ম্যাপে দেখানো হবে।'}
+                </p>
+              </div>
             </div>
 
             <div>

@@ -130,6 +130,8 @@ export interface UserAccount {
   postOfficeName?: string;
   postOfficeCode?: string;
   detailedAddress?: string;
+  mapLat?: number | null;
+  mapLng?: number | null;
   startingWage?: number | null;
   savedProviderIds?: string[];
   mustChangePassword?: boolean;

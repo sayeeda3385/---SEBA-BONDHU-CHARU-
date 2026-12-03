@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
   AuditLogEntry,
+  AdminNotification,
   Booking,
   ConversationMessage,
   ComplaintTicket,
@@ -29,6 +30,10 @@ export type AdminSection =
   | 'bookings'
   | 'inbox'
   | 'branches'
+  | 'modules'
+  | 'notifications'
+  | 'backup'
+  | 'ai'
   | 'notices'
   | 'categories'
   | 'providers'
@@ -66,6 +71,15 @@ export function AdminDashboard({
   const [inboxMessageDraft, setInboxMessageDraft] = useState('');
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxSending, setInboxSending] = useState(false);
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
+  const [aiStatus, setAiStatus] = useState<{keyConfigured:boolean;model:string;fallbackModel:string;enabled:boolean;dailyBudgetTokens:number;tokensUsedToday:number}|null>(null);
+  const [backupFile, setBackupFile] = useState<File|null>(null);
+  const [restoreConfirmation, setRestoreConfirmation] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [branchEditorProviderId, setBranchEditorProviderId] = useState('');
+  const [branchDraft, setBranchDraft] = useState({id:'',name:'',address:'',locationId:'',openingHours:'',lat:'',lng:''});
+  const [staffNamesDraft, setStaffNamesDraft] = useState('');
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
@@ -169,6 +183,23 @@ export function AdminDashboard({
     finally { setInboxSending(false); }
   }
 
+  async function loadAdminNotifications() {
+    try { const result = await api.adminNotifications(); setAdminNotifications(result.items || []); setNotificationUnreadCount(result.unreadCount || 0); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'নোটিফিকেশন লোড করা যায়নি।'); }
+  }
+
+  async function loadAiStatus() {
+    try { setAiStatus(await api.adminAiStatus()); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'AI অবস্থা লোড করা যায়নি।'); }
+  }
+
+  async function markNotificationsRead() {
+    const ids = adminNotifications.filter(item=>!item.read).map(item=>item.id);
+    if (!ids.length) return;
+    try { await api.adminMarkNotificationsRead(ids); setAdminNotifications(items=>items.map(item=>({...item,read:true}))); setNotificationUnreadCount(0); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'নোটিফিকেশন আপডেট হয়নি।'); }
+  }
+
   async function loadAdminBookings() {
     setBookingsLoading(true);
     try { const result = await api.getBookings(); const items = result.items || []; setAdminBookings(items); setInboxBookingId(current => current || items[0]?.id || ''); }
@@ -227,6 +258,8 @@ export function AdminDashboard({
 
   useEffect(() => {
     if (section === 'inbox' && inboxBookingId) void loadInboxMessages(inboxBookingId);
+    if (section === 'notifications') void loadAdminNotifications();
+    if (section === 'ai') void loadAiStatus();
   }, [section, inboxBookingId]);
 
   useEffect(() => {
@@ -461,6 +494,10 @@ export function AdminDashboard({
     ['bookings', 'বুকিং ও কোটেশন', 'বুকিং, কোটেশন ও কাজের অগ্রগতি পর্যবেক্ষণ', '▣'],
     ['inbox', 'যোগাযোগ ইনবক্স', 'বুকিংভিত্তিক গ্রাহক ও সেবাদাতার বার্তা', '✉'],
     ['branches', 'শাখা ও সার্ভিস টিম', 'প্রতিষ্ঠানের শাখা, ঠিকানা ও কর্মী তালিকা', '⌂'],
+    ['modules', 'মডিউল ও অনুমতি', 'ফিচার চালু/বন্ধ ও Admin ভূমিকা অনুযায়ী অনুমতি', '⚙'],
+    ['notifications', 'নোটিফিকেশন সেন্টার', 'বুকিং, বার্তা, অভিযোগ ও রিভিউ আপডেট', '♧'],
+    ['backup', 'Backup & Restore', 'ডেটাবেস ব্যাকআপ ডাউনলোড ও নিরাপদ পুনরুদ্ধার', '⬇'],
+    ['ai', 'AI Management', 'Gemini অবস্থা, ব্যবহার ও দৈনিক সীমা', '✧'],
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
@@ -511,12 +548,12 @@ export function AdminDashboard({
           <p className="text-[11px] text-slate-400">প্রয়োজনীয় ব্যবস্থাপনা বিভাগ নির্বাচন করুন</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-          {adminModules.map(([id,label,description,icon])=>(
-            <button key={id} type="button" onClick={()=>setSection(id)}
+          {adminModules.filter(([id])=>{const enabled=sysConfig?.moduleEnabled?.[id]!==false;const permitted=currentUser.role==='super_admin'||(sysConfig?.roleModulePermissions?.[currentUser.role]?.includes(id) ?? (id!=='users'&&id!=='backup'));return (enabled||currentUser.role==='super_admin')&&permitted;}).map(([id,label,description,icon])=>(
+            <button key={id} type="button" onClick={()=>setSection(id as AdminSection)}
               className={`group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-all ${section===id?'border-emerald-400/70 bg-[#123629] shadow-md shadow-emerald-950/20':'border-slate-700 bg-[#0D261D] hover:border-emerald-400/45 hover:bg-[#123629]'}`}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-lg font-bold text-emerald-300">{icon}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs sm:text-sm font-bold text-slate-100">{label}{id==='reviewInbox'?` (${pendingReviewProviders.length})`:''}</span>
+                <span className="block truncate text-xs sm:text-sm font-bold text-slate-100">{label}{id==='reviewInbox'?` (${pendingReviewProviders.length})`:id==='notifications'?` (${notificationUnreadCount})`:''}</span>
                 <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">{description}</span>
               </span>
               <span className="text-slate-500 group-hover:text-emerald-300">›</span>
@@ -585,6 +622,45 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'modules' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div><h3 className="text-base font-extrabold text-white">মডিউল ও ভূমিকা অনুযায়ী অনুমতি</h3><p className="text-xs text-[#9CC0B1]">ফিচার বন্ধ করলে সংশ্লিষ্ট Admin API-ও বন্ধ থাকবে। অনুমতি পরিবর্তন শুধু Super Admin করতে পারবেন।</p></div>
+          {currentUser.role!=='super_admin' ? <p className="rounded-xl border border-amber-700/40 p-4 text-sm text-amber-200">এই সেটিংস পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।</p> : <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{adminModules.map(([id,label,description])=><label key={id} className="flex items-center justify-between gap-3 rounded-xl border border-emerald-900 bg-[#102D22] p-3"><span className="min-w-0"><span className="block text-xs font-bold text-white">{label}</span><span className="block text-[10px] text-[#9CC0B1]">{description}</span></span><input type="checkbox" checked={sysConfig?.moduleEnabled?.[id]!==false} onChange={async e=>{try{const moduleEnabled={...(sysConfig?.moduleEnabled||{}),[id]:e.target.checked};const result=await api.adminUpdateSettings({moduleEnabled});setSysConfig(result.systemConfig);setNotice(`${label} ${e.target.checked?'চালু':'বন্ধ'} করা হয়েছে।`);}catch(err){setError(err instanceof Error?err.message:'মডিউল সেটিংস সংরক্ষণ হয়নি।');}}} className="h-5 w-5 accent-emerald-500"/></label>)}</div>
+            <div className="space-y-3 rounded-xl border border-emerald-900 bg-[#102D22] p-3"><h4 className="text-sm font-bold text-white">Admin-এর মডিউল অনুমতি</h4><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{adminModules.filter(([id])=>id!=='users'&&id!=='backup'&&id!=='modules').map(([id,label])=><label key={id} className="flex items-center gap-2 rounded-lg bg-[#0B2119] p-2 text-xs text-[#C7DFD4]"><input type="checkbox" checked={(sysConfig?.roleModulePermissions?.admin || adminModules.filter(([x])=>x!=='users'&&x!=='backup'&&x!=='modules').map(([x])=>x)).includes(id)} onChange={async e=>{try{const current=sysConfig?.roleModulePermissions?.admin || adminModules.filter(([x])=>x!=='users'&&x!=='backup'&&x!=='modules').map(([x])=>x);const next=e.target.checked?[...current,id]:current.filter(x=>x!==id);const result=await api.adminUpdateSettings({roleModulePermissions:{...(sysConfig?.roleModulePermissions||{}),admin:next}});setSysConfig(result.systemConfig);setNotice('Admin অনুমতি সংরক্ষণ হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'অনুমতি সংরক্ষণ ব্যর্থ।');}}}/>{label}</label>)}</div></div>
+          </>}
+        </section>
+      )}
+
+      {section === 'notifications' && (
+        <section className="space-y-3 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-extrabold text-white">নোটিফিকেশন সেন্টার</h3><p className="text-xs text-[#9CC0B1]">বুকিং, বার্তা, অভিযোগ ও রিভিউয়ের সাম্প্রতিক কার্যক্রম</p></div><div className="flex gap-2"><button type="button" onClick={()=>void loadAdminNotifications()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs text-emerald-200">রিফ্রেশ</button><button type="button" onClick={()=>void markNotificationsRead()} className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-[#05241B]">সব পড়া হয়েছে</button></div></div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{(['booking','message','complaint','review'] as const).map(type=><div key={type} className="rounded-lg border border-emerald-900 bg-[#102D22] p-3"><div className="text-lg font-black text-emerald-200">{adminNotifications.filter(n=>n.type===type).length}</div><div className="text-[10px] text-[#9CC0B1]">{{booking:'বুকিং',message:'বার্তা',complaint:'অভিযোগ',review:'রিভিউ'}[type]}</div></div>)}</div>
+          <div className="space-y-2">{adminNotifications.length===0?<p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-xs text-[#9CC0B1]">এখনো কোনো নোটিফিকেশন নেই।</p>:adminNotifications.map(item=><article key={item.id} className={`rounded-xl border p-3 ${item.read?'border-emerald-950 bg-[#10251D]':'border-emerald-600/60 bg-[#123629]'}`}><div className="flex justify-between gap-2"><span className="text-xs font-bold text-white">{item.title}</span><span className="text-[10px] text-[#9CC0B1]">{new Date(item.createdAt).toLocaleString('bn-BD')}</span></div><p className="mt-1 text-xs text-[#C7DFD4]">{item.body}</p><div className="mt-2 text-[10px] text-emerald-300">{item.type==='booking'?'বুকিং':item.type==='message'?'বার্তা':item.type==='complaint'?'অভিযোগ':'রিভিউ'} · {item.read?'পড়া হয়েছে':'নতুন'}</div></article>)}</div>
+        </section>
+      )}
+
+      {section === 'backup' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <h3 className="text-base font-extrabold text-white">নিরাপদ Backup & Restore</h3>
+          {currentUser.role!=='super_admin'?<p className="text-sm text-amber-200">পূর্ণ ডেটাবেস ব্যাকআপ ও Restore কেবল Super Admin করতে পারবেন।</p>:<>
+            <div className="rounded-xl border border-emerald-900 bg-[#102D22] p-3 space-y-2"><h4 className="text-sm font-bold text-white">১. Backup Download</h4><p className="text-xs text-[#9CC0B1]">ব্যাকআপে অ্যাকাউন্ট ও বুকিংয়ের সংবেদনশীল তথ্য থাকতে পারে। নিরাপদ স্থানে রাখুন।</p><button type="button" onClick={async()=>{try{const blob=await api.adminExportBackup();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`seba-bondhu-preview-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);setNotice('Backup ডাউনলোড শুরু হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'Backup তৈরি হয়নি।');}}} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#05241B]">সম্পূর্ণ Backup Download</button></div>
+            <div className="rounded-xl border border-amber-700/40 bg-[#2A2413] p-3 space-y-2"><h4 className="text-sm font-bold text-amber-100">২. Backup Restore</h4><p className="text-xs text-amber-200">Restore করলে বর্তমান Preview ডেটা প্রতিস্থাপিত হবে। তার আগে সার্ভার স্বয়ংক্রিয় Safety Backup তৈরি করবে।</p><input type="file" accept="application/json,.json" onChange={e=>setBackupFile(e.target.files?.[0]||null)} className="w-full text-xs text-white"/><label className="block text-xs text-amber-100">নিশ্চিত করতে লিখুন: RESTORE SEBA PREVIEW</label><input value={restoreConfirmation} onChange={e=>setRestoreConfirmation(e.target.value)} placeholder="RESTORE SEBA PREVIEW" className={inputClass}/><button type="button" disabled={!backupFile||restoreConfirmation!=='RESTORE SEBA PREVIEW'||restoreBusy} onClick={async()=>{if(!backupFile)return;setRestoreBusy(true);try{const parsed=JSON.parse(await backupFile.text());const result=await api.adminRestoreBackup(parsed,restoreConfirmation);setNotice(result.message);setError('');setBackupFile(null);setRestoreConfirmation('');await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'Restore ব্যর্থ।');}finally{setRestoreBusy(false);}}} className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-[#211A07] disabled:opacity-40">{restoreBusy?'Restore হচ্ছে…':'নিশ্চিতভাবে Restore করুন'}</button></div>
+          </>}
+        </section>
+      )}
+
+      {section === 'ai' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div><h3 className="text-base font-extrabold text-white">Gemini AI Management</h3><p className="text-xs text-[#9CC0B1]">API Key সার্ভারের Environment Variable-এ থাকবে; এখানে কখনো Key দেখানো হবে না।</p></div>
+          {!aiStatus?<p className="text-xs text-[#9CC0B1]">AI কনফিগারেশন লোড হচ্ছে…</p>:<>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[{label:'API Key',value:aiStatus.keyConfigured?'Configured':'Missing'},{label:'Primary Model',value:aiStatus.model},{label:'আজকের ব্যবহার',value:aiStatus.tokensUsedToday.toLocaleString('en-US')},{label:'দৈনিক সীমা',value:aiStatus.dailyBudgetTokens.toLocaleString('en-US')}].map(x=><div key={x.label} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-sm font-bold text-emerald-200 break-words">{x.value}</div><div className="text-[10px] text-[#9CC0B1]">{x.label}</div></div>)}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div><div className="text-sm font-bold text-white">Gemini Assistant</div><div className="text-[10px] text-[#9CC0B1]">{aiStatus.keyConfigured?'সার্ভার Key পাওয়া গেছে':'Render Environment-এ GEMINI_API_KEY সেট করা নেই'}</div></div><button type="button" onClick={async()=>{try{const result=await api.adminUpdateSettings({aiEnabled:!aiStatus.enabled});setSysConfig(result.systemConfig);await loadAiStatus();setNotice('AI চালু/বন্ধের সেটিংস সংরক্ষিত হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'AI সেটিংস আপডেট ব্যর্থ।');}}} className={`rounded-lg px-4 py-2 text-xs font-bold ${aiStatus.enabled?'bg-emerald-500 text-[#05241B]':'border border-emerald-700 text-emerald-200'}`}>{aiStatus.enabled?'AI বন্ধ করুন':'AI চালু করুন'}</button></div>
+            <label className="block text-xs font-semibold text-[#C7DFD4]">দৈনিক টোকেন বাজেট (১,০০০–৫০,০০,০০০)<input type="number" min="1000" max="5000000" step="1000" defaultValue={aiStatus.dailyBudgetTokens} className={inputClass+' mt-1'} id="ai-daily-budget"/></label><button type="button" onClick={async()=>{const input=document.getElementById('ai-daily-budget') as HTMLInputElement|null;try{const result=await api.adminUpdateSettings({aiDailyBudgetTokens:Number(input?.value)});setSysConfig(result.systemConfig);await loadAiStatus();setNotice('AI দৈনিক বাজেট সংরক্ষণ হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'AI বাজেট সংরক্ষণ ব্যর্থ।');}}} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-[#05241B]">AI বাজেট সংরক্ষণ</button>
+          </>}
+        </section>
+      )}
 
       {section === 'branches' && (
         <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">

@@ -49,20 +49,6 @@ function safePopupText(value: unknown): string {
   })[char] || char);
 }
 
-function markerCoordinates(
-  provider: ProviderProfile & { lat: number; lng: number },
-  providers: (ProviderProfile & { lat: number; lng: number })[],
-): [number, number] {
-  const samePoint = providers.filter((item) =>
-    item.lat.toFixed(5) === provider.lat.toFixed(5) &&
-    item.lng.toFixed(5) === provider.lng.toFixed(5)
-  );
-  if (samePoint.length < 2) return [provider.lat, provider.lng];
-  const position = samePoint.findIndex((item) => item.id === provider.id);
-  const angle = (position / samePoint.length) * Math.PI * 2;
-  const radius = 0.00035;
-  return [provider.lat + Math.sin(angle) * radius, provider.lng + Math.cos(angle) * radius];
-}
 
 export function ServiceMapView({
   providers,
@@ -147,11 +133,11 @@ export function ServiceMapView({
     tileLayer.on('tileload', () => setTileError(false));
     tileLayer.addTo(map);
 
-    const coordinateProviders = providers.filter((provider) => hasValidCoordinates(provider));
     providers.forEach((provider) => {
       if (!hasValidCoordinates(provider)) return;
-      const displayPoint = markerCoordinates(provider, coordinateProviders);
-      const marker = leaflet.marker(displayPoint).addTo(map);
+      // Keep the pin on the provider's actual resolved coordinates. Never move pins apart
+      // to make overlapping records look distinct: even a small offset is a false location.
+      const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
       const category = categories.find((item) => provider.categoryIds.includes(item.id));
       const precision = provider.mapLocationPrecision === 'area'
         ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান'

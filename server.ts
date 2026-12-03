@@ -1446,8 +1446,8 @@ export function createApp() {
       return res.status(400).json({ error: `Invalid status transition from ${booking.status} to ${nextStatus}.` });
     }
 
-    if (nextStatus === 'accepted' && booking.quotation) {
-      booking.quotation.status = 'accepted';
+    if ((nextStatus === 'accepted' || nextStatus === 'rejected') && booking.quotation) {
+      booking.quotation.status = nextStatus === 'accepted' ? 'accepted' : 'rejected';
     }
 
     const oldStatus = booking.status;

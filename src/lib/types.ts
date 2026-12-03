@@ -270,7 +270,7 @@ export interface Booking {
   quotation: Quotation | null;
   statusHistory: BookingStatusHistoryEntry[];
   reviewSubmitted?: boolean;
-  locationSharing?: { enabled: boolean; consentAt?: string; stoppedAt?: string; lat?: number; lng?: number; accuracy?: number; updatedAt?: string };
+  locationSharing?: { enabled: boolean; consentAt?: string; stoppedAt?: string; lat?: number; lng?: number; accuracy?: number; updatedAt?: string; stale?: boolean };
   createdAt: string;
   updatedAt: string;
 }

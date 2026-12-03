@@ -1991,7 +1991,14 @@ export function createApp() {
       }
       const db = getDb();
       if (!db.systemConfig.aiEnabled) return res.status(503).json({ error:'AI সহকারী বর্তমানে বন্ধ আছে।' });
-      const result = await runGroundedAiAssistant({ message: message.trim(), history });
+      // Use the signed-in customer's saved locality for "আমার এলাকার" searches.
+      // No phone/GPS tracking is performed by this assistant search.
+      const authContext = getAuthContext(req as AuthedRequest);
+      const currentUser = authContext ? db.users.find((user) => user.id === authContext.userId) : null;
+      const userLocationIds = [currentUser?.locationId, currentUser?.wardId, currentUser?.unionOrAreaId, currentUser?.municipalityId, currentUser?.cityCorporationId, currentUser?.policeStationId, currentUser?.upazilaId, currentUser?.districtId, currentUser?.divisionId].filter((id): id is string => typeof id === 'string' && Boolean(id));
+      const savedLocationNames = userLocationIds.map((id) => db.locations.find((location) => location.id === id)).filter(Boolean).map((location) => location!.nameBn);
+      const userLocationQuery = [currentUser?.villageName, currentUser?.localAreaName, currentUser?.stationName, currentUser?.policeStationName, ...savedLocationNames].filter((value): value is string => typeof value === 'string' && Boolean(value.trim())).join(' ');
+      const result = await runGroundedAiAssistant({ message: message.trim(), history, userLocationQuery });
       res.json(result);
     } catch (err: unknown) {
       console.error('[ai] assistant request failed', err);

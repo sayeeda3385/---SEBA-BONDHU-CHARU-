@@ -73,7 +73,6 @@ export function ServiceMapView({
   const tileLayerRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasExactProviderCoordinates(focused);
-  const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
   const exactProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
   const coordinateCounts = new Map<string, number>();
   exactProviders.forEach((provider) => {
@@ -86,6 +85,7 @@ export function ServiceMapView({
     (coordinateCounts.get(`${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`) || 0) > 1
   ).map((provider) => provider.id));
   const validProviders = exactProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
+  const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
   const externalPoint = focused && !duplicateCoordinateIds.has(focused.id)
     ? (providerHasCoordinates ? focused : null)
     : !focused && hasValidCoordinates(userCoords) ? userCoords : null;

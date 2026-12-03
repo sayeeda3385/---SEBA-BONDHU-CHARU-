@@ -1,59 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-
-declare global { interface Window { L?: any } }
+import { useState } from 'react';
 
 type Point = { lat: number; lng: number };
 export function MapPinPicker({ initialPoint, onSelect }: { initialPoint?: Point | null; onSelect: (point: Point) => void }) {
-  const element = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const markerRef = useRef<any>(null);
-  const [ready, setReady] = useState(false);
-  const [touched, setTouched] = useState(false);
-  const [point, setPoint] = useState<Point | null>(null);
+  const [lat, setLat] = useState(initialPoint ? String(initialPoint.lat) : '');
+  const [lng, setLng] = useState(initialPoint ? String(initialPoint.lng) : '');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    const setup = () => {
-      if (cancelled || !window.L || !element.current) return;
-      const L = window.L;
-      if (mapRef.current) mapRef.current.remove();
-      const lat = initialPoint?.lat ?? 22.3;
-      const lng = initialPoint?.lng ?? 91.8;
-      const map = L.map(element.current, { zoomControl: true, scrollWheelZoom: true, maxZoom: 22 }).setView([lat, lng], initialPoint ? 17 : 11);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors'
-      }).addTo(map);
-      const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
-      const update = (p: any) => {
-        const next = { lat: Number(p.lat.toFixed(7)), lng: Number(p.lng.toFixed(7)) };
-        setPoint(next); setTouched(true);
-      };
-      map.on('click', (e: any) => { marker.setLatLng(e.latlng); update(e.latlng); });
-      marker.on('dragend', () => update(marker.getLatLng()));
-      mapRef.current = map; markerRef.current = marker;
-      setReady(true); setError('');
-      setTimeout(() => map.invalidateSize(), 100);
-    };
-    if (window.L) setup();
-    else {
-      if (!document.querySelector('link[data-map-picker-leaflet]')) {
-        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; css.dataset.mapPickerLeaflet = '1'; document.head.appendChild(css);
-      }
-      const existing = document.querySelector('script[data-map-picker-leaflet]') as HTMLScriptElement | null;
-      if (existing) existing.addEventListener('load', setup, { once: true });
-      else {
-        const script = document.createElement('script'); script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; script.dataset.mapPickerLeaflet = '1'; script.onload = setup; script.onerror = () => setError('ম্যাপ লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); document.body.appendChild(script);
-      }
+  const openGoogleMaps = () => {
+    const query = lat && lng ? `${lat},${lng}` : 'Bangladesh';
+    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, '_blank', 'noopener,noreferrer');
+  };
+  const confirm = () => {
+    const point = { lat: Number(lat), lng: Number(lng) };
+    if (!lat.trim() || !lng.trim() || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || point.lat < 20.5 || point.lat > 26.8 || point.lng < 88 || point.lng > 93) {
+      setError('বাংলাদেশের সঠিক Latitude ও Longitude দিন। Google Maps-এ পিন বসিয়ে স্থানাঙ্ক কপি করুন।');
+      return;
     }
-    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } setReady(false); };
-  }, []);
-  return <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-[#081D16] p-3">
-    <p className="text-xs text-[#C7DFD4]">ম্যাপে সঠিক বাড়ি/দোকানের জায়গায় ট্যাপ করুন অথবা পিন টেনে বসান। আরও কাছে যেতে + / − বা মোবাইলে দুই আঙুল ব্যবহার করুন।</p>
-    <div ref={element} className="h-[min(55vh,440px)] min-h-[280px] w-full rounded-lg overflow-hidden bg-[#18382B]" />
+    setError('');
+    onSelect({ lat: Number(point.lat.toFixed(7)), lng: Number(point.lng.toFixed(7)) });
+  };
+  return <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-[#081D16] p-3">
+    <p className="text-sm font-semibold text-emerald-200">Google Maps থেকে সঠিক GPS নির্বাচন</p>
+    <p className="text-xs leading-relaxed text-[#C7DFD4]">Google Maps খুলুন। বাড়ি/দোকানের সঠিক স্থানে দীর্ঘক্ষণ চাপ দিয়ে পিন বসান। পিনের তথ্য/শেয়ার থেকে Latitude ও Longitude কপি করে নিচের ঘরে বসান।</p>
+    <button type="button" onClick={openGoogleMaps} className="w-full rounded-lg bg-blue-600 px-3 py-3 text-sm font-bold text-white">Google Maps খুলুন — পিন বসান</button>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <label className="text-xs text-[#C7DFD4]">Latitude<input inputMode="decimal" type="number" step="any" value={lat} onChange={e=>setLat(e.target.value)} placeholder="যেমন 22.3569" className="mt-1 w-full rounded-lg border border-[#376B58] bg-[#0D261D] px-3 py-2 text-white"/></label>
+      <label className="text-xs text-[#C7DFD4]">Longitude<input inputMode="decimal" type="number" step="any" value={lng} onChange={e=>setLng(e.target.value)} placeholder="যেমন 91.7832" className="mt-1 w-full rounded-lg border border-[#376B58] bg-[#0D261D] px-3 py-2 text-white"/></label>
+    </div>
     {error && <p className="text-xs text-rose-300">{error}</p>}
-    {point && <p className="text-xs text-emerald-200">নির্বাচিত GPS: {point.lat.toFixed(7)}, {point.lng.toFixed(7)}</p>}
-    <button type="button" disabled={!ready || !touched || !point} onClick={() => point && onSelect(point)} className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white disabled:opacity-50">ম্যাপের এই GPS নিশ্চিত করুন</button>
-    <p className="text-[10px] text-[#A9C9BC]">OpenStreetMap-এর সর্বোচ্চ native detail সাধারণত zoom 19; এর বেশি zoom-এ একই টাইল বড় করে দেখা যেতে পারে, নতুন বাড়ির তথ্য তৈরি হয় না।</p>
+    <button type="button" onClick={confirm} className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white">এই Google Maps GPS নিশ্চিত করুন</button>
   </div>;
 }

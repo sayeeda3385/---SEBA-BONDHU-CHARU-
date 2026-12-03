@@ -242,36 +242,7 @@ export function resolveProviderMapCoordinates(
     lat !== 0 && lng !== 0;
 
   const byId = new Map(locations.map((location) => [location.id, location]));
-  // Prefer the dedicated village/area fields. The full address is only a
-  // last-resort source: it often contains several repeated parent names and
-  // station/market labels, which must never be mistaken for a village.
-  const explicitVillageNames = [provider.villageName, provider.localAreaName]
-    .map((value) => normalizeSearchText(value || ''))
-    .filter(Boolean);
-  const addressText = normalizeSearchText(provider.addressBn || '');
-  const villageLocations = locations.filter((location) => {
-    if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
-    const names = [location.nameBn, location.nameEn, ...location.aliases]
-      .map(normalizeSearchText).filter(Boolean);
-    const explicitMatch = explicitVillageNames.some((value) => names.includes(value));
-    const addressMatch = explicitVillageNames.length === 0 && names.some((name) =>
-      (` ${addressText} `).includes(` ${name} `)
-    );
-    return (explicitMatch || addressMatch) &&
-      (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
-      (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
-      (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId);
-  });
-  // Duplicate village names are common. Prefer the village that belongs to
-  // the provider's selected ward/union/thana instead of the first catalog row.
-  const villageLocation = villageLocations.sort((a, b) => {
-    const score = (location: BangladeshLocation) =>
-      (location.parentId === provider.wardId ? 0 :
-        location.parentId === provider.unionOrAreaId ? 1 :
-          location.parentId === provider.policeStationId ? 2 : 3);
-    return score(a) - score(b);
-  })[0] || null;
-  const expectedIds = [
+  const selectedIds = [
     provider.wardId,
     provider.unionOrAreaId,
     provider.municipalityId,
@@ -281,70 +252,77 @@ export function resolveProviderMapCoordinates(
     provider.districtId,
     provider.divisionId,
   ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-
-  // Only use locations that belong to the provider's selected Bangladesh hierarchy.
-  // Post-office records are intentionally excluded: they are not a service-area level.
-  const hierarchyCandidates = expectedIds
+  const selectedLocations = selectedIds
     .map((id) => byId.get(id))
     .filter((location): location is BangladeshLocation =>
-      Boolean(location && location.status === 'active' && location.type !== 'post_office' &&
-        isValid(location.lat, location.lng) &&
-        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
-        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
-        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId))
-    );
+      Boolean(location && location.status === 'active' && location.type !== 'post_office'));
 
-  const serviceAreaCandidates = (provider.serviceAreaIds || [])
-    .map((id) => byId.get(id))
-    .filter((location): location is BangladeshLocation =>
-      Boolean(location && location.status === 'active' && location.type !== 'post_office' &&
-        isValid(location.lat, location.lng) &&
-        (!provider.districtId || !location.districtId || location.districtId === provider.districtId) &&
-        (!provider.upazilaId || !location.upazilaId || location.upazilaId === provider.upazilaId) &&
-        (!provider.divisionId || !location.divisionId || location.divisionId === provider.divisionId))
-    );
+  const explicitVillageNames = [provider.villageName, provider.localAreaName]
+    .map((value) => normalizeSearchText(value || ''))
+    .filter(Boolean);
+  const addressText = normalizeSearchText(provider.addressBn || '');
+  const villageLocations = locations.filter((location) => {
+    if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
+    const names = [location.nameBn, location.nameEn, ...location.aliases].map(normalizeSearchText).filter(Boolean);
+    const nameMatch = explicitVillageNames.length
+      ? explicitVillageNames.some((value) => names.includes(value))
+      : names.some((name) => (` ${addressText} `).includes(` ${name} `));
+    if (!nameMatch) return false;
+    if (provider.districtId && location.districtId && location.districtId !== provider.districtId) return false;
+    if (provider.upazilaId && location.upazilaId && location.upazilaId !== provider.upazilaId) return false;
+    if (provider.divisionId && location.divisionId && location.divisionId !== provider.divisionId) return false;
+    // A same-named village in another union/ward must never win.
+    const expectedParentIds = [provider.wardId, provider.unionOrAreaId].filter(Boolean);
+    if (expectedParentIds.length && location.parentId && !expectedParentIds.includes(location.parentId)) return false;
+    return true;
+  });
+  const villageLocation = villageLocations.sort((a, b) => {
+    const score = (location: BangladeshLocation) =>
+      location.parentId === provider.wardId ? 0 :
+      location.parentId === provider.unionOrAreaId ? 1 : 2;
+    return score(a) - score(b);
+  })[0] || null;
 
-  const areaLocation = villageLocation || [...hierarchyCandidates, ...serviceAreaCandidates][0] || null;
+  // Resolve from the most specific verified address level. Crucially, if a
+  // selected union/ward has no coordinates, do NOT silently fall back to the
+  // upazila/district centroid: that puts village residents in the wrong town.
+  const deepestSelected = selectedLocations[0] || null;
+  const addressLocation = villageLocation || selectedLocations.find((location) =>
+    isValid(location.lat, location.lng)) || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
-  const looksLikeLegacyDhakaDefault = currentIsValid &&
-    Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
-    Math.abs((provider.lng as number) - 90.4125) < 0.0002;
   const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
   const providerIsDhaka = Boolean(providerDistrict &&
     /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
-
-  // Address hierarchy is authoritative for legacy records. A saved GPS pin is
-  // accepted only when it is explicitly marked exact and geographically plausible
-  // for the deepest selected address area. This prevents stale/default GPS values
-  // from overriding a provider's registered village, ward, union or upazila.
   const isLegacyDhakaDefault = currentIsValid &&
     Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
-    Math.abs((provider.lng as number) - 90.4125) < 0.0002;
-  const districtMismatchDefault = isLegacyDhakaDefault && provider.districtId && !providerIsDhaka;
+    Math.abs((provider.lng as number) - 90.4125) < 0.0002 &&
+    !providerIsDhaka;
 
-  if (areaLocation) {
-    const distanceFromAddressKm = currentIsValid && !districtMismatchDefault
-      ? calculateDistanceKm(provider.lat as number, provider.lng as number, areaLocation.lat, areaLocation.lng)
-      : Infinity;
-    const plausibleGpsRadiusKm =
-      areaLocation.type === 'village' || areaLocation.type === 'ward' ? 15 :
-      areaLocation.type === 'union' || areaLocation.type === 'municipality' ||
-      areaLocation.type === 'city_corporation' ? 25 :
-      areaLocation.type === 'police_station' || areaLocation.type === 'upazila' ? 40 :
-      areaLocation.type === 'district' ? 100 : 200;
-
-    if (provider.mapLocationPrecision === 'exact' && currentIsValid &&
-      distanceFromAddressKm <= plausibleGpsRadiusKm) {
+  if (provider.mapLocationPrecision === 'exact' && currentIsValid && !isLegacyDhakaDefault) {
+    if (!addressLocation) {
+      // An explicitly captured device GPS is still useful when the location
+      // catalog lacks coordinates; never substitute a parent-area centroid.
       return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
     }
-    return { lat: areaLocation.lat, lng: areaLocation.lng, precision: 'area' };
+    const distance = calculateDistanceKm(
+      provider.lat as number, provider.lng as number, addressLocation.lat, addressLocation.lng
+    );
+    const radiusKm = addressLocation.type === 'village' || addressLocation.type === 'ward' ? 15 :
+      addressLocation.type === 'union' || addressLocation.type === 'municipality' ||
+      addressLocation.type === 'city_corporation' ? 25 :
+      addressLocation.type === 'police_station' || addressLocation.type === 'upazila' ? 40 :
+      addressLocation.type === 'district' ? 100 : 200;
+    if (distance <= radiusKm) return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
   }
 
-  // If the address catalog has no usable coordinate, only trust GPS that
-  // was explicitly captured and labelled exact. Never revive legacy unlabelled
-  // coordinates: those are the source of stale and default map pins.
-  if (currentIsValid && !districtMismatchDefault && provider.mapLocationPrecision === 'exact') {
-    return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
+  if (addressLocation && isValid(addressLocation.lat, addressLocation.lng)) {
+    return { lat: addressLocation.lat, lng: addressLocation.lng, precision: 'area' };
+  }
+
+  // Missing precise coordinates are reported as missing. Do not display the
+  // Patiya/upazila or district center as if it were the member's address.
+  if (deepestSelected && ['village', 'ward', 'union', 'municipality', 'city_corporation'].includes(deepestSelected.type)) {
+    return { lat: null, lng: null, precision: 'area' };
   }
   return { lat: null, lng: null, precision: 'area' };
 }

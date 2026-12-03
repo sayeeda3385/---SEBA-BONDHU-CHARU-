@@ -228,6 +228,7 @@ function buildLocalReply(
 export async function runGroundedAiAssistant(params: {
   message: string;
   history?: { role: 'user' | 'assistant'; text: string }[];
+  userLocationQuery?: string;
 }): Promise<AiAssistantResult> {
   const message = params.message.trim().slice(0, MAX_MESSAGE_LENGTH);
   const db = getDb();

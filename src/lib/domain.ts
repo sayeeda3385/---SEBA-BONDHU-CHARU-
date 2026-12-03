@@ -312,18 +312,41 @@ export function resolveProviderMapCoordinates(
   const providerIsDhaka = Boolean(providerDistrict &&
     /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
 
-  // A legacy default Dhaka pin is not trusted for a provider registered elsewhere.
-  // Older records may have valid GPS coordinates without a precision flag.
-  if ((provider.mapLocationPrecision === 'exact' || !provider.mapLocationPrecision) && currentIsValid &&
-    !(looksLikeLegacyDhakaDefault && provider.districtId && !providerIsDhaka)) {
-    return {
-      lat: provider.lat,
-      lng: provider.lng,
-      precision: 'exact',
-    };
-  }
+  // Address hierarchy is authoritative for legacy records. A saved GPS pin is
+  // accepted only when it is explicitly marked exact and geographically plausible
+  // for the deepest selected address area. This prevents stale/default GPS values
+  // from overriding a provider's registered village, ward, union or upazila.
+  const isLegacyDhakaDefault = currentIsValid &&
+    Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
+    Math.abs((provider.lng as number) - 90.4125) < 0.0002;
+  const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
+  const providerIsDhaka = Boolean(providerDistrict &&
+    /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
+  const districtMismatchDefault = isLegacyDhakaDefault && provider.districtId && !providerIsDhaka;
+
   if (areaLocation) {
+    const distanceFromAddressKm = currentIsValid && !districtMismatchDefault
+      ? calculateDistanceKm(provider.lat as number, provider.lng as number, areaLocation.lat, areaLocation.lng)
+      : Infinity;
+    const plausibleGpsRadiusKm =
+      areaLocation.type === 'village' || areaLocation.type === 'ward' ? 15 :
+      areaLocation.type === 'union' || areaLocation.type === 'municipality' ||
+      areaLocation.type === 'city_corporation' ? 25 :
+      areaLocation.type === 'police_station' || areaLocation.type === 'upazila' ? 40 :
+      areaLocation.type === 'district' ? 100 : 200;
+
+    if (provider.mapLocationPrecision === 'exact' && currentIsValid &&
+      distanceFromAddressKm <= plausibleGpsRadiusKm) {
+      return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
+    }
     return { lat: areaLocation.lat, lng: areaLocation.lng, precision: 'area' };
+  }
+
+  // If no address catalog coordinate exists, retain a valid explicit exact GPS
+  // as fallback. Legacy unlabelled coordinates remain a last resort only.
+  if (currentIsValid && !districtMismatchDefault &&
+    (provider.mapLocationPrecision === 'exact' || !provider.mapLocationPrecision)) {
+    return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
   }
   return { lat: null, lng: null, precision: 'area' };
 }

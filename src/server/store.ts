@@ -206,6 +206,7 @@ function getNeonSql() {
 export async function initializePersistentStore(): Promise<void> {
   const sql = getNeonSql();
   await sql`CREATE TABLE IF NOT EXISTS public.app_state_backups (id BIGSERIAL PRIMARY KEY, state JSONB NOT NULL, revision BIGINT NOT NULL DEFAULT 0, backup_reason TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+  await sql`ALTER TABLE public.app_state_backups ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
   const rows = await sql`SELECT state, revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
   if (rows.length > 0) {
     cachedState = rows[0].state as DatabaseState;

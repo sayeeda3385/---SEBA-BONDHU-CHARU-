@@ -1381,8 +1381,11 @@ export function createApp() {
       return res.status(400).json({ error: 'বর্তমান অবস্থায় কোটেশন পাঠানো সম্ভব নয়।' });
     }
 
-    const { labour, materials, travelFee, discount, validityHours, terms } = req.body || {};
-    const total = calculateQuotationTotal({ labour, materials, travelFee, discount });
+    const { labour, materials, travelFee, discount, validityHours, terms, items } = req.body || {};
+    if (items !== undefined && (!Array.isArray(items) || items.length > 50 || items.some((item: any) => !item || typeof item.label !== 'string' || !item.label.trim() || !Number.isFinite(Number(item.amount)) || Number(item.amount) < 0 || Number(item.amount) > 10000000))) return res.status(400).json({ error:'কোটেশনের আইটেমের নাম ও মূল্য সঠিকভাবে দিন (সর্বোচ্চ ৫০টি)।' });
+    const cleanItems = (Array.isArray(items) ? items : []).map((item: any, index: number) => ({ id:String(item.id || `qti-${index+1}`).slice(0,80), label:item.label.trim().slice(0,160), amount:Math.round(Number(item.amount)*100)/100 }));
+    const itemTotal = cleanItems.reduce((sum: number, item: {amount:number})=>sum+item.amount,0);
+    const total = calculateQuotationTotal({ labour, materials:Number(materials||0)+itemTotal, travelFee, discount });
     const now = new Date().toISOString();
 
     booking.quotation = {
@@ -1390,6 +1393,7 @@ export function createApp() {
       bookingId: booking.id,
       labour: Math.max(0, Number(labour) || 0),
       materials: Math.max(0, Number(materials) || 0),
+      items: cleanItems,
       travelFee: booking.serviceMode === 'shop' ? 0 : Math.max(0, Number(travelFee) || 0),
       discount: Math.max(0, Number(discount) || 0),
       total,

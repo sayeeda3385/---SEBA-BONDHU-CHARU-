@@ -483,10 +483,10 @@ export const api = {
       method: 'POST', body: JSON.stringify({ reviewerUserId }),
     }),
 
-  adminVerifyProvider: (id: string, verificationStatus: string) =>
+  adminVerifyProvider: (id: string, verificationStatus: string, reason?: string) =>
     requestJson<{ provider: ProviderProfile }>(`/api/admin/workers/${id}/verify`, {
       method: 'POST',
-      body: JSON.stringify({ verificationStatus }),
+      body: JSON.stringify({ verificationStatus, reason }),
     }),
 
   adminCreateCategory: (body: Partial<ServiceCategory>) =>

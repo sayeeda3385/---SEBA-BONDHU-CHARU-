@@ -366,6 +366,12 @@ export interface SystemConfig {
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;
   heroImageUrl?: string;
+  creatorName?: string;
+  creatorTitle?: string;
+  creatorPhone?: string;
+  creatorAddress?: string;
+  creatorPhotoUrl?: string;
+  appLogoUrl?: string;
   moduleEnabled?: Record<string, boolean>;
   roleModulePermissions?: Partial<Record<UserRole, string[]>>;
   adminNotificationReadIds?: string[];

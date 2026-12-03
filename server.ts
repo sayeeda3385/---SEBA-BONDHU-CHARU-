@@ -2061,18 +2061,31 @@ export function createApp() {
     if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, email, villageName, postOfficeName, postOfficeCode, detailedAddress } = req.body || {};
+    const { fullName, phone, email, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, mapLat, mapLng } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
     const phoneResult = normalizeBdPhone(String(phone || ''));
     if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
     if (db.users.some((u) => u.id !== target.id && u.phoneNormalized === phoneResult.normalized)) return res.status(409).json({ error: 'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।' });
+    const locationIds = [divisionId,districtId,upazilaId,policeStationId,municipalityId,cityCorporationId,unionOrAreaId,wardId].filter((id): id is string => typeof id === 'string' && !!id);
+    if (locationIds.some(id => !db.locations.some(location => location.id === id))) return res.status(400).json({ error: 'নির্বাচিত লোকেশন ডেটাবেসে পাওয়া যায়নি।' });
+    const hasLat = mapLat !== undefined && mapLat !== null && mapLat !== '';
+    const hasLng = mapLng !== undefined && mapLng !== null && mapLng !== '';
+    if (hasLat !== hasLng) return res.status(400).json({ error: 'Latitude ও Longitude দুটোই দিতে হবে।' });
+    if (hasLat && (!Number.isFinite(Number(mapLat)) || !Number.isFinite(Number(mapLng)) || Number(mapLat) < 20.5 || Number(mapLat) > 26.8 || Number(mapLng) < 88 || Number(mapLng) > 93)) return res.status(400).json({ error: 'বাংলাদেশের সঠিক GPS স্থানাঙ্ক দিন।' });
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
+    target.divisionId = divisionId || null; target.districtId = districtId || null; target.upazilaId = upazilaId || null;
+    target.policeStationId = policeStationId || null; target.policeStationName = typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '';
+    target.municipalityId = municipalityId || null; target.cityCorporationId = cityCorporationId || null; target.unionOrAreaId = unionOrAreaId || null;
+    target.wardId = wardId || null; target.wardName = typeof wardName === 'string' ? wardName.trim().slice(0,120) : '';
+    target.localAreaName = typeof localAreaName === 'string' ? localAreaName.trim().slice(0,160) : '';
     target.villageName = typeof villageName === 'string' ? villageName.trim().slice(0,160) : '';
+    target.stationName = typeof stationName === 'string' ? stationName.trim().slice(0,120) : '';
     target.postOfficeName = typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0,160) : '';
     target.postOfficeCode = typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0,20) : '';
     target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
+    target.mapLat = hasLat ? Number(mapLat) : null; target.mapLng = hasLng ? Number(mapLng) : null;
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'USER_PROFILE_UPDATED', entity:'user', entityId:target.id, summary:`Updated profile details for ${target.fullName}` });
     await persistDb();

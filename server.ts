@@ -2440,7 +2440,7 @@ export function createApp() {
     res.json({ provider });
   });
 
-  app.post('/api/admin/workers/:id/reviewer', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/workers/:id/reviewer', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find((item) => item.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
@@ -2458,10 +2458,11 @@ export function createApp() {
     }
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PROVIDER_REVIEW_ASSIGNED', entity: 'provider_profile', entityId: provider.id, summary: reviewerUserId ? 'Assigned provider review to ' + provider.reviewAssignedToName : 'Removed provider review assignment' });
+    await persistDb();
     res.json({ provider });
   });
 
-  app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/workers/:id/verify', requireAdmin, async (req: AuthedRequest, res) => {
     const { verificationStatus } = req.body || {};
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
     const db = getDb();
@@ -2487,6 +2488,7 @@ export function createApp() {
         ? `Rejected ${provider.displayName}. Reason: ${reason}`
         : `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
     });
+    await persistDb();
     res.json({ provider });
   });
 
@@ -2501,7 +2503,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.patch('/api/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/reviews/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const { moderationStatus } = req.body || {};
     if (moderationStatus !== 'approved' && moderationStatus !== 'hidden') {
       return res.status(400).json({ error: 'Invalid moderation status.' });
@@ -2531,6 +2533,7 @@ export function createApp() {
       summary: `Set review ${review.id} moderationStatus to ${moderationStatus}`,
     });
 
+    await persistDb();
     res.json({ review, provider: provider || null });
   });
 

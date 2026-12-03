@@ -302,6 +302,25 @@ export function getDb(): DatabaseState {
   return cachedState;
 }
 
+export async function backupCurrentDatabaseState(reason: string): Promise<{ revision: number; createdAt: string }> {
+  const snapshot = getDb();
+  const createdAt = new Date().toISOString();
+  if (databaseUrl) {
+    const sql = getNeonSql();
+    await flushPersistentStore();
+    const rows = await sql`SELECT revision FROM public.app_state WHERE id = 1` as unknown as Array<Record<string, any>>;
+    const revision = Number(rows[0]?.revision || persistenceRevision || 0);
+    await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason, created_at) VALUES (${JSON.stringify(snapshot)}::jsonb, ${revision}, ${reason.slice(0,120)}, ${createdAt}::timestamptz)`;
+    return { revision, createdAt };
+  }
+  const backupDir = path.join(DATA_DIR, 'backups');
+  fs.mkdirSync(backupDir, { recursive: true });
+  const safeName = `seba-preview-${createdAt.replace(/[:.]/g,'-')}.json`;
+  const backupPath = path.join(backupDir, safeName);
+  fs.writeFileSync(backupPath, JSON.stringify(snapshot), { encoding:'utf8', flag:'wx', mode:0o600 });
+  return { revision: persistenceRevision, createdAt };
+}
+
 export function replaceDatabaseState(nextState: DatabaseState): void {
   if (!nextState || !Array.isArray(nextState.users) || !Array.isArray(nextState.locations) || !Array.isArray(nextState.providers) || !Array.isArray(nextState.bookings) || !Array.isArray(nextState.sessions)) throw new Error('Backup file has an invalid database structure.');
   cachedState = nextState;

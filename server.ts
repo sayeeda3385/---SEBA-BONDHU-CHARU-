@@ -960,6 +960,13 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    let normalizedAltPhone: string | undefined;
+    if (typeof altPhone === 'string' && altPhone.trim()) {
+      const altPhoneRes = normalizeBdPhone(altPhone);
+      if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+      if (altPhoneRes.normalized === phoneRes.normalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
+      normalizedAltPhone = altPhoneRes.normalized;
+    }
 
     const db = getDb();
     const duplicate = db.providers.find(
@@ -999,7 +1006,7 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
-      altPhone: (() => { if (typeof altPhone !== 'string' || !altPhone.trim()) return undefined; const parsed = normalizeBdPhone(altPhone); if (!parsed.valid || !parsed.normalized) throw new Error(parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।'); if (parsed.normalized === phoneRes.normalized) throw new Error('প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।'); return parsed.normalized; })(),
+      altPhone: normalizedAltPhone,
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)
@@ -1100,6 +1107,7 @@ export function createApp() {
       displayName,
       ownerName,
       phone,
+      altPhone,
       bioBn,
       bioEn,
       profileImageUrl,
@@ -1136,6 +1144,15 @@ export function createApp() {
         return res.status(400).json({ error: phoneRes.error });
       }
       provider.phoneNormalized = phoneRes.normalized;
+    }
+    if (altPhone !== undefined) {
+      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
+      else {
+        const altPhoneRes = normalizeBdPhone(altPhone);
+        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
+        provider.altPhone = altPhoneRes.normalized;
+      }
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);

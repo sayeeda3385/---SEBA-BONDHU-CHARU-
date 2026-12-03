@@ -1154,6 +1154,15 @@ export function createApp() {
         provider.altPhone = altPhoneRes.normalized;
       }
     }
+    if (altPhone !== undefined) {
+      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
+      else {
+        const altPhoneRes = normalizeBdPhone(altPhone);
+        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
+        provider.altPhone = altPhoneRes.normalized;
+      }
+    }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);
       if (loc && loc.type !== 'post_office') {
@@ -2376,7 +2385,15 @@ export function createApp() {
          p.lat=lat;p.lng=lng;p.mapLocationPrecision='exact';
        }
      }
-    if(typeof altPhone==='string')p.altPhone=altPhone.trim().slice(0,30)||undefined;
+    if(typeof altPhone==='string'){
+      if(!altPhone.trim())p.altPhone=undefined;
+      else{
+        const altPhoneRes=normalizeBdPhone(altPhone);
+        if(!altPhoneRes.valid||!altPhoneRes.normalized)return res.status(400).json({error:altPhoneRes.error||'বিকল্প মোবাইল নম্বর সঠিক নয়।'});
+        if(altPhoneRes.normalized===p.phoneNormalized)return res.status(400).json({error:'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।'});
+        p.altPhone=altPhoneRes.normalized;
+      }
+    }
     if(typeof profileImageUrl==='string'&&profileImageUrl.length<=950_000&&(profileImageUrl===''||/^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl)))p.profileImageUrl=profileImageUrl||undefined;
     if(bioEn!==undefined)p.bioEn=String(bioEn).slice(0,500);
     if(travelFeePolicy!==undefined)p.travelFeePolicy=String(travelFeePolicy).slice(0,300);

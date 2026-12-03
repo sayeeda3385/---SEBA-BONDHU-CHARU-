@@ -1052,6 +1052,8 @@ export function createApp() {
     };
 
     db.providers.unshift(newProvider);
+    // Persist community submissions immediately so they survive restarts and appear in the admin review queue.
+    persistDb();
     appendAuditLog({
       actorId: auth.userId,
       actorName: auth.fullName,

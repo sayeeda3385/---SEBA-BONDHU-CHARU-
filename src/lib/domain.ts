@@ -325,11 +325,10 @@ export function resolveProviderMapCoordinates(
     const distance = calculateDistanceKm(
       provider.lat as number, provider.lng as number, addressLocation.lat, addressLocation.lng
     );
-    const radiusKm = addressLocation.type === 'village' || addressLocation.type === 'ward' ? 15 :
-      addressLocation.type === 'union' || addressLocation.type === 'municipality' ||
-      addressLocation.type === 'city_corporation' ? 25 :
-      addressLocation.type === 'police_station' || addressLocation.type === 'upazila' ? 40 :
-      addressLocation.type === 'district' ? 100 : 200;
+    // Without official boundary polygons, use a conservative centroid sanity
+    // check. Never accept a GPS point tens of kilometres from its selected
+    // address as an exact provider location.
+    const radiusKm = addressLocation.type === 'district' ? 30 : 15;
     if (distance <= radiusKm) return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
   }
 

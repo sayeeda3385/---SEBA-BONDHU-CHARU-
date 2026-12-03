@@ -295,6 +295,7 @@ export function AdminDashboard({
   const mapPickerInstanceRef=useRef<any>(null);
   const mapPickerMarkerRef=useRef<any>(null);
   const [mapPickerPoint,setMapPickerPoint]=useState<{lat:number;lng:number}|null>(null);
+  const [mapPickerTouched,setMapPickerTouched]=useState(false);
 
 
   const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
@@ -551,10 +552,10 @@ export function AdminDashboard({
       if(mapPickerInstanceRef.current){mapPickerInstanceRef.current.remove();mapPickerInstanceRef.current=null;}
       const initialLat=mapPickerPoint?.lat??(Number(providerDraft.mapLat)||22.3);
       const initialLng=mapPickerPoint?.lng??(Number(providerDraft.mapLng)||91.8);
-      const map=L.map(mapPickerElementRef.current,{scrollWheelZoom:true}).setView([initialLat,initialLng],mapPickerPoint||providerDraft.mapLat?16:11);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+      const map=L.map(mapPickerElementRef.current,{scrollWheelZoom:true,zoomControl:true,maxZoom:22}).setView([initialLat,initialLng],mapPickerPoint||providerDraft.mapLat?16:11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:22,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
       const marker=L.marker([initialLat,initialLng],{draggable:true}).addTo(map);
-      const update=(point:any)=>setMapPickerPoint({lat:Number(point.lat.toFixed(7)),lng:Number(point.lng.toFixed(7))});
+      const update=(point:any)=>{setMapPickerPoint({lat:Number(point.lat.toFixed(7)),lng:Number(point.lng.toFixed(7))});setMapPickerTouched(true);};
       map.on('click',(event:any)=>{marker.setLatLng(event.latlng);update(event.latlng);});
       marker.on('dragend',()=>update(marker.getLatLng()));
       mapPickerInstanceRef.current=map;mapPickerMarkerRef.current=marker;
@@ -576,7 +577,7 @@ export function AdminDashboard({
     return()=>{cancelled=true;if(mapPickerInstanceRef.current){mapPickerInstanceRef.current.remove();mapPickerInstanceRef.current=null;}setMapPickerReady(false);};
   },[mapPickerOpen]);
   function confirmMapPickerPoint(){
-    if(!mapPickerPoint)return;
+    if(!mapPickerPoint||!mapPickerTouched)return;
     setProviderDraft(d=>({...d,mapLat:String(mapPickerPoint.lat),mapLng:String(mapPickerPoint.lng)}));
     setMapPickerOpen(false);
     setNotice('ম্যাপ থেকে আপনার নির্বাচিত GPS বসানো হয়েছে। পিনটি বাড়ি/দোকানের সঠিক স্থানে আছে কি না নিশ্চিত করে তথ্য সংরক্ষণ করুন।');
@@ -2260,15 +2261,15 @@ export function AdminDashboard({
                         <span className="text-[11px] text-[#C7DFD4] self-center">অনুসন্ধান: {geocodeQuery||'ঠিকানার প্রশাসনিক অংশ'}</span>
                       </div>
 
-                      <button type="button" onClick={()=>{setMapPickerPoint(null);setMapPickerOpen(true);}} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold">ম্যাপ খুলে সরাসরি পিন বসান / সঠিক GPS নির্বাচন করুন</button>
+                      <button type="button" onClick={()=>{setMapPickerPoint(null);setMapPickerTouched(false);setMapPickerOpen(true);}} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold">ম্যাপ খুলে সরাসরি পিন বসান / সঠিক GPS নির্বাচন করুন</button>
                       {mapPickerOpen&&<div className="fixed inset-0 z-[120] bg-black/80 p-3 sm:p-6 flex items-center justify-center">
                         <div className="w-full max-w-4xl rounded-xl border border-emerald-500 bg-[#081D16] p-3 space-y-3">
                           <div className="flex items-center justify-between gap-2"><h3 className="text-white font-bold">ম্যাপ থেকে সঠিক অবস্থান নির্বাচন</h3><button type="button" onClick={()=>setMapPickerOpen(false)} className="px-3 py-1 rounded border border-white/30 text-white">বন্ধ</button></div>
-                          <p className="text-xs text-[#C7DFD4]">ম্যাপে বাড়ি/দোকানের সঠিক জায়গায় ট্যাপ করুন, অথবা পিনটি ধরে টেনে সঠিক স্থানে বসান।</p>
+                          <p className="text-xs text-[#C7DFD4]">ম্যাপে বাড়ি/দোকানের সঠিক জায়গায় ট্যাপ করুন, অথবা পিনটি ধরে টেনে সঠিক স্থানে বসান। + / − বা মোবাইলে দুই আঙুলে সর্বোচ্চ জুম করুন।</p>
                           <div ref={mapPickerElementRef} className="w-full h-[55vh] min-h-[300px] rounded-lg overflow-hidden bg-[#18382B]"/>
                           {mapPickerError&&<p className="text-sm text-red-300">{mapPickerError}</p>}
                           {mapPickerPoint&&<p className="text-xs text-emerald-200">নির্বাচিত GPS: {mapPickerPoint.lat.toFixed(7)}, {mapPickerPoint.lng.toFixed(7)}</p>}
-                          <div className="flex flex-wrap justify-between gap-2"><button type="button" onClick={()=>{if(mapPickerInstanceRef.current&&mapPickerMarkerRef.current){const p=mapPickerMarkerRef.current.getLatLng();mapPickerInstanceRef.current.setView(p,17);}}} className="px-3 py-2 rounded border border-[#54836F] text-white text-xs">পিনের কাছে জুম</button><button type="button" disabled={!mapPickerReady||!mapPickerPoint} onClick={confirmMapPickerPoint} className="px-4 py-2 rounded bg-emerald-600 text-white text-sm font-bold disabled:opacity-50">এই GPS নির্বাচন করুন</button></div>
+                          <div className="flex flex-wrap justify-between gap-2"><button type="button" onClick={()=>{if(mapPickerInstanceRef.current&&mapPickerMarkerRef.current){const p=mapPickerMarkerRef.current.getLatLng();mapPickerInstanceRef.current.setView(p,17);}}} className="px-3 py-2 rounded border border-[#54836F] text-white text-xs">পিনের কাছে জুম</button><button type="button" disabled={!mapPickerReady||!mapPickerPoint||!mapPickerTouched} onClick={confirmMapPickerPoint} className="px-4 py-2 rounded bg-emerald-600 text-white text-sm font-bold disabled:opacity-50">এই GPS নির্বাচন করুন</button></div>
                           <p className="text-[10px] text-[#A9C9BC]">ম্যাপ: © OpenStreetMap contributors</p>
                         </div>
                       </div>}

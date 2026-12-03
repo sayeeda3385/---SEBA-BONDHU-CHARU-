@@ -1759,7 +1759,7 @@ export function createApp() {
       items.push({ id:`booking-${booking.id}`, type:'booking', title:'নতুন/আপডেট হওয়া বুকিং', body:`${booking.customerName} — ${booking.providerName} · ${booking.status}`, createdAt:booking.updatedAt || booking.createdAt, entityId:booking.id, read:false });
     }
     for (const message of db.messages) items.push({ id:`message-${message.id}`, type:'message', title:'নতুন বার্তা', body:`${message.senderName}: ${message.message.slice(0,120)}`, createdAt:message.createdAt, entityId:message.bookingId, read:false });
-    for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.createdAt || ticket.createdAt, entityId:ticket.id, read:false });
+    for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.timestamp || ticket.createdAt, entityId:ticket.id, read:false });
     for (const review of db.reviews) items.push({ id:`review-${review.id}`, type:'review', title:'নতুন রিভিউ', body:`${review.customerName} · ${review.rating}/5`, createdAt:review.createdAt, entityId:review.id, read:false });
     items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
     const readIds = new Set(db.systemConfig.adminNotificationReadIds || []);

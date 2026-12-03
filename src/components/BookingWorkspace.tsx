@@ -56,6 +56,9 @@ export function BookingWorkspace({
   const [reviewComment, setReviewComment] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
 
   const selected = bookings.find((b) => b.id === selectedId) || bookings[0] || null;
 
@@ -68,6 +71,8 @@ export function BookingWorkspace({
   useEffect(() => {
     if (!selected || !currentUser) return;
     setTravelFee(selected.serviceMode === 'shop' ? '0' : String(selected.travelFeeEstimate || 100));
+    setRescheduleDate(selected.scheduledDate);
+    setRescheduleTime(selected.scheduledTime);
     Promise.all([api.getMessages(selected.id), api.getComplaints()])
       .then(([messageRes, complaintRes]) => {
         setMessages(messageRes.items);
@@ -285,6 +290,7 @@ export function BookingWorkspace({
                 </div>
               </div>
 
+              {!['completed','cancelled','rejected'].includes(selected.status) && <form className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end rounded-xl border border-[#235643] bg-[#081D16] p-3" onSubmit={async e=>{e.preventDefault();setRescheduleBusy(true);setErrorMsg('');setFeedbackMsg('');try{await api.rescheduleBooking(selected.id,rescheduleDate,rescheduleTime,'গ্রাহক/সেবাদাতা বুকিংয়ের সময় পুনর্নির্ধারণ করেছেন');setFeedbackMsg('বুকিংয়ের নতুন তারিখ ও সময় সংরক্ষণ হয়েছে।');onRefresh();}catch(err){setErrorMsg(err instanceof Error?err.message:'সময় পুনর্নির্ধারণ ব্যর্থ হয়েছে।');}finally{setRescheduleBusy(false);}}}><label className="text-xs text-[#9CC0B1]">তারিখ<input type="date" value={rescheduleDate} onChange={e=>setRescheduleDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#235643] bg-[#0D261D] px-3 py-2 text-sm text-white"/></label><label className="text-xs text-[#9CC0B1]">সময়<input type="time" value={rescheduleTime} onChange={e=>setRescheduleTime(e.target.value)} className="mt-1 w-full rounded-lg border border-[#235643] bg-[#0D261D] px-3 py-2 text-sm text-white"/></label><button type="submit" disabled={rescheduleBusy||!rescheduleDate||!rescheduleTime} className="rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-bold text-[#05241B] disabled:opacity-40">{rescheduleBusy?'সংরক্ষণ হচ্ছে…':'সময় পুনর্নির্ধারণ'}</button></form>}
               <div className="text-sm text-[#D6EAE1] bg-[#081D16] p-4 rounded-xl border border-[#1B4636]">
                 <div className="text-xs font-semibold text-[#8BB3A3] mb-1">কাজের বিবরণ</div>
                 {selected.description}

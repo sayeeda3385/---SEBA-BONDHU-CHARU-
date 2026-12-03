@@ -355,6 +355,7 @@ export interface SystemConfig {
   aiEnabled: boolean;
   aiDailyBudgetTokens: number;
   aiTokensUsedToday: number;
+  aiUsageDate?: string;
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;

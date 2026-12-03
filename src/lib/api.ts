@@ -190,6 +190,14 @@ export const api = {
     ),
 
   // Locations
+  geocodeAddress: (q: string) =>
+    requestJson<{
+      items: Array<{ lat: number; lng: number; displayName: string; importance: number }>;
+      source: 'cache' | 'openstreetmap';
+      attribution: string;
+      requiresConfirmation?: boolean;
+    }>(`/api/locations/geocode?q=${encodeURIComponent(q)}`),
+
   searchLocations: (q: string, type?: string, filters?: { types?: string[]; districtId?: string; upazilaId?: string; parentId?: string }) => {
     const params = new URLSearchParams({ q });
     if (type) params.set('type', type);
@@ -585,3 +593,5 @@ export const api = {
       method: 'DELETE',
     }),
 };
+
+

@@ -331,6 +331,11 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  startBookingLocationSharing: (bookingId: string) => requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/location-sharing/start`, { method: 'POST' }),
+  stopBookingLocationSharing: (bookingId: string) => requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/location-sharing/stop`, { method: 'POST' }),
+  updateBookingLocation: (bookingId: string, point: { lat: number; lng: number; accuracy?: number }) => requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/location-sharing/point`, { method: 'POST', body: JSON.stringify(point) }),
+  getBookingLocation: (bookingId: string) => requestJson<{ locationSharing: Booking['locationSharing'] }>(`/api/bookings/${bookingId}/location-sharing`),
+
   updateBookingStatus: (bookingId: string, status: BookingStatus, note?: string) =>
     requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/status`, {
       method: 'POST',

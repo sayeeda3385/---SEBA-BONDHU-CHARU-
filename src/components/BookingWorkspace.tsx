@@ -296,7 +296,7 @@ export function BookingWorkspace({
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-bold text-[#F1F7F4]">আইটেমাইজড কোটেশন</h4>
                     <span className="text-xs font-semibold text-amber-300">
-                      {selected.quotation.status === 'accepted' ? 'গ্রাহক কর্তৃক অনুমোদিত' : 'অনুমোদন অপেক্ষমাণ'}
+                      {selected.quotation.status === 'accepted' ? 'গ্রাহক কর্তৃক অনুমোদিত' : selected.quotation.status === 'rejected' ? 'গ্রাহক প্রত্যাখ্যান করেছেন' : 'অনুমোদন অপেক্ষমাণ'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
@@ -317,6 +317,7 @@ export function BookingWorkspace({
                       <span className="font-bold text-[#6EE7B7]">-৳{selected.quotation.discount}</span>
                     </div>
                   </div>
+                  {(selected.quotation.items||[]).length>0 && <div className="space-y-1 border-t border-[#1A4234] pt-2">{selected.quotation.items!.map(item=><div key={item.id} className="flex items-center justify-between gap-3 text-xs"><span className="text-[#C7DFD4]">{item.label}</span><span className="font-bold text-[#F1F7F4]">৳{item.amount.toFixed(2)}</span></div>)}</div>}
                   <div className="flex items-center justify-between pt-2 border-t border-[#1A4234]">
                     <span className="text-xs text-[#9CC0B1]">{selected.quotation.terms}</span>
                     <span className="text-base font-extrabold text-[#F1F7F4] font-mono-tabular">

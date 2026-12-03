@@ -1928,7 +1928,7 @@ export function createApp() {
     });
   });
 
-  app.patch('/api/admin/users/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/users/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found.' });

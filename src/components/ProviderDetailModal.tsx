@@ -54,6 +54,7 @@ export function ProviderDetailModal({
   const [serviceMode, setServiceMode] = useState<'home' | 'shop'>('home');
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [address, setAddress] = useState('');
+  const [bookingGps, setBookingGps] = useState<{lat:number;lng:number}|null>(null);
   const [selectedArea, setSelectedArea] = useState<LocationSearchResult | null>(null);
   const [bookingAddressParts, setBookingAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [landmark, setLandmark] = useState('');
@@ -192,6 +193,8 @@ export function ProviderDetailModal({
         categoryId: activeCat?.id || provider.categoryIds[0],
         serviceMode: chosenMode,
         requestedLocationId: selectedArea?.location.id || null,
+        requestedLat: chosenMode === 'home' ? bookingGps?.lat : undefined,
+        requestedLng: chosenMode === 'home' ? bookingGps?.lng : undefined,
         requestedAddress:
           chosenMode === 'shop'
             ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
@@ -525,6 +528,7 @@ export function ProviderDetailModal({
                       onChange={setSelectedArea}
                       onAddressChange={setBookingAddressParts}
                       initialParts={bookingAddressParts}
+                      onCoordinatesChange={setBookingGps}
                     />
                   </div>
                   <div>

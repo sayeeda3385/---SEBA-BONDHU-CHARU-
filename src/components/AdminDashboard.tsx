@@ -24,6 +24,13 @@ import { PhonebookContactButton } from './PhonebookContactButton';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { ProfileImagePicker } from './ProfileImagePicker';
 
+declare global {
+  interface Window {
+    L?: any;
+  }
+}
+
+
 export type AdminSection =
   | 'overview'
   | 'analytics'

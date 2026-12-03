@@ -21,6 +21,7 @@ const STATUS_LABELS: Record<BookingStatus, { bn: string; colorClass: string }> =
   in_progress: { bn: 'কাজ চলছে', colorClass: 'text-indigo-300' },
   completed: { bn: 'কাজ সম্পন্ন', colorClass: 'text-[#6EE7B7]' },
   cancelled: { bn: 'বাতিল', colorClass: 'text-rose-300' },
+  rejected: { bn: 'প্রত্যাখ্যাত', colorClass: 'text-rose-300' },
   disputed: { bn: 'বিরোধ / পর্যালোচনা', colorClass: 'text-rose-300' },
 };
 

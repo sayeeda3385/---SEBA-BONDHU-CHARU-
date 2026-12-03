@@ -2429,9 +2429,6 @@ export function createApp() {
     if (!allowed.includes(verificationStatus)) {
       return res.status(400).json({ error: 'Invalid verification status.' });
     }
-    if (verificationStatus === 'rejected' && !reason) {
-      return res.status(400).json({ error: 'বাতিলের কারণ লিখুন।' });
-    }
     provider.verificationStatus = verificationStatus;
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({

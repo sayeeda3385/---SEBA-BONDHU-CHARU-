@@ -1,4 +1,4 @@
-import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users } from 'lucide-react';
+import { Archive, Camera, CheckCircle2, Copy, Edit3, FolderPlus, Globe, ImagePlus, MapPin, Megaphone, Pin, RotateCcw, Save, Shield, Star, Trash2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
@@ -52,6 +52,137 @@ interface AdminDashboardProps {
   initialSection?: AdminSection;
   onRefreshCatalog: () => void;
   onNoticesUpdated?: () => void;
+}
+
+function HeroBannerImagePicker({
+  value,
+  onSave,
+  onReset,
+}: {
+  value: string;
+  onSave: (image: string) => Promise<void>;
+  onReset: () => Promise<void>;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  async function prepareImage(file?: File) {
+    setError('');
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('শুধু ছবি নির্বাচন করুন।');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setError('মূল ছবির সাইজ সর্বোচ্চ ১২ MB হতে পারবে।');
+      return;
+    }
+    try {
+      const source = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('ছবি পড়া যায়নি। আবার চেষ্টা করুন।'));
+        reader.readAsDataURL(file);
+      });
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('ছবিটি খোলা যায়নি। অন্য ছবি নির্বাচন করুন।'));
+        img.src = source;
+      });
+      let scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+      let compressed = '';
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('ছবি প্রস্তুত করা যায়নি।');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        compressed = canvas.toDataURL('image/jpeg', Math.max(0.58, 0.86 - attempt * 0.055));
+        if (compressed.length <= 1_750_000) break;
+        scale *= 0.82;
+      }
+      if (!compressed || compressed.length > 1_750_000) {
+        throw new Error('ছবিটি যথেষ্ট ছোট করা যায়নি। ছোট সাইজের ছবি ব্যবহার করুন।');
+      }
+      setDraft(compressed);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ছবি প্রস্তুত করা যায়নি।');
+    }
+  }
+
+  async function saveImage() {
+    if (!draft || draft === value || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onSave(draft);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ছবি সংরক্ষণ হয়নি।');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetImage() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onReset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ডিফল্ট ছবি ফেরানো যায়নি।');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-[#1E4A3A] pt-4 space-y-3">
+      <div>
+        <div className="text-sm font-semibold text-[#F1F7F4]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
+        <p className="mt-1 text-[11px] text-[#9CC0B1]">মোবাইলের ফাইল ম্যানেজার / গ্যালারি থেকে ছবি নির্বাচন করুন অথবা সরাসরি ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
+      </div>
+      <div className="w-full max-w-xl overflow-hidden rounded-xl border border-[#235643] bg-[#081D16] aspect-[16/6]">
+        {draft ? (
+          <img src={draft} alt="নতুন হোমপেজ ব্যানারের প্রিভিউ" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-[#9CC0B1]">ডিফল্ট ব্যানার ছবি ব্যবহার হচ্ছে</div>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#1E4A3A] px-3 py-2.5 text-xs font-bold text-emerald-100 disabled:opacity-50">
+          <ImagePlus className="h-4 w-4" /> ফাইল ম্যানেজার / গ্যালারি থেকে নিন
+        </button>
+        <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-[#2B6B51] bg-[#102D22] px-3 py-2.5 text-xs font-bold text-[#C7DFD4] disabled:opacity-50">
+          <Camera className="h-4 w-4" /> ক্যামেরা দিয়ে ছবি তুলুন
+        </button>
+        <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" className="hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void saveImage()} disabled={busy || !draft || draft === value} className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#05241B] disabled:cursor-not-allowed disabled:opacity-40">
+          <Save className="h-4 w-4" /> {busy ? 'সংরক্ষণ হচ্ছে...' : 'ব্যানার ছবি সংরক্ষণ করুন'}
+        </button>
+        <button type="button" onClick={() => void resetImage()} disabled={busy || !value} className="inline-flex items-center gap-2 rounded-lg border border-[#235643] px-3 py-2.5 text-xs text-[#9CC0B1] disabled:opacity-40">
+          <RotateCcw className="h-4 w-4" /> ডিফল্ট ছবি ফিরিয়ে আনুন
+        </button>
+      </div>
+      <p className="text-[10px] text-[#8BB3A3]">JPG / PNG / WEBP / HEIC · মূল ছবি সর্বোচ্চ ১২ MB · আপলোডের আগে স্বয়ংক্রিয়ভাবে ১৬০০px ব্যানার হিসেবে ছোট হবে।</p>
+      {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-2 text-xs text-rose-200">{error}</p>}
+    </div>
+  );
 }
 
 export function AdminDashboard({
@@ -609,13 +740,31 @@ export function AdminDashboard({
                   {sysConfig.aiEnabled ? 'AI সক্রিয় (বন্ধ করতে ক্লিক)' : 'AI বন্ধ (চালু করতে ক্লিক)'}
                 </button>
               </div>
-              <div className="border-t border-[#1E4A3A] pt-4 space-y-2">
-                <div className="text-sm font-semibold text-[#F1F7F4]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
-                <p className="text-[11px] text-[#9CC0B1]">মোবাইলের ফাইল ম্যানেজার থেকে ছবি নিন অথবা ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
-                {sysConfig.heroImageUrl && <img src={sysConfig.heroImageUrl} alt="বর্তমান হোমপেজ ব্যানার" className="w-full max-w-md h-28 rounded-xl object-cover border border-[#235643]"/>}
-                <input type="file" accept="image/*" capture="environment" className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#1E4A3A] file:px-3 file:py-2 file:text-emerald-100" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:String(reader.result||'')});setSysConfig(res.systemConfig);setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');setError('');}catch(err){setError(err instanceof Error?err.message:'হোমপেজের ছবি সংরক্ষণ হয়নি।');}};reader.readAsDataURL(file);e.currentTarget.value='';}}/>
-                <button type="button" onClick={async()=>{try{const res=await api.adminUpdateSettings({heroImageUrl:''});setSysConfig(res.systemConfig);setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'ছবি পরিবর্তন ব্যর্থ।');}}} className="px-3 py-2 text-xs rounded-lg border border-[#235643] text-[#9CC0B1]">ডিফল্ট ছবি ফিরিয়ে আনুন</button>
-              </div>
+              <HeroBannerImagePicker
+                value={sysConfig.heroImageUrl || ''}
+                onSave={async (heroImageUrl) => {
+                  try {
+                    const res = await api.adminUpdateSettings({ heroImageUrl });
+                    setSysConfig(res.systemConfig);
+                    setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');
+                    setError('');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'হোমপেজের ছবি সংরক্ষণ হয়নি।');
+                    throw err;
+                  }
+                }}
+                onReset={async () => {
+                  try {
+                    const res = await api.adminUpdateSettings({ heroImageUrl: '' });
+                    setSysConfig(res.systemConfig);
+                    setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');
+                    setError('');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'ছবি পরিবর্তন ব্যর্থ।');
+                    throw err;
+                  }
+                }}
+              />
             </div>
           )}
         </div>

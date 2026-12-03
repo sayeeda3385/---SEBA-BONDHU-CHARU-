@@ -85,7 +85,7 @@ export function BookingWorkspace({
 
   useEffect(() => {
     if (locationWatchRef.current !== null) { navigator.geolocation?.clearWatch(locationWatchRef.current); locationWatchRef.current = null; }
-    if (!selected || !liveLocation?.enabled || !isProviderRole || !navigator.geolocation) return;
+    if (!selected || !liveLocation?.enabled || !['provider','shop_owner','admin','super_admin'].includes(currentUser?.role || '') || !navigator.geolocation) return;
     locationWatchRef.current = navigator.geolocation.watchPosition(async (position) => {
       if (Date.now() - lastLocationSentRef.current < 8000) return;
       lastLocationSentRef.current = Date.now();
@@ -93,7 +93,7 @@ export function BookingWorkspace({
       catch (err) { setErrorMsg(err instanceof Error ? err.message : 'লাইভ GPS পাঠানো যায়নি।'); }
     }, (error) => setErrorMsg(error.code === 1 ? 'লাইভ লোকেশন শেয়ারের জন্য GPS অনুমতি দিন।' : 'GPS অবস্থান পাওয়া যাচ্ছে না।'), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
     return () => { if (locationWatchRef.current !== null) navigator.geolocation?.clearWatch(locationWatchRef.current); locationWatchRef.current = null; };
-  }, [selected?.id, liveLocation?.enabled, isProviderRole]);
+  }, [selected?.id, liveLocation?.enabled, currentUser?.role]);
 
   useEffect(() => {
     if (!selected || !currentUser) return;

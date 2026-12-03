@@ -265,6 +265,7 @@ export const api = {
     displayName: string;
     ownerName?: string;
     phone: string;
+    altPhone?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId: string;

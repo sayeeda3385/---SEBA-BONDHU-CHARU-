@@ -6,7 +6,7 @@ import type { ComplaintTicket, UserAccount } from '../lib/types';
 type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string };
 export function SupportCenter({ currentUser, siteConfig }: { currentUser: UserAccount | null; siteConfig?: PublicCreatorConfig }) {
   const creator = { creatorName: 'এস এম মফিজুর রহমান', creatorTitle: 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: '০১৮১৬৮৮৩৩৮৫', creatorAddress: 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: '', appLogoUrl: '/assets/aistudio/Charu_Logo_bb9943f1.jpeg', ...(siteConfig || {}) };
-  const rawCreatorPhone = creator.creatorPhone.replace(/[^0-9]/g, '');
+  const rawCreatorPhone = creator.creatorPhone.replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit))).replace(/[^0-9]/g, '');
   const creatorContactPhone = rawCreatorPhone.startsWith('880') ? rawCreatorPhone : rawCreatorPhone.startsWith('0') ? '880' + rawCreatorPhone.slice(1) : '880' + rawCreatorPhone;
   const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.phoneNormalized || '');

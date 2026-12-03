@@ -29,7 +29,7 @@ export function Header({
     { id: 'discover', label: lang === 'bn' ? 'সেবা খুঁজুন' : 'Explore', show: true },
     { id: 'bookings', label: lang === 'bn' ? 'আমার বুকিং' : 'Bookings', show: true },
     { id: 'user_panel', label: lang === 'bn' ? 'ইউজার প্যানেল' : 'User Panel', show: true },
-    { id: 'support', label: lang === 'bn' ? 'সহায়তা' : 'Support', show: true },
+    { id: 'support', label: lang === 'bn' ? 'যোগাযোগ ও সহায়তা' : 'Contact & Support', show: true },
     { id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন' : 'Admin', show: isAdmin },
   ];
 

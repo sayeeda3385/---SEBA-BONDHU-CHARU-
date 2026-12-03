@@ -191,6 +191,10 @@ export function UserPanel({
         .map((s) => s.trim())
         .filter(Boolean);
 
+      if (!editingId && !providerGps && !(selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId)) {
+        throw new Error('ম্যাপে আনুমানিক অবস্থান দেখাতে অন্তত জেলা/উপজেলা/থানা/ইউনিয়ন/ওয়ার্ড নির্বাচন করুন অথবা GPS লোকেশন নিন।');
+      }
+
       if (editingId) {
         await api.updateProvider(editingId, {
           entityKind,
@@ -222,7 +226,7 @@ export function UserPanel({
           altPhone: altPhone.trim() || undefined,
           categoryIds: selectedCatIds,
           serviceMode,
-          locationId: selectedLocation?.location.id || 'thn-kotwali-ctg',
+          locationId: selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId || providerAddressParts.divisionId || undefined,
           ...providerAddressParts,
           addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
           baseRate: Number(baseRate) || 350,

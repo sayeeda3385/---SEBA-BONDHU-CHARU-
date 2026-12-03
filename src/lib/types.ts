@@ -268,6 +268,7 @@ export interface Booking {
   quotation: Quotation | null;
   statusHistory: BookingStatusHistoryEntry[];
   reviewSubmitted?: boolean;
+  locationSharing?: { enabled: boolean; consentAt?: string; stoppedAt?: string; lat?: number; lng?: number; accuracy?: number; updatedAt?: string };
   createdAt: string;
   updatedAt: string;
 }

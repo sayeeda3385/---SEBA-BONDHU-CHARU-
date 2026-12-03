@@ -287,8 +287,26 @@ export function resolveProviderMapCoordinates(
   // selected union/ward has no coordinates, do NOT silently fall back to the
   // upazila/district centroid: that puts village residents in the wrong town.
   const deepestSelected = selectedLocations[0] || null;
-  const addressLocation = villageLocation || selectedLocations.find((location) =>
-    isValid(location.lat, location.lng)) || null;
+  const allowedFallbackIds = provider.wardId
+    ? [provider.wardId, provider.unionOrAreaId]
+    : provider.unionOrAreaId
+      ? [provider.unionOrAreaId]
+      : provider.municipalityId
+        ? [provider.municipalityId]
+        : provider.cityCorporationId
+          ? [provider.cityCorporationId]
+          : provider.policeStationId
+            ? [provider.policeStationId]
+            : provider.upazilaId
+              ? [provider.upazilaId]
+              : provider.districtId
+                ? [provider.districtId]
+                : [provider.divisionId];
+  const addressLocation = villageLocation || allowedFallbackIds
+    .filter((id): id is string => Boolean(id))
+    .map((id) => byId.get(id))
+    .find((location) => Boolean(location && location.status === 'active' &&
+      location.type !== 'post_office' && isValid(location.lat, location.lng)) as BangladeshLocation | undefined) || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
   const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
   const providerIsDhaka = Boolean(providerDistrict &&

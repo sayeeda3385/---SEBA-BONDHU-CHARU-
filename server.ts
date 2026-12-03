@@ -1782,6 +1782,13 @@ export function createApp() {
     res.json({ keyConfigured:Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'), model:process.env.GEMINI_MODEL || 'gemini-2.5-flash', fallbackModel:process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash', enabled:db.systemConfig.aiEnabled, dailyBudgetTokens:db.systemConfig.aiDailyBudgetTokens, tokensUsedToday:db.systemConfig.aiTokensUsedToday });
   });
 
+  app.post('/api/admin/backups/create', requireAdmin, async (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'পূর্ণ ডেটাবেস ব্যাকআপ কেবল Super Admin নিতে পারবেন।' });
+    const backup = await backupCurrentDatabaseState('manual-admin-backup');
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'DATABASE_BACKUP_CREATED', entity:'database', entityId:'preview', summary:`Super Admin created a manual Preview backup at ${backup.createdAt}.` });
+    res.json({ ok:true, backup });
+  });
+
   app.get('/api/admin/backups/export', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'পূর্ণ ডেটাবেস ব্যাকআপ কেবল Super Admin নিতে পারবেন।' });
     await flushPersistentStore();

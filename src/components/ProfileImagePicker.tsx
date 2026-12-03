@@ -14,7 +14,10 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
   async function handleFile(file?: File) {
     setError('');
     if (!file) return;
-    const imageExtension = /\\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);\n    const imageMime = file.type.startsWith('image/');\n    // Android document providers sometimes return an empty or generic MIME type for valid image files.\n    if (!imageMime && !imageExtension) { setError('শুধু ছবি নির্বাচন করুন।'); return; }
+    const imageExtension = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+    const imageMime = file.type.startsWith('image/');
+    // Android document providers sometimes return an empty or generic MIME type for valid image files.
+    if (!imageMime && !imageExtension) { setError('শুধু ছবি নির্বাচন করুন।'); return; }
     if (file.size > 8 * 1024 * 1024) { setError('ছবির সাইজ সর্বোচ্চ ৮ MB হতে পারবে।'); return; }
     try {
       const source = await new Promise<string>((resolve, reject) => {

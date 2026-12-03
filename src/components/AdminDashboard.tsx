@@ -1,5 +1,5 @@
 import { Archive, Camera, CheckCircle2, Copy, Edit3, FolderPlus, Globe, ImagePlus, MapPin, Megaphone, Pin, RotateCcw, Save, Shield, Star, Trash2, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import type {
   AuditLogEntry,

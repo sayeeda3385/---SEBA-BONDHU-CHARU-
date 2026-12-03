@@ -26,6 +26,13 @@ const STATUS_LABELS: Record<BookingStatus, { bn: string; colorClass: string }> =
 };
 
 
+function distanceKmBetween(aLat:number,aLng:number,bLat:number,bLng:number) {
+  const rad=(value:number)=>value*Math.PI/180;
+  const dLat=rad(bLat-aLat), dLng=rad(bLng-aLng);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLng/2)**2;
+  return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+}
+
 function printQuotation(booking: Booking) {
   if (!booking.quotation) return;
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
@@ -325,6 +332,7 @@ export function BookingWorkspace({
                 </div>
                 {liveLocation?.enabled && liveLocation.lat !== undefined && liveLocation.lng !== undefined ? <div className="space-y-2 text-xs text-emerald-200">
                   <p>সর্বশেষ GPS: {liveLocation.lat.toFixed(6)}, {liveLocation.lng.toFixed(6)} {liveLocation.accuracy ? `(±${Math.round(liveLocation.accuracy)} মিটার)` : ''}</p>
+                  {selected.requestedLat !== undefined && selected.requestedLng !== undefined && <p className="font-semibold text-cyan-200">গ্রাহকের ঠিকানা থেকে সরলরেখায় দূরত্ব: {distanceKmBetween(liveLocation.lat,liveLocation.lng,selected.requestedLat,selected.requestedLng).toFixed(2)} কিমি</p>}
                   <p className="text-[#A9C9BC]">{liveLocation.updatedAt ? `আপডেট: ${new Date(liveLocation.updatedAt).toLocaleString('bn-BD')}` : 'লোকেশন পাওয়া যাচ্ছে…'}{liveLocation.stale?' · সর্বশেষ অবস্থান পুরোনো হতে পারে':''}</p>
                   <a className="inline-flex rounded-lg border border-cyan-500/40 px-3 py-2 text-cyan-200" href={`https://www.openstreetmap.org/?mlat=${liveLocation.lat}&mlon=${liveLocation.lng}#map=18/${liveLocation.lat}/${liveLocation.lng}`} target="_blank" rel="noreferrer">লাইভ অবস্থান ম্যাপে দেখুন</a>
                 </div> : <p className="text-xs text-[#9CC0B1]">{liveLocation?.enabled?'সেবাদাতার GPS অবস্থান পাওয়ার অপেক্ষায়…':'সেবাদাতা সম্মতি দিয়ে লোকেশন শেয়ার শুরু করলে এখানে দেখা যাবে।'}</p>}

@@ -74,8 +74,21 @@ export function ServiceMapView({
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasExactProviderCoordinates(focused);
   const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
-  const validProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
-  const externalPoint = focused ? (providerHasCoordinates ? focused : null) : hasValidCoordinates(userCoords) ? userCoords : null;
+  const exactProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
+  const coordinateCounts = new Map<string, number>();
+  exactProviders.forEach((provider) => {
+    const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
+    coordinateCounts.set(key, (coordinateCounts.get(key) || 0) + 1);
+  });
+  // If multiple member records share the exact same saved coordinate, do not
+  // stack them into one apparently-correct pin. Hide the ambiguous pin until verified.
+  const duplicateCoordinateIds = new Set(exactProviders.filter((provider) =>
+    (coordinateCounts.get(`${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`) || 0) > 1
+  ).map((provider) => provider.id));
+  const validProviders = exactProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
+  const externalPoint = focused && !duplicateCoordinateIds.has(focused.id)
+    ? (providerHasCoordinates ? focused : null)
+    : !focused && hasValidCoordinates(userCoords) ? userCoords : null;
   const externalUrl = externalPoint
     ? `https://www.openstreetmap.org/?mlat=${externalPoint.lat}&mlon=${externalPoint.lng}#map=16/${externalPoint.lat}/${externalPoint.lng}`
     : null;
@@ -138,7 +151,7 @@ export function ServiceMapView({
     tileLayer.addTo(map);
 
     providers.forEach((provider) => {
-      if (!hasExactProviderCoordinates(provider)) return;
+      if (!hasExactProviderCoordinates(provider) || duplicateCoordinateIds.has(provider.id)) return;
       // Keep the pin on the provider's actual resolved coordinates. Never move pins apart
       // to make overlapping records look distinct: even a small offset is a false location.
       const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
@@ -235,7 +248,7 @@ export function ServiceMapView({
           )}
           {leafletReady && providers.length > 0 && validProviders.length === 0 && (
             <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-[#081D16]/95 border border-amber-500/50 p-3 text-xs text-amber-200">
-              Location Missing — এই Provider-দের নির্ভরযোগ্য Map Coordinate নেই। Admin-এর মাধ্যমে ঠিকানা ও লোকেশন সংশোধন করতে হবে।
+              এই ফলাফলে নির্ভরযোগ্য ও স্বতন্ত্র GPS পিন নেই। একাধিক ঠিকানার একই স্থানাঙ্ক পাওয়া গেছে বা সঠিক GPS অনুপস্থিত; Admin-কে ঠিকানা যাচাই করতে হবে।
             </div>
           )}
           {leafletReady && providers.length === 0 && !hasValidCoordinates(userCoords) && (
@@ -247,7 +260,7 @@ export function ServiceMapView({
         <aside className="max-h-[440px] overflow-y-auto p-3 space-y-2">
           {providers.length ? providers.map((provider) => {
             const category = categories.find((item) => provider.categoryIds.includes(item.id));
-            const hasCoordinates = hasValidCoordinates(provider);
+            const hasCoordinates = hasExactProviderCoordinates(provider) && !duplicateCoordinateIds.has(provider.id);
             return (
               <button
                 key={provider.id}

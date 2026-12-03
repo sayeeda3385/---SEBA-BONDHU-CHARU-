@@ -278,6 +278,9 @@ export function AdminDashboard({
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [providerPostOffice,setProviderPostOffice]=useState({name:'',code:''});
+  const [geocodeCandidates,setGeocodeCandidates]=useState<Array<{lat:number;lng:number;displayName:string;importance:number}>>([]);
+  const [geocodeBusy,setGeocodeBusy]=useState(false);
+  const [geocodeQuery,setGeocodeQuery]=useState('');
 
   const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
@@ -499,6 +502,29 @@ export function AdminDashboard({
     setProviderAddressParts({divisionId:p.divisionId||'',districtId:p.districtId||'',upazilaId:p.upazilaId||'',policeStationId:p.policeStationId||'',policeStationName:p.policeStationName||'',municipalityId:p.municipalityId||'',cityCorporationId:p.cityCorporationId||'',unionOrAreaId:p.unionOrAreaId||'',wardId:p.wardId||'',wardName:p.wardName||'',localAreaName:p.localAreaName||'',villageName:p.villageName||'',stationName:p.stationName||''});
     setProviderPostOffice({name:'',code:''});
     setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:p.altPhone||'',addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:JSON.stringify(p.branches||[],null,2),staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):''});
+  }
+  async function handleFindProviderMapLocation(){
+    setError('');setNotice('');setGeocodeCandidates([]);
+    const parts=[
+      providerAddressParts.villageName,
+      providerAddressParts.localAreaName,
+      providerAddressParts.wardName,
+      providerAddressParts.policeStationName,
+      providerSelectedLocation?.displayBn,
+    ].map(x=>(x||'').trim()).filter(Boolean);
+    const query=[...new Set(parts)].join(', ');
+    if(!query){setError('আগে গ্রাম/এলাকা ও প্রশাসনিক ঠিকানা নির্বাচন করুন।');return;}
+    setGeocodeQuery(query);setGeocodeBusy(true);
+    try{
+      const result=await api.geocodeAddress(query);
+      setGeocodeCandidates(result.items||[]);
+      if(!(result.items||[]).length)setNotice('এই ঠিকানার নির্ভরযোগ্য ফল পাওয়া যায়নি। মানচিত্রে যাচাই ছাড়া GPS সংরক্ষণ করবেন না।');
+    }catch(err){setError(err instanceof Error?err.message:'ঠিকানা খোঁজা যায়নি।');}
+    finally{setGeocodeBusy(false);}
+  }
+  function handleChooseGeocodeCandidate(item:{lat:number;lng:number;displayName:string;importance:number}){
+    setProviderDraft(d=>({...d,mapLat:String(item.lat),mapLng:String(item.lng)}));
+    setNotice('সম্ভাব্য অবস্থান বসানো হয়েছে। এটি এলাকার আনুমানিক ফল—প্রকৃত দোকান/বাড়ির অবস্থান মানচিত্রে যাচাই করে তারপর সংরক্ষণ করুন।');
   }
   async function handleSaveProviderEdit(e:React.FormEvent){
     e.preventDefault(); if(!editingProvider)return;
@@ -2174,6 +2200,16 @@ export function AdminDashboard({
                         <label className="text-xs text-[#C7DFD4]">Latitude<input type="number" step="any" min="20.5" max="26.8" value={providerDraft.mapLat} onChange={e=>setProviderDraft({...providerDraft,mapLat:e.target.value})} className={inputClass} placeholder="যেমন 22.3569"/></label>
                         <label className="text-xs text-[#C7DFD4]">Longitude<input type="number" step="any" min="88" max="93" value={providerDraft.mapLng} onChange={e=>setProviderDraft({...providerDraft,mapLng:e.target.value})} className={inputClass} placeholder="যেমন 91.7832"/></label>
                       </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={geocodeBusy} onClick={handleFindProviderMapLocation} className="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs font-semibold disabled:opacity-50">{geocodeBusy?'খোঁজা হচ্ছে…':'ঠিকানা থেকে সম্ভাব্য GPS খুঁজুন'}</button>
+                        <span className="text-[11px] text-[#C7DFD4] self-center">অনুসন্ধান: {geocodeQuery||'ঠিকানার প্রশাসনিক অংশ'}</span>
+                      </div>
+                      {geocodeCandidates.length>0&&<div className="space-y-2 rounded-lg border border-cyan-500/30 p-2">
+                        <p className="text-xs font-semibold text-cyan-200">সম্ভাব্য অবস্থান — সঠিকটি যাচাই করে নির্বাচন করুন</p>
+                        {geocodeCandidates.map((item,index)=><button type="button" key={index} onClick={()=>handleChooseGeocodeCandidate(item)} className="w-full text-left rounded-lg border border-[#376B58] p-2 text-xs text-white hover:bg-[#173D2D]">
+                          <span className="block">{item.displayName}</span><span className="text-[10px] text-[#A9C9BC]">Lat {item.lat.toFixed(6)} · Lng {item.lng.toFixed(6)} · মানচিত্রে যাচাই আবশ্যক</span>
+                        </button>)}
+                      </div>}
                     </div>
                   </div>
                 </section>

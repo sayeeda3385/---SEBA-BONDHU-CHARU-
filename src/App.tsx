@@ -130,22 +130,12 @@ function MarketplaceApp() {
     userCoords,
   ]);
 
-  // GPS না থাকলে নির্বাচিত ঠিকানার পরিচিত coordinate-কে reference ধরে
-  // নিকটতম প্রশাসনিক এলাকাগুলো দেখাও; GPS থাকলে সেটিই অগ্রাধিকার পাবে।
+  // "আপনার নিকটতম" দূরত্ব কেবল ডিভাইসের GPS অবস্থান থেকে হিসাব হবে।
+  // নির্বাচিত উপজেলা/ইউনিয়নের centroid ব্যবহার করে ব্যবহারকারীর অবস্থান অনুমান করা যাবে না।
   useEffect(() => {
-    if (userCoords) {
-      void loadNearbyAreas(userCoords.lat, userCoords.lng);
-      return;
-    }
-    const point = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
-    if (point && typeof point.lat === 'number' && typeof point.lng === 'number' &&
-      Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
-      point.lat >= 20.5 && point.lat <= 26.8 && point.lng >= 88 && point.lng <= 93) {
-      void loadNearbyAreas(point.lat, point.lng);
-    } else {
-      setNearbyAreas([]);
-    }
-  }, [userCoords, selectedLocation, discoveryAreaLocation, discoveryPoliceStation]);
+    if (userCoords) void loadNearbyAreas(userCoords.lat, userCoords.lng);
+    else setNearbyAreas([]);
+  }, [userCoords]);
 
   useEffect(() => {
     if (currentUser) {
@@ -280,9 +270,13 @@ function MarketplaceApp() {
     setGpsStatus('লোকেশন যাচাই হচ্ছে...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!Number.isFinite(pos.coords.accuracy) || pos.coords.accuracy > 1000) {
+          setUserCoords(null);
+          setGpsStatus(`GPS সিগন্যাল যথেষ্ট নির্ভুল নয় (প্রায় ${Math.round(pos.coords.accuracy)} মিটার)। আরও ভালো GPS সিগন্যাল পেলে আবার চেষ্টা করুন।`);
+          return;
+        }
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        loadNearbyAreas(pos.coords.latitude, pos.coords.longitude);
-        setGpsStatus(`GPS অবস্থান পাওয়া গেছে (নির্ভুলতা প্রায় ${Math.round(pos.coords.accuracy)} মিটার)`);
+        setGpsStatus(`GPS অবস্থান পাওয়া গেছে (নির্ভুলতা প্রায় ${Math.round(pos.coords.accuracy)} মিটার)। এলাকার দূরত্ব সরলরেখায় আনুমানিক দেখানো হবে।`);
       },
       () => {
         setUserCoords(null);
@@ -366,7 +360,7 @@ function MarketplaceApp() {
             <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CC0B1]">
-                  <span>{lang === 'bn' ? 'আপনার নিকটতম এলাকা:' : 'Nearest areas to you:'}</span>
+                  <span>{lang === 'bn' ? 'GPS অবস্থান থেকে নিকটতম এলাকার আনুমানিক দূরত্ব:' : 'Approx. distance to nearby areas from GPS:'}</span>
                   {nearbyAreas.length > 0 ? nearbyAreas.map(({ item, distanceKm }) => (
                     <button
                       key={item.location.id}
@@ -375,11 +369,11 @@ function MarketplaceApp() {
                       className="text-[#6EE7B7] hover:text-white underline underline-offset-4 font-medium"
                       title={`প্রায় ${distanceKm.toFixed(1)} কিমি দূরে`}
                     >
-                      {item.location.nameBn} ({distanceKm < 1 ? '১ কিমির কম' : `${distanceKm.toFixed(1)} কিমি`})
+                      {item.location.nameBn} (প্রায় {distanceKm < 1 ? '১ কিমির কম' : `${distanceKm.toFixed(1)} কিমি`})
                     </button>
                   )) : (
                     <span className="text-[#789D8D]">
-                      {lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas'}
+                      {lang === 'bn' ? 'আপনার GPS অবস্থান ছাড়া নিকটতম এলাকার দূরত্ব দেখানো হবে না' : 'Enable GPS to calculate nearby distances'}
                     </span>
                   )}
                   <button

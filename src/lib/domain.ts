@@ -339,10 +339,10 @@ export function resolveProviderMapCoordinates(
     return { lat: areaLocation.lat, lng: areaLocation.lng, precision: 'area' };
   }
 
-  // If no address catalog coordinate exists, retain a valid explicit exact GPS
-  // as fallback. Legacy unlabelled coordinates remain a last resort only.
-  if (currentIsValid && !districtMismatchDefault &&
-    (provider.mapLocationPrecision === 'exact' || !provider.mapLocationPrecision)) {
+  // If the address catalog has no usable coordinate, only trust GPS that
+  // was explicitly captured and labelled exact. Never revive legacy unlabelled
+  // coordinates: those are the source of stale and default map pins.
+  if (currentIsValid && !districtMismatchDefault && provider.mapLocationPrecision === 'exact') {
     return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
   }
   return { lat: null, lng: null, precision: 'area' };

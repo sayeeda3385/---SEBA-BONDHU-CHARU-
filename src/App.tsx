@@ -955,7 +955,7 @@ function MarketplaceApp() {
               onClick={() => setActiveTab('support')}
               className="hover:text-[#6EE7B7] transition-colors"
             >
-              কাস্টমার কেয়ার ও অভিযোগ
+              যোগাযোগ ও সহায়তা
             </button>
             <button
               type="button"

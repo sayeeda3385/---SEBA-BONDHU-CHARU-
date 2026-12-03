@@ -41,6 +41,7 @@ export type AdminSection =
   | 'notifications'
   | 'backup'
   | 'ai'
+  | 'creator'
   | 'notices'
   | 'categories'
   | 'providers'
@@ -713,7 +714,7 @@ export function AdminDashboard({
     ['modules', 'মডিউল ও অনুমতি', 'ফিচার চালু/বন্ধ ও Admin ভূমিকা অনুযায়ী অনুমতি', '⚙'],
     ['notifications', 'নোটিফিকেশন সেন্টার', 'বুকিং, বার্তা, অভিযোগ ও রিভিউ আপডেট', '♧'],
     ['backup', 'Backup & Restore', 'ডেটাবেস ব্যাকআপ ডাউনলোড ও নিরাপদ পুনরুদ্ধার', '⬇'],
-    ['ai', 'AI Management', 'Gemini অবস্থা, ব্যবহার ও দৈনিক সীমা', '✧'],
+    ['ai', 'AI Management', 'Gemini অবস্থা, ব্যবহার ও দৈনিক সীমা', '✧'],\n    ['creator', 'Creator Access', 'ক্রিয়েটরের ছবি, অ্যাপ লোগো ও যোগাযোগের তথ্য', '✦'],
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
@@ -881,6 +882,25 @@ export function AdminDashboard({
           {currentUser.role!=='super_admin'?<p className="text-sm text-amber-200">পূর্ণ ডেটাবেস ব্যাকআপ ও Restore কেবল Super Admin করতে পারবেন।</p>:<>
             <div className="rounded-xl border border-emerald-900 bg-[#102D22] p-3 space-y-2"><h4 className="text-sm font-bold text-white">১. Backup Download</h4><p className="text-xs text-[#9CC0B1]">ব্যাকআপে অ্যাকাউন্ট ও বুকিংয়ের সংবেদনশীল তথ্য থাকতে পারে। নিরাপদ স্থানে রাখুন।</p><button type="button" onClick={async()=>{try{const result=await api.adminCreateBackup();setNotice(`সার্ভার ব্যাকআপ তৈরি হয়েছে: ${new Date(result.backup.createdAt).toLocaleString('bn-BD')} · Revision ${result.backup.revision}`);setError('');}catch(err){setError(err instanceof Error?err.message:'সার্ভার ব্যাকআপ তৈরি হয়নি।');}}} className="rounded-lg border border-emerald-500 px-4 py-2 text-xs font-bold text-emerald-200">সার্ভারে নিরাপদ Backup তৈরি করুন</button><button type="button" onClick={async()=>{try{const blob=await api.adminExportBackup();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`seba-bondhu-preview-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);setNotice('Backup ডাউনলোড শুরু হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'Backup তৈরি হয়নি।');}}} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#05241B]">সম্পূর্ণ Backup Download</button></div>
             <div className="rounded-xl border border-amber-700/40 bg-[#2A2413] p-3 space-y-2"><h4 className="text-sm font-bold text-amber-100">২. Backup Restore</h4><p className="text-xs text-amber-200">Restore করলে বর্তমান Preview ডেটা প্রতিস্থাপিত হবে। তার আগে সার্ভার স্বয়ংক্রিয় Safety Backup তৈরি করবে।</p><input type="file" accept="application/json,.json" onChange={e=>setBackupFile(e.target.files?.[0]||null)} className="w-full text-xs text-white"/><label className="block text-xs text-amber-100">নিশ্চিত করতে লিখুন: RESTORE SEBA PREVIEW</label><input value={restoreConfirmation} onChange={e=>setRestoreConfirmation(e.target.value)} placeholder="RESTORE SEBA PREVIEW" className={inputClass}/><button type="button" disabled={!backupFile||restoreConfirmation!=='RESTORE SEBA PREVIEW'||restoreBusy} onClick={async()=>{if(!backupFile)return;setRestoreBusy(true);try{const parsed=JSON.parse(await backupFile.text());const result=await api.adminRestoreBackup(parsed,restoreConfirmation);setNotice(result.message);setError('');setBackupFile(null);setRestoreConfirmation('');await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'Restore ব্যর্থ।');}finally{setRestoreBusy(false);}}} className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-extrabold text-[#211A07] disabled:opacity-40">{restoreBusy?'Restore হচ্ছে…':'নিশ্চিতভাবে Restore করুন'}</button></div>
+          </>}
+        </section>
+      )}
+
+      {section === 'creator' && (
+        <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
+          <div><h3 className="text-base font-extrabold text-white">Creator Access — যোগাযোগ ও ব্র্যান্ডিং</h3><p className="text-xs text-[#9CC0B1]">শুধু Super Admin এই তথ্য পরিবর্তন করতে পারবেন। পরিবর্তনগুলো সবার যোগাযোগ ও সহায়তা পেজে দেখা যাবে।</p></div>
+          {currentUser.role !== 'super_admin' ? <p className="text-sm text-amber-200">এই নিয়ন্ত্রণের জন্য Super Admin অনুমতি প্রয়োজন।</p> : <>
+            <form className="grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); try { const r = await api.adminUpdateSettings({creatorName:String(f.get('creatorName')||''),creatorTitle:String(f.get('creatorTitle')||''),creatorPhone:String(f.get('creatorPhone')||''),creatorAddress:String(f.get('creatorAddress')||'')}); setSysConfig(r.systemConfig); setNotice('ক্রিয়েটরের যোগাযোগের তথ্য সংরক্ষিত হয়েছে।'); setError(''); } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংরক্ষণ ব্যর্থ।'); } }}>
+              <label className="text-xs text-[#C7DFD4]">ক্রিয়েটরের নাম<input name="creatorName" defaultValue={sysConfig?.creatorName || 'এস এম মফিজুর রহমান'} className={inputClass+' mt-1'} /></label>
+              <label className="text-xs text-[#C7DFD4]">পরিচয়<input name="creatorTitle" defaultValue={sysConfig?.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর'} className={inputClass+' mt-1'} /></label>
+              <label className="text-xs text-[#C7DFD4]">মোবাইল নম্বর<input name="creatorPhone" defaultValue={sysConfig?.creatorPhone || '০১৮১৬৮৮৩৩৮৫'} className={inputClass+' mt-1'} /></label>
+              <label className="text-xs text-[#C7DFD4]">ঠিকানা<input name="creatorAddress" defaultValue={sysConfig?.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম'} className={inputClass+' mt-1'} /></label>
+              <button type="submit" className="sm:col-span-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-[#05241B]">সকল তথ্য সম্পাদন করুন (Edit Details) · Save</button>
+            </form>
+            <HeroBannerImagePicker value={sysConfig?.creatorPhotoUrl || ''} onSave={async (creatorPhotoUrl) => { const r=await api.adminUpdateSettings({creatorPhotoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({creatorPhotoUrl:''}); setSysConfig(r.systemConfig); }} />
+            <p className="text-xs font-bold text-emerald-200">ক্রিয়েটরের ছবি নিয়ন্ত্রণ — Edit / Save / Delete</p>
+            <HeroBannerImagePicker value={sysConfig?.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} onSave={async (appLogoUrl) => { const r=await api.adminUpdateSettings({appLogoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({appLogoUrl:''}); setSysConfig(r.systemConfig); }} />
+            <p className="text-xs font-bold text-emerald-200">অ্যাপের ব্র্যান্ড লোগো নিয়ন্ত্রণ — Edit / Save / Delete</p>
           </>}
         </section>
       )}

@@ -257,6 +257,8 @@ export interface Booking {
   serviceMode: 'home' | 'shop';
   requestedLocationId: string | null;
   requestedAddress: string;
+  requestedLat?: number;
+  requestedLng?: number;
   landmark?: string;
   selectedBranchId?: string;
   scheduledDate: string;

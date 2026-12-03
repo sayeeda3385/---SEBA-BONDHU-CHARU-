@@ -302,6 +302,7 @@ export function AdminDashboard({
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
   const [editUserParts,setEditUserParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [editUserGps,setEditUserGps]=useState<{lat:number;lng:number}|null>(null);
+  const [editUserLocationId,setEditUserLocationId]=useState<string>('');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Notice Board CRUD state
@@ -1636,7 +1637,7 @@ export function AdminDashboard({
 
           {editingUser && (
             <form onSubmit={async (e) => { e.preventDefault(); try {
-              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,email:editUserEmail,locationId:editUserLocationId||null,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
             } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>
@@ -1651,7 +1652,7 @@ export function AdminDashboard({
               </div>
               <div className="rounded-xl border border-[#235643] p-3 space-y-2">
                 <div className="text-xs font-bold text-emerald-200">প্রশাসনিক ঠিকানা ও GPS নির্বাচন (সকল ব্যবহারকারীর একই পদ্ধতি)</div>
-                <RegistrationLocationSelector selected={null} onChange={(item)=>{if(item?.location?.id){setEditingUser(current=>current?{...current,locationId:item.location.id}:current);}}} initialParts={editUserParts} onAddressChange={setEditUserParts} onCoordinatesChange={setEditUserGps}/>
+                <RegistrationLocationSelector selected={null} onChange={(item)=>{setEditUserLocationId(item?.location?.id||'');}} initialParts={editUserParts} onAddressChange={setEditUserParts} onCoordinatesChange={setEditUserGps}/>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-100">
                   <span>Latitude: {editUserGps?.lat.toFixed(7) || (editingUser.mapLat!=null?Number(editingUser.mapLat).toFixed(7):'নির্বাচিত নয়')}</span>
                   <span>Longitude: {editUserGps?.lng.toFixed(7) || (editingUser.mapLng!=null?Number(editingUser.mapLng).toFixed(7):'নির্বাচিত নয়')}</span>
@@ -1710,7 +1711,7 @@ export function AdminDashboard({
                     <td className="px-3 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin' || u.id === currentUser.id) && (
-                          <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');setEditUserParts({divisionId:u.divisionId||'',districtId:u.districtId||'',upazilaId:u.upazilaId||'',policeStationId:u.policeStationId||'',policeStationName:u.policeStationName||'',municipalityId:u.municipalityId||'',cityCorporationId:u.cityCorporationId||'',unionOrAreaId:u.unionOrAreaId||'',wardId:u.wardId||'',wardName:u.wardName||'',localAreaName:u.localAreaName||'',villageName:u.villageName||'',stationName:u.stationName||''});setEditUserGps(u.mapLat!=null&&u.mapLng!=null?{lat:Number(u.mapLat),lng:Number(u.mapLng)}:null);}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
+                          <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');setEditUserParts({divisionId:u.divisionId||'',districtId:u.districtId||'',upazilaId:u.upazilaId||'',policeStationId:u.policeStationId||'',policeStationName:u.policeStationName||'',municipalityId:u.municipalityId||'',cityCorporationId:u.cityCorporationId||'',unionOrAreaId:u.unionOrAreaId||'',wardId:u.wardId||'',wardName:u.wardName||'',localAreaName:u.localAreaName||'',villageName:u.villageName||'',stationName:u.stationName||''});setEditUserGps(u.mapLat!=null&&u.mapLng!=null?{lat:Number(u.mapLat),lng:Number(u.mapLng)}:null);setEditUserLocationId(u.locationId||'');}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
                         )}
                         {u.role !== 'super_admin' && (u.role !== 'admin' || currentUser.role === 'super_admin') && u.id !== currentUser.id && !u.archivedAt && (
                           <button type="button" onClick={async()=>{if(!window.confirm('এই অ্যাকাউন্টটি তালিকা থেকে আর্কাইভ করবেন? পরে Restore করা যাবে।'))return;try{await api.adminArchiveUser(u.id,true);setNotice('অ্যাকাউন্টটি আর্কাইভ হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'আর্কাইভ ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-rose-500/50 text-rose-200">বাদ দিন</button>

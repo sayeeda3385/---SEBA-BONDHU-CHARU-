@@ -147,7 +147,7 @@ export function UserPanel({
   async function startEditContribution(item: ProviderProfile) {
     setEditingId(item.id);
     setProviderImageUrl(item.profileImageUrl || '');
-    setProviderGps(item.mapLocationPrecision === 'exact' && item.lat !== null && item.lng !== null ? { lat: item.lat, lng: item.lng } : null);
+    setProviderGps(item.lat !== null && item.lng !== null && Number.isFinite(item.lat) && Number.isFinite(item.lng) ? { lat: item.lat, lng: item.lng } : null);
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');

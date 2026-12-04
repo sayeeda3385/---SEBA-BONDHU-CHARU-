@@ -3114,7 +3114,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     return true;
   }
 
-  app.get('/api/private-notes', (req: AuthedRequest, res) => {
+  app.get('/api/private-notes', async (req: AuthedRequest, res) => {
     if (!requirePrivateNoteOwner(req, res)) return;
     try {
       const db = getDb();

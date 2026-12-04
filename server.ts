@@ -2226,7 +2226,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found.' });
@@ -2242,7 +2242,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/status', requireAdmin, async (req: AuthedRequest, res) => {
     const { accountStatus } = req.body || {};
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
@@ -2328,7 +2328,7 @@ export function createApp() {
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
-  app.post('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/role', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'ব্যবহারকারীর রোল পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -2727,7 +2727,7 @@ export function createApp() {
     res.json({provider:p});
   });
 
-  app.put('/api/admin/branches/:providerId', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/branches/:providerId', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find(item=>item.id===req.params.providerId && item.entityKind==='shop');
     if (!provider) return res.status(404).json({ error:'প্রতিষ্ঠান পাওয়া যায়নি।' });
@@ -2905,7 +2905,7 @@ export function createApp() {
     res.status(201).json({ category: cat });
   });
 
-  app.put('/api/admin/categories/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/categories/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -2951,7 +2951,7 @@ export function createApp() {
     res.json({ category: cat });
   });
 
-  app.post('/api/admin/categories/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -3039,7 +3039,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items: db.auditLogs.slice(0, 100) });
   });
 
-  app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if ([creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
@@ -3125,7 +3125,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items });
   });
 
-  app.post('/api/notices', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/notices', requireAdmin, async (req: AuthedRequest, res) => {
     const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
     if (!titleBn || typeof titleBn !== 'string' || titleBn.trim().length < 3) {
       return res.status(400).json({ error: 'নোটিশের বাংলা শিরোনাম লিখুন (কমপক্ষে ৩ অক্ষর)।' });
@@ -3166,7 +3166,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.status(201).json({ notice: item });
   });
 
-  app.put('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const item = (db.notices || []).find((n) => n.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'Notice not found.' });
@@ -3203,7 +3203,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ notice: item });
   });
 
-  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.delete('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });

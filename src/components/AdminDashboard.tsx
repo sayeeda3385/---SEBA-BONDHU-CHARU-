@@ -271,6 +271,8 @@ export function AdminDashboard({
   const [cfLabelBn, setCfLabelBn] = useState('');
   const [cfType, setCfType] = useState<'text' | 'number' | 'dropdown' | 'checkbox'>('text');
   const [customFields, setCustomFields] = useState<ServiceCustomField[]>([]);
+  const [categoryEditDraft, setCategoryEditDraft] = useState<ServiceCategory | null>(null);
+  const [categoryEditFieldsJson, setCategoryEditFieldsJson] = useState('[]');
 
   // New Worker/Shop Form
   const [wrkKind, setWrkKind] = useState<'worker' | 'shop'>('worker');
@@ -539,29 +541,76 @@ export function AdminDashboard({
     }
   }
 
-  async function handleEditCategory(cat: ServiceCategory) {
-    const nameBn = window.prompt('বাংলা নাম', cat.nameBn); if(nameBn===null)return;
-    const nameEn = window.prompt('English নাম', cat.nameEn); if(nameEn===null)return;
-    const descriptionBn = window.prompt('বিস্তারিত বিবরণ', cat.descriptionBn||''); if(descriptionBn===null)return;
-    const markerColor = window.prompt('ম্যাপ মার্কারের রং (Hex)', cat.markerColor||'#C2410C'); if(markerColor===null)return;
-    const allowed = window.prompt('Allowed modes: home,shop,both (কমা দিয়ে)', cat.allowedServiceModes.join(',')); if(allowed===null)return;
-    const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
-    const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
-    const slug=window.prompt('Slug',cat.slug);if(slug===null)return;
-    const icon=window.prompt('Icon নাম',cat.icon);if(icon===null)return;
-    const parentId=window.prompt('Parent Category ID (none/খালি)',cat.parentId||'');if(parentId===null)return;
-    const fieldsText=window.prompt('Custom fields JSON (ফাঁকা = অপরিবর্তিত)',JSON.stringify(cat.customFields||[]));if(fieldsText===null)return;
-    let fields=cat.customFields||[];try{if(fieldsText.trim())fields=JSON.parse(fieldsText);}catch{setError('Custom fields JSON সঠিক নয়।');return;}
-    const status = window.prompt('Status: active/inactive/archived',cat.status); if(status===null)return;
-    const imageUrl = window.prompt('ছবির URL (ছবি upload করতে সারির ছবি বদল বাটন ব্যবহার করুন)',cat.imageUrl||''); if(imageUrl===null)return;
-    const modes=allowed.split(',').map(x=>x.trim()).filter(x=>['home','shop','both'].includes(x)) as ServiceLocationType[];
-    if(!nameBn.trim()||!nameEn.trim()||!modes.length){setError('নাম এবং কমপক্ষে একটি সার্ভিস মোড দিতে হবে।');return;}
+  function handleEditCategory(cat: ServiceCategory) {
+    setCategoryEditDraft({ ...cat, allowedServiceModes: [...cat.allowedServiceModes], customFields: [...(cat.customFields || [])] });
+    setCategoryEditFieldsJson(JSON.stringify(cat.customFields || [], null, 2));
+    setError('');
+    setNotice('');
+  }
+
+  function cancelCategoryEdit() {
+    setCategoryEditDraft(null);
+    setCategoryEditFieldsJson('[]');
+    setError('');
+  }
+
+  async function saveCategoryEdit() {
+    if (!categoryEditDraft) return;
+    const draft = categoryEditDraft;
+    let fields: ServiceCustomField[];
+    try {
+      const parsed = JSON.parse(categoryEditFieldsJson || '[]');
+      if (!Array.isArray(parsed)) throw new Error('Custom fields must be an array');
+      fields = parsed as ServiceCustomField[];
+    } catch {
+      setError('Custom Fields JSON সঠিক নয়। একটি বৈধ JSON array দিন।');
+      return;
+    }
+    const modes = draft.allowedServiceModes.filter((mode) => ['home', 'shop', 'both'].includes(mode));
+    if (!draft.nameBn.trim() || !draft.nameEn.trim() || !modes.length) {
+      setError('বাংলা ও ইংরেজি নাম এবং কমপক্ষে একটি অনুমোদিত সেবা মোড আবশ্যক।');
+      return;
+    }
+    setError('');
+    setNotice('');
+    try {
+      await api.adminUpdateCategory(draft.id, {
+        nameBn: draft.nameBn.trim(),
+        nameEn: draft.nameEn.trim(),
+        descriptionBn: draft.descriptionBn || '',
+        markerColor: draft.markerColor || '#C2410C',
+        imageUrl: draft.imageUrl || undefined,
+        allowedServiceModes: modes,
+        mandatoryServiceMode: (draft.mandatoryServiceMode || null) as ServiceLocationType | null,
+        sortOrder: Number(draft.sortOrder) || 0,
+        slug: draft.slug,
+        icon: draft.icon,
+        parentId: draft.parentId || null,
+        customFields: fields,
+        status: draft.status,
+      });
+      setCategoryEditDraft(null);
+      setNotice('ক্যাটাগরির তথ্য সফলভাবে সংরক্ষণ হয়েছে।');
+      onRefreshCatalog();
+      loadAdminData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'ক্যাটাগরি সংরক্ষণ ব্যর্থ।');
+    }
+  }
+
+  async function handleToggleCategoryStatus(cat: ServiceCategory) {
+    const nextStatus: ServiceCategory['status'] = cat.status === 'active' ? 'inactive' : 'active';
     setError('');
     try {
-      await api.adminUpdateCategory(cat.id,{nameBn:nameBn.trim(),nameEn:nameEn.trim(),descriptionBn,markerColor,imageUrl:imageUrl.trim()||undefined,allowedServiceModes:modes,mandatoryServiceMode:(mandatory||null) as ServiceLocationType|null,sortOrder:Number(sortOrder)||0,slug,icon,parentId:parentId||null,customFields:fields,status:status as ServiceCategory['status']});
-      setNotice('ক্যাটাগরির সব তথ্য সংশোধন হয়েছে।');onRefreshCatalog();loadAdminData();
-    } catch(err:unknown){setError(err instanceof Error?err.message:'ক্যাটাগরি সংশোধন ব্যর্থ।');}
+      await api.adminUpdateCategory(cat.id, { status: nextStatus });
+      setNotice(nextStatus === 'active' ? 'ক্যাটাগরি সক্রিয় করা হয়েছে।' : 'ক্যাটাগরি নিষ্ক্রিয় করা হয়েছে।');
+      onRefreshCatalog();
+      loadAdminData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'ক্যাটাগরির অবস্থা পরিবর্তন করা যায়নি।');
+    }
   }
+
   async function handleCategoryImageUpload(cat:ServiceCategory,file:File){
     if(!file.type.startsWith('image/')&&!/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)){setError('শুধু ছবি ফাইল নির্বাচন করুন।');return;}
     if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}
@@ -1234,6 +1283,69 @@ export function AdminDashboard({
             </button>
           </form>
 
+          {categoryEditDraft && (
+            <section className="lg:col-span-3 bg-[#0D261D] border border-emerald-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white">ক্যাটাগরি সম্পাদনা</h3>
+                  <p className="text-[11px] text-[#9CC0B1]">নাম, ছবি, সেবা মোড, কাস্টম ফিল্ড ও অবস্থা পরিবর্তন করে সংরক্ষণ করুন</p>
+                </div>
+                <button type="button" onClick={cancelCategoryEdit} className="px-3 py-2 rounded-lg border border-[#35624F] text-xs text-[#D6EAE1]">বাতিল</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <label className="text-xs text-[#C7DFD4]">বাংলা নাম *
+                  <input value={categoryEditDraft.nameBn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameBn:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">English Name *
+                  <input value={categoryEditDraft.nameEn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameEn:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">Slug
+                  <input value={categoryEditDraft.slug} onChange={e=>setCategoryEditDraft(d=>d?({...d,slug:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">আইকন নাম
+                  <input value={categoryEditDraft.icon} onChange={e=>setCategoryEditDraft(d=>d?({...d,icon:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">ম্যাপ মার্কার রং
+                  <input value={categoryEditDraft.markerColor || '#C2410C'} onChange={e=>setCategoryEditDraft(d=>d?({...d,markerColor:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">Sort Order
+                  <input type="number" value={categoryEditDraft.sortOrder || 0} onChange={e=>setCategoryEditDraft(d=>d?({...d,sortOrder:Number(e.target.value)}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">Parent Category ID
+                  <input value={categoryEditDraft.parentId || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,parentId:e.target.value||null}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">ছবির URL
+                  <input value={categoryEditDraft.imageUrl || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,imageUrl:e.target.value}):d)} className={inputClass}/>
+                </label>
+                <label className="text-xs text-[#C7DFD4]">স্ট্যাটাস
+                  <select value={categoryEditDraft.status} onChange={e=>setCategoryEditDraft(d=>d?({...d,status:e.target.value as ServiceCategory['status']}):d)} className={inputClass}>
+                    <option value="active">সক্রিয়</option><option value="inactive">নিষ্ক্রিয়</option><option value="archived">আর্কাইভ</option>
+                  </select>
+                </label>
+                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">বিস্তারিত বিবরণ
+                  <textarea value={categoryEditDraft.descriptionBn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionBn:e.target.value}):d)} rows={2} className={inputClass}/>
+                </label>
+                <div className="sm:col-span-2 lg:col-span-3 space-y-2">
+                  <span className="text-xs text-[#C7DFD4]">অনুমোদিত সেবা মোড</span>
+                  <div className="flex flex-wrap gap-4 text-xs text-[#D6EAE1]">
+                    {(['home','shop','both'] as const).map(mode=><label key={mode} className="inline-flex items-center gap-2"><input type="checkbox" checked={categoryEditDraft.allowedServiceModes.includes(mode)} onChange={e=>setCategoryEditDraft(d=>d?({...d,allowedServiceModes:e.target.checked?[...new Set([...d.allowedServiceModes,mode])]:d.allowedServiceModes.filter(x=>x!==mode)}):d)} className="accent-emerald-400"/>{mode}</label>)}
+                  </div>
+                </div>
+                <label className="text-xs text-[#C7DFD4]">বাধ্যতামূলক মোড
+                  <select value={categoryEditDraft.mandatoryServiceMode || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,mandatoryServiceMode:(e.target.value||null) as ServiceLocationType|null}):d)} className={inputClass}>
+                    <option value="">বাধ্যতামূলক নয়</option><option value="home">Home</option><option value="shop">Shop</option>
+                  </select>
+                </label>
+                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">Custom Fields JSON
+                  <textarea value={categoryEditFieldsJson} onChange={e=>setCategoryEditFieldsJson(e.target.value)} rows={4} spellCheck={false} className={inputClass+' font-mono'}/>
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={saveCategoryEdit} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><Save className="w-4 h-4"/> পরিবর্তন সংরক্ষণ</button>
+                <button type="button" onClick={cancelCategoryEdit} className="px-4 py-2.5 rounded-lg border border-[#35624F] text-xs text-[#D6EAE1]">বাতিল করুন</button>
+              </div>
+            </section>
+          )}
           <div className="lg:col-span-2 min-w-0 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
@@ -1273,6 +1385,11 @@ export function AdminDashboard({
                       >
                         <Edit3 className="w-3 h-3" /> সম্পাদনা
                       </button>
+                      {cat.status !== 'archived' && (
+                        <button type="button" onClick={() => handleToggleCategoryStatus(cat)} className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-amber-200 border border-[#235643] rounded-md hover:border-amber-400 inline-flex items-center gap-1 mr-1">
+                          <CheckCircle2 className="w-3 h-3" /> {cat.status === 'active' ? 'নিষ্ক্রিয়' : 'সক্রিয়'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleArchiveCategory(cat.id)}

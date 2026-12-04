@@ -108,6 +108,7 @@ export const api = {
     shopName?: string;
     profileImageUrl?: string;
     phone: string;
+    phoneNumbers?: string[];
     password: string;
     confirmPassword: string;
     role: string;
@@ -147,7 +148,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string }) =>
+  updateMe: (body: { fullName?: string; phoneNumbers?: string[]; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string }) =>
     requestJson<{ user: UserAccount }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -176,6 +177,7 @@ export const api = {
   setupCreator: (body: {
     fullName: string;
     phone: string;
+    phoneNumbers?: string[];
     email?: string;
     password: string;
     confirmPassword: string;
@@ -276,6 +278,7 @@ export const api = {
     displayName: string;
     ownerName?: string;
     phone: string;
+    phoneNumbers?: string[];
     altPhone?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
@@ -296,7 +299,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number; mapLng?: number }
+    body: Partial<ProviderProfile> & { phone?: string; phoneNumbers?: string[]; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number; mapLng?: number }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',
@@ -440,7 +443,7 @@ export const api = {
       body: JSON.stringify({ accountStatus }),
     }),
 
-  adminUpdateUser: (userId: string, body: {fullName:string;phone:string;email?:string;divisionId?:string|null;districtId?:string|null;upazilaId?:string|null;policeStationId?:string|null;policeStationName?:string;municipalityId?:string|null;cityCorporationId?:string|null;unionOrAreaId?:string|null;wardId?:string|null;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;postOfficeName?:string;postOfficeCode?:string;detailedAddress?:string;mapLat?:number|null;mapLng?:number|null}) =>
+  adminUpdateUser: (userId: string, body: {fullName:string;phone:string;phoneNumbers?:string[];email?:string;divisionId?:string|null;districtId?:string|null;upazilaId?:string|null;policeStationId?:string|null;policeStationName?:string;municipalityId?:string|null;cityCorporationId?:string|null;unionOrAreaId?:string|null;wardId?:string|null;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;postOfficeName?:string;postOfficeCode?:string;detailedAddress?:string;mapLat?:number|null;mapLng?:number|null}) =>
     requestJson<{user:UserAccount}>(`/api/admin/users/${userId}`,{method:'PATCH',body:JSON.stringify(body)}),
 
   adminArchiveUser: (userId:string, archived:boolean) =>
@@ -457,6 +460,7 @@ export const api = {
   adminCreateAdmin: (body: {
     fullName: string;
     phone: string;
+    phoneNumbers?: string[];
     email?: string;
     password: string;
     role: 'admin' | 'super_admin';

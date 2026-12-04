@@ -76,6 +76,7 @@ function MarketplaceApp() {
   const [myProviderProfile, setMyProviderProfile] = useState<ProviderProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<AuthModalMode>('login');
+  const [showPublicHome, setShowPublicHome] = useState(true);
 
   // Discovery & Notice State
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -329,6 +330,87 @@ function MarketplaceApp() {
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
   const activeCategories = categories.filter((c) => c.status === 'active');
+
+  if (showPublicHome) {
+    const guideSections = [
+      ['১. গ্রাহক অ্যাকাউন্ট ও প্রোফাইল','মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে নিবন্ধন/লগইন করুন। মোবাইল নম্বর যাচাই না হওয়া পর্যন্ত Unverified হিসেবে থাকবে। প্রোফাইলে নাম, যোগাযোগের তথ্য, ঠিকানা এবং লোকেশন হালনাগাদ রাখুন।','👤'],
+      ['২. কর্মী ও প্রতিষ্ঠান নিবন্ধন','সেবাদাতা হিসেবে ব্যক্তিগত কর্মী অথবা দোকান/প্রতিষ্ঠান নির্বাচন করে পরিচিতি, ফোন, সেবার ধরন, দক্ষতা, ছবি, ঠিকানা ও প্রয়োজনীয় তথ্য জমা দিন। নতুন প্রোফাইল যাচাইয়ের অপেক্ষায় থাকতে পারে; অনুমোদনের পর তা অনুসন্ধানে প্রদর্শিত হবে।','🏪'],
+      ['৩. ক্যাটাগরি ও সেবা অনুসন্ধান','প্রয়োজনীয় সেবা ক্যাটাগরি নির্বাচন করে কর্মী বা প্রতিষ্ঠান খুঁজুন। যেমন: AC ও Refrigeration, ইলেকট্রিক, প্লাম্বিংসহ উপলব্ধ ক্যাটাগরি। প্রোফাইলে সেবার বিবরণ, দক্ষতা, মূল্য/দর এবং যোগাযোগের তথ্য দেখুন।','🔎'],
+      ['৪. এলাকা ও ঠিকানা নির্বাচন','লোকেশন ধাপে ধাপে নির্বাচন করুন: বিভাগ → জেলা → উপজেলা/থানা/সিটি কর্পোরেশন → ইউনিয়ন/পৌরসভা/ওয়ার্ড → গ্রাম → বিস্তারিত ঠিকানা। প্রতিটি পরবর্তী তালিকা আগের নির্বাচনের ওপর নির্ভর করে। সঠিক ঠিকানা দিলে কাছাকাছি সেবাদাতা খুঁজে পাওয়া সহজ হয়।','📍'],
+      ['৫. ম্যাপ ও নিকটবর্তী সেবাদাতা','ম্যাপে উপলব্ধ কর্মী/প্রতিষ্ঠানের অবস্থান দেখুন, তালিকা থেকে প্রোফাইল খুলুন এবং ঠিকানা মিলিয়ে নিন। নিজের অবস্থান শেয়ার করলে ডিভাইসের Location অনুমতি প্রয়োজন হবে। GPS বন্ধ থাকলেও সেবাদাতার সংরক্ষিত ঠিকানা অনুযায়ী অবস্থান দেখানোর ব্যবস্থা ব্যবহৃত হয়; মানচিত্রে দেখানো অবস্থান যাচাই করে নিন।','🗺️'],
+      ['৬. বুকিং, কোটেশন ও কাজের অগ্রগতি','পছন্দের সেবাদাতাকে বুকিং অনুরোধ পাঠান। কাজের বিবরণ ও সময় উল্লেখ করুন। সেবাদাতা কোটেশন দিলে প্রতিটি কাজ/পণ্য, পরিমাণ ও মূল্য দেখে আলোচনা করুন। বুকিং গ্রহণ, নিশ্চিতকরণ, কাজ শুরু, চলমান ও সম্পন্ন—প্রদর্শিত স্ট্যাটাস অনুযায়ী অগ্রগতি অনুসরণ করুন। কাজ সম্পন্ন হলে সেবাদাতা ও সেবাদাতা গ্রহিতা উভয়ে একে অপরকে কাজের অভিজ্ঞতা অনুযায়ী রেটিং ও মতামত প্রদান করুন।','📋'],
+      ['৭. বার্তা, নোটিফিকেশন ও আপডেট','বুকিং-সম্পর্কিত কথোপকথনে গ্রাহক ও সেবাদাতা প্রয়োজনীয় তথ্য আদান-প্রদান করতে পারবেন। নতুন বুকিং, বার্তা, অভিযোগ, রিভিউ বা অন্যান্য কার্যক্রমের নোটিফিকেশন দেখুন। নোটিশ বোর্ডে প্রকাশিত ঘোষণা ও সফটওয়্যার আপডেট পড়ুন।','🔔'],
+      ['৮. রিভিউ, অভিযোগ ও বিরোধ নিষ্পত্তি','কাজ সম্পন্ন হলে সেবাদাতা ও সেবাদাতা গ্রহিতা উভয়ে একে অপরকে কাজের অভিজ্ঞতা অনুযায়ী রেটিং ও মতামত প্রদান করুন। সমস্যা হলে Customer Care/অভিযোগ কেন্দ্রে বিষয়, যোগাযোগ নম্বর ও বিস্তারিত লিখে টিকেট জমা দিন। পাওয়া টিকেট নম্বর ও মোবাইল দিয়ে অগ্রগতি দেখুন এবং সংশ্লিষ্ট কথোপকথনে উত্তর দিন।','⭐'],
+      ['৯. চারু AI সহকারী','বাংলা বা ইংরেজিতে প্রয়োজনীয় সেবা ও এলাকা লিখে প্রশ্ন করুন। AI সহকারী উপযুক্ত ক্যাটাগরি, সেবা খোঁজার ধাপ ও সফটওয়্যার ব্যবহারে দিকনির্দেশনা দিতে পারে। ফলাফল যাচাই করে সিদ্ধান্ত নিন; AI-এর পরামর্শ চূড়ান্ত নিশ্চয়তা নয়।','🤖'],
+      ['১০. নিরাপত্তা, ব্যাকআপ ও সহায়তা','নিজের পাসওয়ার্ড গোপন রাখুন এবং অন্যের সঙ্গে শেয়ার করবেন না। প্রয়োজন ছাড়া সঠিক নয় এমন ঠিকানা বা ব্যক্তিগত তথ্য প্রকাশ করবেন না। অনুমোদিত প্রশাসক Backup & Restore সুবিধা ব্যবহার করতে পারবেন। কারিগরি সমস্যা, ব্যবহারবিধি বা আপডেট বিষয়ে নিচের কল, WhatsApp অথবা সহায়তা টিকেট ব্যবহার করুন।','🔐'],
+    ];
+    const highlights = [
+      ['সেবা খুঁজুন','ক্যাটাগরি ও এলাকার ভিত্তিতে কর্মী ও প্রতিষ্ঠান খুঁজে নিন','🔎'],
+      ['ম্যাপে দেখুন','সেবাদাতার অবস্থান ও ঠিকানা মিলিয়ে নিন','🗺️'],
+      ['বুকিং ও কোটেশন','কাজের বিবরণ, মূল্য ও অগ্রগতি এক জায়গায় রাখুন','📋'],
+      ['দুই পক্ষের রিভিউ','কাজ শেষে গ্রাহক ও সেবাদাতা পরস্পরকে মূল্যায়ন করুন','⭐'],
+      ['চারু AI সহকারী','বাংলা বা ইংরেজিতে সেবা খোঁজার দিকনির্দেশনা নিন','🤖'],
+      ['নিরাপদ অ্যাকাউন্ট','মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট ব্যবহার করুন','🔐'],
+    ];
+    return (
+      <div className="min-h-screen bg-[#061812] text-[#F1F7F4]">
+        <header className="sticky top-0 z-30 border-b border-[#1E4A3A] bg-[#071D15]/95 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <img src={siteConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} alt="সেবা বন্ধু চারু লোগো" className="h-11 w-11 rounded-xl object-cover ring-1 ring-emerald-500/40" />
+              <div className="min-w-0"><div className="truncate text-base font-black text-white sm:text-lg">সেবা বন্ধু (চারু)</div><div className="text-[10px] tracking-wider text-emerald-300">SEBA BONDHU (CHARU)</div></div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button onClick={() => openAuth('login')} className="rounded-xl border border-emerald-500/50 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900/50 sm:text-sm">লগইন</button>
+              <button onClick={() => openAuth('register')} className="rounded-xl bg-emerald-400 px-3 py-2 text-xs font-extrabold text-emerald-950 hover:bg-emerald-300 sm:text-sm">নিবন্ধন</button>
+            </div>
+          </div>
+        </header>
+        <main>
+          <section className="relative isolate overflow-hidden border-b border-emerald-900/70">
+            <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_75%_15%,rgba(16,185,129,.24),transparent_45%),linear-gradient(135deg,#0b2b20,#061812_65%)]" />
+            <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_.85fr]">
+              <div>
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-950/60 px-4 py-2 text-xs font-bold text-emerald-200"><span className="h-2 w-2 rounded-full bg-emerald-400" /> বাংলাদেশের স্থানীয় সেবা প্ল্যাটফর্ম</div>
+                <h1 className="max-w-3xl text-3xl font-black leading-tight text-white sm:text-5xl">আপনার প্রয়োজনীয় সেবা, <span className="text-emerald-300">এখন হাতের মুঠোয়</span></h1>
+                <p className="mt-5 max-w-2xl text-base leading-8 text-emerald-50/80 sm:text-lg">সেবা খুঁজুন, কর্মী বা প্রতিষ্ঠানের সঙ্গে যোগাযোগ করুন, বুকিং ও কোটেশন পরিচালনা করুন এবং কাজের অগ্রগতি অনুসরণ করুন—একটি ডিজিটাল প্ল্যাটফর্মে।</p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <button onClick={() => setShowPublicHome(false)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-emerald-950/30 hover:bg-emerald-300">সফটওয়্যারে প্রবেশ করুন <span>→</span></button>
+                  <button onClick={() => openAuth('login')} className="rounded-xl border border-emerald-300/50 bg-white/5 px-6 py-3.5 text-base font-bold text-white hover:bg-white/10">অ্যাকাউন্ট লগইন</button>
+                  <button onClick={() => openAuth('register')} className="rounded-xl border border-emerald-300/30 px-6 py-3.5 text-base font-bold text-emerald-100 hover:bg-emerald-950/60">নতুন অ্যাকাউন্ট খুলুন</button>
+                </div>
+                <p className="mt-4 text-xs text-emerald-100/60">গ্রাহক, কর্মী ও প্রতিষ্ঠান—সবার জন্য একই প্ল্যাটফর্ম।</p>
+              </div>
+              <div className="relative mx-auto w-full max-w-lg">
+                <div className="absolute -inset-5 rounded-[2rem] bg-emerald-400/10 blur-2xl" />
+                <div className="relative rounded-[2rem] border border-emerald-300/20 bg-[#0D261D]/90 p-5 shadow-2xl shadow-black/30">
+                  <div className="mb-4 flex items-center justify-between"><span className="text-sm font-extrabold text-white">এক প্ল্যাটফর্মে প্রয়োজনীয় সুবিধা</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-bold text-emerald-200">CHARU</span></div>
+                  <div className="grid grid-cols-2 gap-3">{highlights.map(([title,desc,emoji]) => <div key={title} className="rounded-2xl border border-emerald-900 bg-[#102D22] p-4"><div className="text-2xl">{emoji}</div><div className="mt-2 text-sm font-extrabold text-emerald-100">{title}</div><div className="mt-1 text-xs leading-5 text-emerald-100/65">{desc}</div></div>)}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+            <div className="mx-auto mb-8 max-w-3xl text-center"><div className="text-xs font-black tracking-widest text-emerald-300">কেন সেবা বন্ধু (চারু)?</div><h2 className="mt-3 text-2xl font-black text-white sm:text-3xl">আপনার সেবা ব্যবস্থাপনাকে করুন আরও সহজ</h2><p className="mt-3 text-sm leading-7 text-emerald-100/70">সেবা খোঁজা থেকে কাজের অগ্রগতি ও অভিজ্ঞতা শেয়ার—প্রয়োজনীয় ধাপগুলো একই জায়গায়।</p></div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{highlights.map(([title,desc,emoji]) => <article key={title} className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 transition hover:-translate-y-1 hover:border-emerald-500/60"><div className="text-3xl">{emoji}</div><h3 className="mt-3 text-lg font-extrabold text-white">{title}</h3><p className="mt-2 text-sm leading-7 text-[#BBD6CB]">{desc}</p></article>)}</div>
+          </section>
+          <section id="guide" className="border-y border-[#1E4A3A] bg-[#081F17]">
+            <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+              <div className="mb-8"><div className="text-xs font-black tracking-widest text-emerald-300">ব্যবহার নির্দেশিকা</div><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">সেবা বন্ধু (চারু) — সম্পূর্ণ সফটওয়্যার পরিচিতি ও ব্যবহার নির্দেশিকা</h2><p className="mt-3 max-w-4xl text-sm leading-7 text-emerald-100/75">সেবা বন্ধু (চারু) বাংলাদেশের স্থানীয় সেবা খোঁজা, সেবাদাতা ও গ্রাহকের যোগাযোগ, কোটেশন, বুকিং এবং কাজের অগ্রগতি পরিচালনার একটি ডিজিটাল প্ল্যাটফর্ম। নিচে প্রধান সুবিধাগুলো সহজ ভাষায় ব্যাখ্যা করা হলো।</p></div>
+              <div className="grid gap-4 md:grid-cols-2">{guideSections.map(([title,description,emoji]) => <article key={title} className="flex gap-4 rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-2xl">{emoji}</div><div><h3 className="font-extrabold text-emerald-100">{title}</h3><p className="mt-2 text-sm leading-7 text-[#C7DFD4]">{description}</p></div></article>)}</div>
+              <div className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-5 text-sm leading-7 text-emerald-100/80">দ্রষ্টব্য: সফটওয়্যারের মেনু, সুবিধা ও অনুমতি সময়ের সঙ্গে আপডেট হতে পারে। আপনার স্ক্রিনে যে অপশন সক্রিয় আছে সেটিই অনুসরণ করুন। কোনো সমস্যা হলে স্ক্রিনে দেখা বার্তা, সংশ্লিষ্ট পেজের নাম এবং সম্ভব হলে স্ক্রিনশটসহ সহায়তা টিকেট জমা দিন।</div>
+            </div>
+          </section>
+          <section className="mx-auto max-w-7xl px-4 py-12 text-center sm:px-6 sm:py-16">
+            <h2 className="text-2xl font-black text-white sm:text-3xl">সেবা বন্ধু (চারু) ব্যবহার শুরু করুন</h2><p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-emerald-100/70">আপনার প্রয়োজনীয় সেবা খুঁজতে অথবা সেবাদাতা হিসেবে যুক্ত হতে সফটওয়্যারে প্রবেশ করুন।</p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row"><button onClick={() => setShowPublicHome(false)} className="rounded-xl bg-emerald-400 px-7 py-3.5 font-black text-emerald-950 hover:bg-emerald-300">সফটওয়্যারে প্রবেশ করুন →</button><button onClick={() => openAuth('login')} className="rounded-xl border border-emerald-400/50 px-7 py-3.5 font-bold text-emerald-100 hover:bg-emerald-950/60">লগইন করুন</button></div>
+          </section>
+        </main>
+        <footer className="border-t border-[#1E4A3A] bg-[#071D15] px-4 py-6 text-center text-xs text-emerald-100/60">© ২০২৬ সেবা বন্ধু (চারু) · SEBA BONDHU (CHARU) · বাংলাদেশ স্থানীয় সেবা মার্কেটপ্লেস</footer>
+        <AuthModal open={authModalOpen} initialMode={authInitialMode} onClose={() => setAuthModalOpen(false)} onSuccess={(user) => { setCurrentUser(user); setShowPublicHome(false); if (user.role === 'admin' || user.role === 'super_admin') loadCategories(); }} />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#061812] text-[#F1F7F4]">
@@ -993,6 +1075,7 @@ function MarketplaceApp() {
         onClose={() => setAuthModalOpen(false)}
         onSuccess={(user) => {
           setCurrentUser(user);
+          setShowPublicHome(false);
           if (user.role === 'admin' || user.role === 'super_admin') {
             loadCategories();
           }

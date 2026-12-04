@@ -65,6 +65,8 @@ export function UserPanel({
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
+  const [providerExtraPhonesText, setProviderExtraPhonesText] = useState('');
+  const [profileExtraPhonesText, setProfileExtraPhonesText] = useState('');
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
@@ -104,6 +106,7 @@ export function UserPanel({
       return;
     }
     setProfileName(currentUser.fullName);
+    setProfileExtraPhonesText((currentUser.phoneNumbers || [currentUser.phoneNormalized]).slice(1).join('\n'));
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
     setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
@@ -130,6 +133,7 @@ export function UserPanel({
     setOwnerName('');
     setPhone('');
     setAltPhone('');
+    setProviderExtraPhonesText('');
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
@@ -153,6 +157,7 @@ export function UserPanel({
     setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
     setAltPhone(item.altPhone || '');
+    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(2).join('\n'));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
@@ -202,6 +207,7 @@ export function UserPanel({
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : { ownerName: '' }),
           phone,
           altPhone: altPhone.trim() || undefined,
+          phoneNumbers: [phone.trim(), altPhone.trim(), ...providerExtraPhonesText.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
@@ -294,6 +300,7 @@ export function UserPanel({
       const res = await api.updateMe({
         fullName: profileName,
         email: profileEmail,
+        phoneNumbers: [currentUser?.phoneNormalized || '', ...profileExtraPhonesText.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
         ...(profileAddressParts.divisionId ? profileAddressParts : {}),
         profileImageUrl,
@@ -608,6 +615,7 @@ export function UserPanel({
               <input id="comm-alt-phone" type="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder="018XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" />
             </div>
 
+            <div><label htmlFor="comm-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">আরও যোগাযোগ নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="comm-extra-phones" rows={2} value={providerExtraPhonesText} onChange={(e)=>setProviderExtraPhonesText(e.target.value)} placeholder="০১৯XXXXXXXX, ০১৬XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/></div>
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবার ধরন (ক্যাটাগরি) *</span>
               <select
@@ -888,6 +896,7 @@ export function UserPanel({
                 className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"
               />
             </div>
+            <div><label htmlFor="prof-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত মোবাইল নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="prof-extra-phones" rows={2} value={profileExtraPhonesText} onChange={(e)=>setProfileExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/><p className="text-[11px] text-[#8BB3A3]">কমা বা নতুন লাইনে আলাদা করুন।</p></div>
             <div>
               <label htmlFor="prof-email" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 ইমেইল (ঐচ্ছিক)

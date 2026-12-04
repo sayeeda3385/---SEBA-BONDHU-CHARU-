@@ -587,6 +587,12 @@ export function createApp() {
       const normalized = normalizeContactPhones(user.phoneNormalized, phoneNumbers);
       if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
       user.phoneNumbers = normalized;
+      // A provider editing their account profile must keep the linked public worker/shop profile in sync.
+      const linkedProvider = db.providers.find((provider) => provider.userId === user.id);
+      if (linkedProvider) {
+        linkedProvider.phoneNumbers = normalized;
+        linkedProvider.altPhone = normalized[1];
+      }
     }
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
@@ -607,7 +613,7 @@ export function createApp() {
       user.profileImageUrl = profileImageUrl || undefined;
     }
     user.updatedAt = new Date().toISOString();
-    persistDb();
+    await persistDb();
     res.json({ user: sanitizeUser(user) });
   });
 

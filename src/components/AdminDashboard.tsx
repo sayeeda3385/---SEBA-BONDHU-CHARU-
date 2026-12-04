@@ -195,7 +195,7 @@ function HeroBannerImagePicker({
         <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-[#2B6B51] bg-[#102D22] px-3 py-2.5 text-xs font-bold text-[#C7DFD4] disabled:opacity-50">
           <Camera className="h-4 w-4" /> ক্যামেরা দিয়ে ছবি তুলুন
         </button>
-        <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" className="hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" className="absolute w-px h-px opacity-0 overflow-hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -1265,7 +1265,7 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-emerald-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
+                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-emerald-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="absolute w-px h-px opacity-0 overflow-hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
                       <button
                         type="button"
                         onClick={() => handleEditCategory(cat)}

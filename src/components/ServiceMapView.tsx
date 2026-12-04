@@ -150,9 +150,10 @@ export function ServiceMapView({
     tileLayer.on('tileload', () => setTileError(false));
     tileLayer.addTo(map);
 
-    // Every provider gets its own marker at the exact same saved coordinate.
-    // Since coincident pins visually overlap, each pin opens the full same-location
-    // directory so the user can choose the individual provider without fake offsets.
+    // Give every provider a distinct visible pin. When several records share
+    // one area coordinate, spread their display pins in a small deterministic
+    // ring around that shared center. This is a visual separation only: saved
+    // coordinates remain unchanged and the popup clearly says approximate.
     const samePlaceGroups = new Map<string, ProviderProfile[]>();
     mappedProviders.forEach((provider) => {
       const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
@@ -162,17 +163,28 @@ export function ServiceMapView({
       if (!hasMappableProviderCoordinates(provider)) return;
       const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
       const samePlace = samePlaceGroups.get(key) || [provider];
+      const index = samePlace.findIndex((item) => item.id === provider.id);
+      const displayPoint = samePlace.length > 1
+        ? (() => {
+            const ring = Math.floor(index / 12);
+            const slot = index % 12;
+            const angle = (2 * Math.PI * slot) / Math.min(samePlace.length, 12) + ring * 0.37;
+            const radiusMeters = 12 + ring * 9;
+            const latOffset = (radiusMeters * Math.sin(angle)) / 111320;
+            const lngOffset = (radiusMeters * Math.cos(angle)) / (111320 * Math.max(0.2, Math.cos(provider.lat * Math.PI / 180)));
+            return [provider.lat + latOffset, provider.lng + lngOffset];
+          })()
+        : [provider.lat, provider.lng];
+      const category = categories.find((entry) => provider.categoryIds.includes(entry.id));
       const precision = provider.mapLocationPrecision === 'area'
-        ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান'
-        : 'প্রোভাইডারের সংরক্ষিত GPS Coordinate (ঠিকানা দিয়ে পুনরায় যাচাই প্রয়োজন)';
-      const coordinate = `${provider.lat.toFixed(6)}, ${provider.lng.toFixed(6)}`;
-      const directory = samePlace.map((item) => {
-        const category = categories.find((entry) => item.categoryIds.includes(entry.id));
-        return `<div style="padding:7px 0;border-bottom:1px solid #ddd"><strong>${safePopupText(item.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')} · ${item.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'সেবাকর্মী'}<br/>${safePopupText(item.addressBn || '')}<br/><small>${safePopupText(item.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ')}</small></div>`;
-      }).join('');
-      const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
+        ? 'এলাকার আনুমানিক অবস্থান'
+        : 'সংরক্ষিত GPS অবস্থান';
+      const separationNote = samePlace.length > 1
+        ? `<br/><small>একই এলাকার ${samePlace.length}টি পিন আলাদা করে দেখাতে পিনটি সামান্য সরিয়ে দেখানো হয়েছে; এটি প্রতিষ্ঠানের সঠিক প্রবেশপথের অবস্থান নয়।</small>`
+        : '';
+      const marker = leaflet.marker(displayPoint).addTo(map);
       marker.bindPopup(
-        `<div style="max-height:260px;overflow:auto;min-width:210px"><strong>এই স্থানে ${samePlace.length}টি সেবা/প্রতিষ্ঠান</strong>${directory}<small>${precision}<br/>Map Coordinate: ${coordinate}</small></div>`,
+        `<div style="min-width:210px"><strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')} · ${provider.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'সেবাকর্মী'}<br/>${safePopupText(provider.addressBn || '')}<br/><strong>${safePopupText(provider.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ')}</strong><br/><small>${precision} · সংরক্ষিত স্থানাঙ্ক: ${provider.lat.toFixed(6)}, ${provider.lng.toFixed(6)}${separationNote}</small></div>`,
         { maxWidth: 300 }
       );
       marker.on('click', () => { setFocusId(provider.id); setHasUserFocused(true); });

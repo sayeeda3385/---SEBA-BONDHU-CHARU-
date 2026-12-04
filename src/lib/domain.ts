@@ -287,26 +287,21 @@ export function resolveProviderMapCoordinates(
   // selected union/ward has no coordinates, do NOT silently fall back to the
   // upazila/district centroid: that puts village residents in the wrong town.
   const deepestSelected = selectedLocations[0] || null;
-  const allowedFallbackIds = provider.wardId
-    ? [provider.wardId, provider.unionOrAreaId]
-    : provider.unionOrAreaId
-      ? [provider.unionOrAreaId]
-      : provider.municipalityId
-        ? [provider.municipalityId]
-        : provider.cityCorporationId
-          ? [provider.cityCorporationId]
-          : provider.policeStationId
-            ? [provider.policeStationId]
-            : provider.upazilaId
-              ? [provider.upazilaId]
-              : provider.districtId
-                ? [provider.districtId]
-                : [provider.divisionId];
+  const allowedFallbackIds = [
+    provider.wardId,
+    provider.unionOrAreaId,
+    provider.municipalityId,
+    provider.cityCorporationId,
+    provider.policeStationId,
+    provider.upazilaId,
+    provider.districtId,
+    provider.divisionId,
+  ];
   const addressLocation = villageLocation || allowedFallbackIds
     .filter((id): id is string => Boolean(id))
     .map((id) => byId.get(id))
-    .find((location) => Boolean(location && location.status === 'active' &&
-      location.type !== 'post_office' && isValid(location.lat, location.lng)) as BangladeshLocation | undefined) || null;
+    .find((location): location is BangladeshLocation => Boolean(location && location.status === 'active' &&
+      location.type !== 'post_office' && isValid(location.lat, location.lng))) || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
   const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
   const providerIsDhaka = Boolean(providerDistrict &&
@@ -323,7 +318,7 @@ export function resolveProviderMapCoordinates(
       return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
     }
     const distance = calculateDistanceKm(
-      provider.lat as number, provider.lng as number, addressLocation.lat, addressLocation.lng
+      provider.lat as number, provider.lng as number, addressLocation.lat as number, addressLocation.lng as number
     );
     // Without official boundary polygons, use a conservative centroid sanity
     // check. Never accept a GPS point tens of kilometres from its selected

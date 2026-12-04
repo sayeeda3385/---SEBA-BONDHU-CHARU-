@@ -226,7 +226,7 @@ export function UserPanel({
           altPhone: altPhone.trim() || undefined,
           categoryIds: selectedCatIds,
           serviceMode,
-          locationId: selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId || providerAddressParts.divisionId || undefined,
+          locationId: selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId || providerAddressParts.divisionId || '',
           ...providerAddressParts,
           addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
           baseRate: Number(baseRate) || 350,

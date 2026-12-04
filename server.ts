@@ -1215,6 +1215,7 @@ export function createApp() {
       }
       provider.phoneNormalized = phoneRes.normalized;
     }
+    if (Array.isArray(phoneNumbers)) { const cleanPhones: string[] = []; for (const raw of phoneNumbers.slice(0,5)) { const parsed = normalizeBdPhone(String(raw || '')); if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' }); if (!cleanPhones.includes(parsed.normalized)) cleanPhones.push(parsed.normalized); } if (cleanPhones.length && cleanPhones[0] !== provider.phoneNormalized) return res.status(400).json({ error: 'প্রথম নম্বরটি প্রধান মোবাইল নম্বরের সঙ্গে মিলতে হবে।' }); provider.phoneNumbers = cleanPhones; provider.altPhone = cleanPhones[1]; const linked = db.users.find(user => user.id === provider.userId); if (linked) { linked.phoneNormalized = provider.phoneNormalized; linked.phoneNumbers = [...cleanPhones]; linked.updatedAt = new Date().toISOString(); } }
     if (altPhone !== undefined) {
       if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
       else {

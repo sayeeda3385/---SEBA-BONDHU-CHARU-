@@ -3060,6 +3060,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     const db = getDb();
     const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if ([creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
+    const normalizedCreatorPhones = Array.isArray(creatorPhones) ? normalizeContactPhones('', creatorPhones) : undefined;
+    if (Array.isArray(creatorPhones) && normalizedCreatorPhones === null) return res.status(400).json({ error: 'ক্রিয়েটরের সর্বোচ্চ ৫টি সঠিক বাংলাদেশি মোবাইল নম্বর দিন।' });
     if ((aiEnabled !== undefined || aiDailyBudgetTokens !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Management-এর কনফিগারেশন পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
@@ -3100,13 +3102,9 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     for (const [key, value, max] of [['creatorName', creatorName, 120], ['creatorTitle', creatorTitle, 180], ['creatorPhone', creatorPhone, 40], ['creatorAddress', creatorAddress, 300], ['creatorPhotoUrl', creatorPhotoUrl, 1900000], ['appLogoUrl', appLogoUrl, 1900000]] as const) {
       if (typeof value === 'string' && value.length <= max) (db.systemConfig as any)[key] = value;
     }
-    if (Array.isArray(creatorPhones)) {
-      const cleanedPhones = [...new Set(creatorPhones
-        .filter((value: unknown): value is string => typeof value === 'string')
-        .map((value: string) => value.trim().slice(0, 40))
-        .filter((value: string) => value.length >= 7 && value.length <= 40))].slice(0, 5);
-      db.systemConfig.creatorPhones = cleanedPhones;
-      if (cleanedPhones.length > 0) db.systemConfig.creatorPhone = cleanedPhones[0];
+    if (Array.isArray(creatorPhones) && normalizedCreatorPhones) {
+      db.systemConfig.creatorPhones = normalizedCreatorPhones;
+      db.systemConfig.creatorPhone = normalizedCreatorPhones[0] || '';
     }
     appendAuditLog({
       actorId: req.authUser!.userId,

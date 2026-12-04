@@ -98,7 +98,7 @@ function HeroBannerImagePicker({
     setError('');
     if (!file) return;
     const imageMime = file.type.startsWith('image/');
-    const imageExtension = /\\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+    const imageExtension = /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
     if (!imageMime && !imageExtension) {
       setError('শুধু JPG, PNG, WEBP অথবা HEIC ছবি নির্বাচন করুন।');
       return;
@@ -196,7 +196,7 @@ function HeroBannerImagePicker({
           <Camera className="h-4 w-4" /> ক্যামেরা দিয়ে ছবি তুলুন
         </button>
         <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" className="absolute w-px h-px opacity-0 overflow-hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
-        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="absolute w-px h-px opacity-0 overflow-hidden" onChange={(e) => { void prepareImage(e.target.files?.[0]); e.currentTarget.value = ''; }} />
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void saveImage()} disabled={busy || !draft || draft === value} className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#05241B] disabled:cursor-not-allowed disabled:opacity-40">
@@ -563,7 +563,7 @@ export function AdminDashboard({
     } catch(err:unknown){setError(err instanceof Error?err.message:'ক্যাটাগরি সংশোধন ব্যর্থ।');}
   }
   async function handleCategoryImageUpload(cat:ServiceCategory,file:File){
-    if(!file.type.startsWith('image/')){setError('শুধু ছবি ফাইল নির্বাচন করুন।');return;}
+    if(!file.type.startsWith('image/')&&!/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)){setError('শুধু ছবি ফাইল নির্বাচন করুন।');return;}
     if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}
     const reader=new FileReader();
     reader.onload=async()=>{try{await api.adminUpdateCategory(cat.id,{imageUrl:String(reader.result)});setNotice('ক্যাটাগরির ছবি আপলোড হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ছবি আপলোড ব্যর্থ।');}};
@@ -1139,7 +1139,7 @@ export function AdminDashboard({
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">ক্যাটাগরির ছবি (ফাইল ম্যানেজার বা ক্যামেরা)</label>
               <input type="url" value={catImageUrl.startsWith('data:')?'':catImageUrl} onChange={(e) => {setCatImageUrl(e.target.value);setCatImageFileName('');}} placeholder="ছবির URL (ঐচ্ছিক)" className={inputClass} />
-              <input type="file" accept="image/*" capture="environment" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=()=>{setCatImageUrl(String(reader.result||''));setCatImageFileName(file.name);setError('');};reader.readAsDataURL(file);e.currentTarget.value='';}} className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#1E4A3A] file:px-3 file:py-2 file:text-emerald-100" />
+              <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={(e)=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')&&!/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)){setError('শুধু ছবি নির্বাচন করুন।');return;}if(file.size>1400*1024){setError('ছবির সর্বোচ্চ সাইজ ১.৪ MB।');return;}const reader=new FileReader();reader.onload=()=>{setCatImageUrl(String(reader.result||''));setCatImageFileName(file.name);setError('');};reader.readAsDataURL(file);e.currentTarget.value='';}} className="w-full text-xs text-[#C7DFD4] file:mr-2 file:rounded-lg file:border-0 file:bg-[#1E4A3A] file:px-3 file:py-2 file:text-emerald-100" />
               {catImageFileName && <div className="text-[11px] text-emerald-300">নির্বাচিত ছবি: {catImageFileName}</div>}
               {catImageUrl && <img src={catImageUrl} alt="ক্যাটাগরি প্রিভিউ" className="h-20 w-28 rounded-lg border border-[#235643] object-cover" />}
             </div>

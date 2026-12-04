@@ -55,10 +55,9 @@ export function validateDatabaseBackupEnvelope(
 
   const config = state.systemConfig;
   if (typeof config.aiEnabled !== 'boolean' ||
-      !Number.isInteger(config.aiDailyBudgetTokens) ||
-      Number(config.aiDailyBudgetTokens) < 1000 ||
-      Number(config.aiDailyBudgetTokens) > 5000000 ||
-      !Number.isFinite(config.aiTokensUsedToday) ||
+      typeof config.aiDailyBudgetTokens !== 'number' || !Number.isInteger(config.aiDailyBudgetTokens) ||
+      config.aiDailyBudgetTokens < 1000 || config.aiDailyBudgetTokens > 5000000 ||
+      typeof config.aiTokensUsedToday !== 'number' || !Number.isFinite(config.aiTokensUsedToday) ||
       !['after_acceptance', 'always_masked', 'public_provider'].includes(String(config.contactSharingPolicy))) return false;
 
   if (config.moduleEnabled !== undefined &&

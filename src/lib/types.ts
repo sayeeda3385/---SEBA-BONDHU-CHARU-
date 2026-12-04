@@ -384,6 +384,7 @@ export interface SystemConfig {
   creatorName?: string;
   creatorTitle?: string;
   creatorPhone?: string;
+  creatorPhones?: string[];
   creatorAddress?: string;
   creatorPhotoUrl?: string;
   appLogoUrl?: string;

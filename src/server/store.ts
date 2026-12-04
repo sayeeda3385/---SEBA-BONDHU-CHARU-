@@ -204,7 +204,9 @@ let persistenceDirty = false;
 function schedulePersistentFlush(): void {
   if (persistenceFlushScheduled) return;
   persistenceFlushScheduled = true;
-  persistenceQueue = persistenceQueue.then(async () => {
+  persistenceQueue = persistenceQueue.catch((previousError) => {
+    console.error('Previous PostgreSQL persistence attempt failed; retrying with the latest state.', previousError);
+  }).then(async () => {
     try {
       while (persistenceDirty) {
         persistenceDirty = false;

@@ -1021,7 +1021,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.post('/api/providers/community', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/providers/community', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
       entityKind,
@@ -1147,7 +1147,7 @@ export function createApp() {
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
       travelFeePolicy: normalizedMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
-      baseRate: Math.max(0, Number(baseRate) || 350),
+      baseRate: Math.max(0, Number(baseRate) || 0),
       quotationPolicy: 'কাজের পূর্বে আলোচনা সাপেক্ষে কোটেশন',
       openingHours:
         typeof openingHours === 'string' && openingHours.trim()
@@ -1166,8 +1166,7 @@ export function createApp() {
     };
 
     db.providers.unshift(newProvider);
-    // Persist community submissions immediately so they survive restarts and appear in the admin review queue.
-    persistDb();
+    // Persist the submission and audit trail before confirming success to the client.
     appendAuditLog({
       actorId: auth.userId,
       actorName: auth.fullName,
@@ -1178,6 +1177,7 @@ export function createApp() {
       summary: `User (${auth.role}) added ${newProvider.entityKind}: ${newProvider.displayName}`,
     });
 
+    await persistDb();
     res.status(201).json({ provider: newProvider });
   });
 

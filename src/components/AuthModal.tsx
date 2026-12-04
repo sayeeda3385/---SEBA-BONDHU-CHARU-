@@ -19,7 +19,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState('');
   const [extraPhonesText, setExtraPhonesText] = useState('');
-  const collectPhoneNumbers = () => [phone.trim(), ...extraPhonesText.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5);
+  const collectPhoneNumbers = () => [phone.trim(), ...extraPhonesText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

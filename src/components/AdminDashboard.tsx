@@ -656,7 +656,7 @@ export function AdminDashboard({
     if(!categoryIds.length){setError('কমপক্ষে একটি ক্যাটাগরি নির্বাচন করুন।');return;}
     try{
       await api.adminUpdateProvider(editingProvider.id,{
-        entityKind:editingProvider.entityKind,displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),altPhone:providerDraft.altPhone.trim(),phoneNumbers:[providerDraft.phone.trim(),providerDraft.altPhone.trim(),...providerDraft.phoneNumbersText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
+        entityKind:editingProvider.entityKind,displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),altPhone:providerDraft.altPhone.trim(),phoneNumbers:[providerDraft.phone.trim(),providerDraft.altPhone.trim(),...providerDraft.phoneNumbersText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
         categoryIds,serviceMode:providerDraft.serviceMode,addressBn:[providerDraft.addressBn,providerPostOffice.name.trim()?`পোস্ট অফিস: ${providerPostOffice.name.trim()}`:'',providerPostOffice.code.trim()?`পোস্ট কোড: ${providerPostOffice.code.trim()}`:''].filter(Boolean).join(' · '),addressEn:providerDraft.addressEn,
         divisionId:providerAddressParts.divisionId,districtId:providerAddressParts.districtId,upazilaId:providerAddressParts.upazilaId||null,policeStationId:providerAddressParts.policeStationId||null,policeStationName:providerAddressParts.policeStationName,
         municipalityId:providerAddressParts.municipalityId||null,cityCorporationId:providerAddressParts.cityCorporationId||null,unionOrAreaId:providerAddressParts.unionOrAreaId||null,wardId:providerAddressParts.wardId||null,wardName:providerAddressParts.wardName,localAreaName:providerAddressParts.localAreaName,villageName:providerAddressParts.villageName,stationName:providerAddressParts.stationName,
@@ -1663,7 +1663,7 @@ export function AdminDashboard({
                   await api.adminCreateAdmin({
                     fullName: admName,
                     phone: admPhone,
-                    phoneNumbers: [admPhone.trim(), ...admExtraPhonesText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
+                    phoneNumbers: [admPhone.trim(), ...admExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
@@ -1741,7 +1741,7 @@ export function AdminDashboard({
 
           {editingUser && (
             <form onSubmit={async (e) => { e.preventDefault(); try {
-              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
             } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>

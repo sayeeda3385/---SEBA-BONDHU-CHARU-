@@ -1076,7 +1076,6 @@ export function createApp() {
       });
     }
 
-    user.phoneNumbers = normalizedContactPhones;
     const loc = [
       locationId, wardId, unionOrAreaId, municipalityId, cityCorporationId,
       policeStationId, upazilaId, districtId, divisionId,

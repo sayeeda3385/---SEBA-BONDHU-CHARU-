@@ -1195,7 +1195,7 @@ export function createApp() {
     res.json({ provider: publicProvider, reviews, ratingDistribution: stats.distribution });
   });
 
-  app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.put('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
@@ -1358,10 +1358,11 @@ export function createApp() {
       entityId: provider.id,
       summary: `Updated ${provider.entityKind} ${provider.displayName}`,
     });
+    await persistDb();
     res.json({ provider });
   });
 
-  app.delete('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.delete('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = db.providers.findIndex((p) => p.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Provider not found.' });
@@ -1389,6 +1390,7 @@ export function createApp() {
       entityId: provider.id,
       summary: `Removed ${provider.entityKind} ${provider.displayName}`,
     });
+    await persistDb();
     res.json({ ok: true, deletedId: provider.id });
   });
 

@@ -277,6 +277,7 @@ export function AdminDashboard({
   const [wrkName, setWrkName] = useState('');
   const [wrkOwnerName, setWrkOwnerName] = useState('');
   const [wrkPhone, setWrkPhone] = useState('');
+  const [wrkExtraPhonesText, setWrkExtraPhonesText] = useState('');
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
   const [wrkSelectedLocation, setWrkSelectedLocation] = useState<LocationSearchResult | null>(null);
@@ -306,7 +307,7 @@ export function AdminDashboard({
   const [admEmail, setAdmEmail] = useState('');
   const [admPassword, setAdmPassword] = useState('');
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
-  const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
+  const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserExtraPhonesText,setNewUserExtraPhonesText]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [editingUser,setEditingUser]=useState<UserAccount|null>(null);
   const [editingProvider,setEditingProvider]=useState<ProviderProfile|null>(null);
   const [mergeSourceId,setMergeSourceId]=useState('');
@@ -698,6 +699,7 @@ export function AdminDashboard({
         displayName: wrkName,
         ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
+        phoneNumbers: [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkSelectedLocation.location.id,
@@ -711,6 +713,7 @@ export function AdminDashboard({
       setWrkName('');
       setWrkOwnerName('');
       setWrkPhone('');
+      setWrkExtraPhonesText('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
       setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
@@ -1335,6 +1338,7 @@ export function AdminDashboard({
               placeholder="মোবাইল 01XXXXXXXXX *"
               className={`${inputClass} font-mono-tabular`}
             />
+            <textarea rows={2} value={wrkExtraPhonesText} onChange={(e)=>setWrkExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত যোগাযোগ নম্বর (সর্বমোট ৫টি; কমা/নতুন লাইনে আলাদা করুন)" className={inputClass}/>
             <select
               value={wrkCatId}
               onChange={(e) => setWrkCatId(e.target.value)}
@@ -1593,12 +1597,13 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <div className="grid sm:grid-cols-4 gap-2">
               <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
               <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX" className={inputClass}/>
               <input required minLength={6} type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড" className={inputClass}/>
+              <textarea rows={2} value={newUserExtraPhonesText} onChange={e=>setNewUserExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত মোবাইল নম্বর (সর্বমোট ৫টি)" className={inputClass}/>
               <div className="flex gap-2"><select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider</option><option value="shop_owner">Shop Owner</option></select><button className="min-h-11 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">তৈরি</button></div>
             </div><p className="text-[11px] text-[#9CC0B1]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
           </form>

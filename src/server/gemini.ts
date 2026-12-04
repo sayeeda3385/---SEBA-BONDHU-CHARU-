@@ -299,12 +299,10 @@ export async function runGroundedAiAssistant(params: {
     return { reply: loginReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
   }
 
-  // For other platform FAQs, use only published creator knowledge when it is
-  // a meaningful match; then fall back to the assistant's general reasoning.
-  const creatorKnowledgeReply = findCreatorTrainingReply(message, db);
-  if (creatorKnowledgeReply) {
-    return { reply: creatorKnowledgeReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
-  }
+  // Avoid final canned answers from fuzzy keyword matching. Similar words can
+  // point to an unrelated FAQ. Published creator knowledge is supplied to
+  // Gemini below as context, allowing it to reason about the user's actual
+  // question and the conversation instead of blindly returning a keyword hit.
   const trainingReply = getTrainingReply(assistantIntent, language);
   if (trainingReply) {
     return { reply: trainingReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };

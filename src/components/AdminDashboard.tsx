@@ -1741,7 +1741,7 @@ export function AdminDashboard({
 
           {editingUser && (
             <form onSubmit={async (e) => { e.preventDefault(); try {
-              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,locationId:editUserLocationId||null,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
             } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>

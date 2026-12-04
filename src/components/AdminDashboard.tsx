@@ -414,6 +414,29 @@ export function AdminDashboard({
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'নোটিফিকেশন আপডেট হয়নি।'); }
   }
 
+  async function openAdminNotification(item: AdminNotification) {
+    if (!item.read) {
+      try {
+        await api.adminMarkNotificationsRead([item.id]);
+        setAdminNotifications(items => items.map(entry => entry.id === item.id ? { ...entry, read: true } : entry));
+        setNotificationUnreadCount(count => Math.max(0, count - 1));
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'নোটিফিকেশন পড়া হিসেবে চিহ্নিত হয়নি।');
+      }
+    }
+    if (item.type === 'booking') {
+      setSection('bookings');
+      setInboxBookingId(item.entityId);
+    } else if (item.type === 'message') {
+      setInboxBookingId(item.entityId);
+      setSection('inbox');
+    } else if (item.type === 'complaint') {
+      setSection('complaints');
+    } else {
+      setSection('reviews');
+    }
+  }
+
   async function loadAdminBookings() {
     setBookingsLoading(true);
     try { const result = await api.getBookings(); const items = result.items || []; setAdminBookings(items); setInboxBookingId(current => current || items[0]?.id || ''); }
@@ -932,7 +955,7 @@ export function AdminDashboard({
         <section className="space-y-3 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-extrabold text-white">নোটিফিকেশন সেন্টার</h3><p className="text-xs text-[#9CC0B1]">বুকিং, বার্তা, অভিযোগ ও রিভিউয়ের সাম্প্রতিক কার্যক্রম</p></div><div className="flex gap-2"><button type="button" onClick={()=>void loadAdminNotifications()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs text-emerald-200">রিফ্রেশ</button><button type="button" onClick={()=>void markNotificationsRead()} className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-[#05241B]">সব পড়া হয়েছে</button></div></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{(['booking','message','complaint','review'] as const).map(type=><div key={type} className="rounded-lg border border-emerald-900 bg-[#102D22] p-3"><div className="text-lg font-black text-emerald-200">{adminNotifications.filter(n=>n.type===type).length}</div><div className="text-[10px] text-[#9CC0B1]">{{booking:'বুকিং',message:'বার্তা',complaint:'অভিযোগ',review:'রিভিউ'}[type]}</div></div>)}</div>
-          <div className="space-y-2">{adminNotifications.length===0?<p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-xs text-[#9CC0B1]">এখনো কোনো নোটিফিকেশন নেই।</p>:adminNotifications.map(item=><article key={item.id} className={`rounded-xl border p-3 ${item.read?'border-emerald-950 bg-[#10251D]':'border-emerald-600/60 bg-[#123629]'}`}><div className="flex justify-between gap-2"><span className="text-xs font-bold text-white">{item.title}</span><span className="text-[10px] text-[#9CC0B1]">{new Date(item.createdAt).toLocaleString('bn-BD')}</span></div><p className="mt-1 text-xs text-[#C7DFD4]">{item.body}</p><div className="mt-2 text-[10px] text-emerald-300">{item.type==='booking'?'বুকিং':item.type==='message'?'বার্তা':item.type==='complaint'?'অভিযোগ':'রিভিউ'} · {item.read?'পড়া হয়েছে':'নতুন'}</div></article>)}</div>
+          <div className="space-y-2">{adminNotifications.length===0?<p className="rounded-xl border border-dashed border-emerald-800 p-8 text-center text-xs text-[#9CC0B1]">এখনো কোনো নোটিফিকেশন নেই।</p>:adminNotifications.map(item=><button key={item.id} type="button" onClick={()=>void openAdminNotification(item)} className={`block w-full rounded-xl border p-3 text-left transition-colors hover:border-emerald-500/70 focus:outline-none focus:ring-2 focus:ring-emerald-400 ${item.read?'border-emerald-950 bg-[#10251D]':'border-emerald-600/60 bg-[#123629]'}`}><div className="flex justify-between gap-2"><span className="text-xs font-bold text-white">{item.title}</span><span className="text-[10px] text-[#9CC0B1]">{new Date(item.createdAt).toLocaleString('bn-BD')}</span></div><p className="mt-1 text-xs text-[#C7DFD4]">{item.body}</p><div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-emerald-300"><span>{item.type==='booking'?'বুকিং':item.type==='message'?'বার্তা':item.type==='complaint'?'অভিযোগ':'রিভিউ'} · {item.read?'পড়া হয়েছে':'নতুন'}</span><span>খুলুন →</span></div></button>)}</div>
         </section>
       )}
 

@@ -3208,7 +3208,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ notice: item });
   });
 
-  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.delete('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });

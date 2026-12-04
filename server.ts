@@ -156,7 +156,6 @@ function createSessionForUser(userId: string, role: UserRole) {
     refreshTokenHash: hashToken(refreshToken),
     expiresAt: refreshExp,
   };
-  persistDb();
 
   const accessToken = signAccessToken({ sessionId, userId, role, exp: accessExp });
   return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
@@ -209,7 +208,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', async (req, res) => {
     const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -382,6 +381,7 @@ export function createApp() {
 
     persistDb();
     const tokens = createSessionForUser(userRecord.id, userRecord.role);
+    await persistDb();
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
@@ -485,7 +485,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/setup-creator', (req, res) => {
+  app.post('/api/auth/setup-creator', async (req, res) => {
     const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -564,6 +564,7 @@ export function createApp() {
     });
 
     const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
+    await persistDb();
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(creatorRecord),

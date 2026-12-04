@@ -1971,7 +1971,8 @@ export function createApp() {
     for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.timestamp || ticket.createdAt, entityId:ticket.id, read:false });
     for (const review of db.reviews) items.push({ id:`review-${review.id}`, type:'review', title:'নতুন রিভিউ', body:`${review.customerName} · ${review.rating}/5`, createdAt:review.createdAt, entityId:review.id, read:false });
     items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-    const readIds = new Set(db.systemConfig.adminNotificationReadIds || []);
+    const userId = req.authUser!.userId;
+    const readIds = new Set(db.systemConfig.adminNotificationReadIdsByUser?.[userId] || (!db.systemConfig.adminNotificationReadIdsByUser ? db.systemConfig.adminNotificationReadIds || [] : []));
     const visible = items.slice(0,200).map(item=>({ ...item, read:readIds.has(item.id) }));
     res.json({ items:visible, unreadCount:visible.filter(item=>!item.read).length });
   });
@@ -1979,9 +1980,11 @@ export function createApp() {
   app.post('/api/admin/notifications/read', requireAdmin, async (req: AuthedRequest, res) => {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id: unknown)=>typeof id==='string').slice(0,200) : [];
     const db = getDb();
-    const current = new Set(db.systemConfig.adminNotificationReadIds || []);
+    const userId = req.authUser!.userId;
+    const byUser = db.systemConfig.adminNotificationReadIdsByUser || {};
+    const current = new Set(byUser[userId] || (!db.systemConfig.adminNotificationReadIdsByUser ? db.systemConfig.adminNotificationReadIds || [] : []));
     ids.forEach((id:string)=>current.add(id));
-    db.systemConfig.adminNotificationReadIds = [...current].slice(-1000);
+    db.systemConfig.adminNotificationReadIdsByUser = { ...byUser, [userId]: [...current].slice(-1000) };
     await persistDb();
     res.json({ ok:true });
   });

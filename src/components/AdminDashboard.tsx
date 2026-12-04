@@ -578,6 +578,7 @@ export function AdminDashboard({
         nameBn: draft.nameBn.trim(),
         nameEn: draft.nameEn.trim(),
         descriptionBn: draft.descriptionBn || '',
+        descriptionEn: draft.descriptionEn || '',
         markerColor: draft.markerColor || '#C2410C',
         imageUrl: draft.imageUrl || undefined,
         allowedServiceModes: modes,
@@ -1322,8 +1323,11 @@ export function AdminDashboard({
                     <option value="active">সক্রিয়</option><option value="inactive">নিষ্ক্রিয়</option><option value="archived">আর্কাইভ</option>
                   </select>
                 </label>
-                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">বিস্তারিত বিবরণ
+                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">বাংলা বিস্তারিত বিবরণ
                   <textarea value={categoryEditDraft.descriptionBn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionBn:e.target.value}):d)} rows={2} className={inputClass}/>
+                </label>
+                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">English Description
+                  <textarea value={categoryEditDraft.descriptionEn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionEn:e.target.value}):d)} rows={2} className={inputClass}/>
                 </label>
                 <div className="sm:col-span-2 lg:col-span-3 space-y-2">
                   <span className="text-xs text-[#C7DFD4]">অনুমোদিত সেবা মোড</span>

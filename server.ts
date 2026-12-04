@@ -2199,13 +2199,14 @@ export function createApp() {
     const hasLng = mapLng !== undefined && mapLng !== null && mapLng !== '';
     if (hasLat !== hasLng) return res.status(400).json({ error: 'Latitude ও Longitude দুটোই দিতে হবে।' });
     if (hasLat && (!Number.isFinite(Number(mapLat)) || !Number.isFinite(Number(mapLng)) || Number(mapLat) < 20.5 || Number(mapLat) > 26.8 || Number(mapLng) < 88 || Number(mapLng) > 93)) return res.status(400).json({ error: 'বাংলাদেশের সঠিক GPS স্থানাঙ্ক দিন।' });
+    const contactInput = phoneNumbers !== undefined
+      ? phoneNumbers
+      : (target.phoneNumbers || [target.phoneNormalized]).filter((value) => value !== target.phoneNormalized);
+    const normalizedContactPhones = normalizeContactPhones(phoneResult.normalized, contactInput);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
-    if (phoneNumbers !== undefined) {
-      const normalized = normalizeContactPhones(target.phoneNormalized, phoneNumbers);
-      if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-      target.phoneNumbers = normalized;
-    }
+    target.phoneNumbers = normalizedContactPhones;
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
     if (locationId && !db.locations.some(location => location.id === locationId)) return res.status(400).json({ error: 'প্রধান লোকেশনটি পাওয়া যায়নি।' });
     target.locationId = typeof locationId === 'string' && locationId ? locationId : null;

@@ -1066,8 +1066,6 @@ export function createApp() {
 
     const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
     if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     const db = getDb();
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind

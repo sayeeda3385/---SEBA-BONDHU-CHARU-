@@ -2293,6 +2293,13 @@ export function createApp() {
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
     target.phoneNumbers = normalizedContactPhones;
+    // Keep an attached worker/shop profile's contact numbers in sync when an Admin edits its account.
+    const linkedProvider = db.providers.find((provider) => provider.userId === target.id);
+    if (linkedProvider) {
+      linkedProvider.phoneNormalized = phoneResult.normalized;
+      linkedProvider.phoneNumbers = normalizedContactPhones;
+      linkedProvider.altPhone = normalizedContactPhones[1];
+    }
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
     target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
     target.divisionId = divisionId || null; target.districtId = districtId || null; target.upazilaId = upazilaId || null;

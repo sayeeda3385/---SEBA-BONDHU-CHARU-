@@ -2676,6 +2676,13 @@ export function createApp() {
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
     const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
+    // Preflight every field that can reject the request before changing the provider or linked user.
+    if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc||loc.type==='post_office')return res.status(400).json({error:'সেবার এলাকার জন্য সঠিক লোকেশন নির্বাচন করুন; পোস্ট অফিস Map Location হিসেবে ব্যবহার করা যাবে না।'});}
+    if(mapLat!==undefined||mapLng!==undefined){
+      const latText=mapLat===null||mapLat===''?'':String(mapLat);const lngText=mapLng===null||mapLng===''?'':String(mapLng);
+      if((latText&&!lngText)||(!latText&&lngText))return res.status(400).json({error:'Latitude ও Longitude দুটোই দিতে হবে।'});
+      if(latText&&lngText){const lat=Number(latText),lng=Number(lngText);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<20.5||lat>26.8||lng<88||lng>93||lat===0||lng===0)return res.status(400).json({error:'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।'});}
+    }
     // Validate the complete phone update before mutating either provider or linked account.
     const linkedUser=db.users.find(u=>u.id===p.userId);
     let validatedPhones:string[]|null=null;

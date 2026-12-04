@@ -314,7 +314,7 @@ export function AdminDashboard({
   const [mergeTargetId,setMergeTargetId]=useState('');
   const [mergeConfirmation,setMergeConfirmation]=useState('');
   const [mergeBusy,setMergeBusy]=useState(false);
-  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:''});
+  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',phoneNumbersText:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:''});
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [providerPostOffice,setProviderPostOffice]=useState({name:'',code:''});

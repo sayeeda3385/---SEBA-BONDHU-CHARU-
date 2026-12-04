@@ -67,8 +67,10 @@ function MarketplaceApp() {
   const [userPanelSubTab, setUserPanelSubTab] = useState<'contributions' | 'profile'>('contributions');
   const [aiOpen, setAiOpen] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [heroImageUrl, setHeroImageUrl] = useState('');
+  const [publicLandingImgFailed, setPublicLandingImgFailed] = useState(false);
+  const [appHomeImgFailed, setAppHomeImgFailed] = useState(false);
+  const [publicLandingImageUrl, setPublicLandingImageUrl] = useState('');
+  const [appHomeImageUrl, setAppHomeImageUrl] = useState('');
   const [siteConfig, setSiteConfig] = useState<{creatorName:string;creatorTitle:string;creatorPhone:string;creatorPhones:string[];creatorAddress:string;creatorPhotoUrl:string;appLogoUrl:string}>({creatorName:'এস এম মফিজুর রহমান',creatorTitle:'সফটওয়্যার স্থপতি ও ক্রিয়েটর',creatorPhone:'০১৮১৬৮৮৩৩৮৫',creatorPhones:['০১৮১৬৮৮৩৩৮৫'],creatorAddress:'নয়াহাট, পটিয়া, চট্টগ্রাম',creatorPhotoUrl:'',appLogoUrl:'/assets/aistudio/Charu_Logo_bb9943f1.jpeg'});
   const [badgeImgFailed, setBadgeImgFailed] = useState(false);
 
@@ -102,14 +104,23 @@ function MarketplaceApp() {
   const [mapFocusProviderId, setMapFocusProviderId] = useState<string | null>(null);
 
   useEffect(() => {
-    setHeroImgFailed(false);
-  }, [heroImageUrl]);
+    setPublicLandingImgFailed(false);
+  }, [publicLandingImageUrl]);
+
+  useEffect(() => {
+    setAppHomeImgFailed(false);
+  }, [appHomeImageUrl]);
 
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
-    api.getPublicSiteConfig().then((config) => { setHeroImageUrl(config.heroImageUrl || ''); setSiteConfig((current) => ({...current,...config})); }).catch(() => {});
+    api.getPublicSiteConfig().then((config) => {
+      const legacyImage = config.heroImageUrl || '';
+      setPublicLandingImageUrl(config.publicLandingImageUrl ?? legacyImage);
+      setAppHomeImageUrl(config.appHomeImageUrl ?? legacyImage);
+      setSiteConfig((current) => ({...current,...config}));
+    }).catch(() => {});
     restoreAuthSession()
       .then((session) => {
         if (session?.user) setCurrentUser(session.user);
@@ -386,9 +397,9 @@ function MarketplaceApp() {
                 <div className="relative overflow-hidden rounded-[2rem] border border-emerald-300/20 bg-[#0D261D]/90 p-3 shadow-2xl shadow-black/30">
                   <div className="mb-3 flex items-center justify-between px-2 pt-1"><span className="text-sm font-extrabold text-white">সেবা বন্ধু (চারু)</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-bold text-emerald-200">হোমপেজ</span></div>
                   <img
-                    src={heroImgFailed ? "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85" : (heroImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85")}
-                    onError={() => setHeroImgFailed(true)}
-                    alt="সেবা বন্ধু চারু হোমপেজের প্রচ্ছদ ছবি"
+                    src={publicLandingImgFailed ? "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85" : (publicLandingImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85")}
+                    onError={() => setPublicLandingImgFailed(true)}
+                    alt="সেবা বন্ধু চারু পাবলিক ল্যান্ডিং পেজের প্রচ্ছদ ছবি"
                     className="h-64 w-full rounded-2xl object-cover sm:h-72"
                   />
                   <div className="grid grid-cols-2 gap-2 p-2 pt-3">{highlights.slice(0,4).map(([title,desc,emoji]) => <div key={title} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-xl">{emoji}</div><div className="mt-1 text-xs font-extrabold text-emerald-100">{title}</div><div className="mt-1 text-[10px] leading-4 text-emerald-100/65">{desc}</div></div>)}</div>
@@ -536,16 +547,16 @@ function MarketplaceApp() {
 
             {/* Illustrated Hero Banner (Matching & Elevating Reference Screenshot) */}
             <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[215px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
-              {!heroImgFailed && (
+              {!appHomeImgFailed && (
                 <img
-                  src={heroImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"}
+                  src={appHomeImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"}
                   alt={
                     lang === 'bn'
                       ? 'বাংলাদেশের স্থানীয় মিস্ত্রি ও ডিজিটাল সার্ভিস দোকান'
                       : 'Bangladeshi local service shops and technicians'
                   }
                   referrerPolicy="no-referrer"
-                  onError={() => setHeroImgFailed(true)}
+                  onError={() => setAppHomeImgFailed(true)}
                   className="absolute inset-0 w-full h-full object-contain object-center"
                 />
               )}

@@ -63,6 +63,6 @@ test('rejects invalid AI budget or role permission values', () => {
   backup.state.systemConfig.aiDailyBudgetTokens = 10;
   assert.equal(validateDatabaseBackupEnvelope(backup), false);
   const second = validBackup();
-  second.state.systemConfig.roleModulePermissions = { admin: 'all' } as never;
+  (second.state.systemConfig as Record<string, unknown>).roleModulePermissions = { admin: 'all' };
   assert.equal(validateDatabaseBackupEnvelope(second), false);
 });

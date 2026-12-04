@@ -1005,7 +1005,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.post('/api/providers/community', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/providers/community', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
       entityKind,
@@ -1013,6 +1013,7 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
+      phoneNumbers,
       categoryIds,
       serviceMode,
       locationId,
@@ -1045,6 +1046,13 @@ export function createApp() {
       if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
       if (altPhoneRes.normalized === phoneRes.normalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
       normalizedAltPhone = altPhoneRes.normalized;
+    }
+    const normalizedPhoneNumbers: string[] = [];
+    for (const raw of [phoneRes.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : []), normalizedAltPhone].filter(Boolean)) {
+      const parsed = normalizeBdPhone(String(raw));
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(parsed.normalized)) normalizedPhoneNumbers.push(parsed.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
     }
 
     const db = getDb();
@@ -1091,7 +1099,8 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
-      altPhone: normalizedAltPhone,
+      phoneNumbers: normalizedPhoneNumbers,
+      altPhone: normalizedPhoneNumbers[1],
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)
@@ -1146,8 +1155,6 @@ export function createApp() {
     };
 
     db.providers.unshift(newProvider);
-    // Persist community submissions immediately so they survive restarts and appear in the admin review queue.
-    persistDb();
     appendAuditLog({
       actorId: auth.userId,
       actorName: auth.fullName,
@@ -1158,6 +1165,7 @@ export function createApp() {
       summary: `User (${auth.role}) added ${newProvider.entityKind}: ${newProvider.displayName}`,
     });
 
+    await persistDb();
     res.status(201).json({ provider: newProvider });
   });
 

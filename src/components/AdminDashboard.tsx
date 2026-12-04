@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import type {
   AuditLogEntry,
   AdminNotification,
+  AiTrainingEntry,
   Booking,
   ConversationMessage,
   ComplaintTicket,
@@ -213,6 +214,16 @@ export function AdminDashboard({
   const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
   const [aiStatus, setAiStatus] = useState<{keyConfigured:boolean;model:string;fallbackModel:string;enabled:boolean;dailyBudgetTokens:number;tokensUsedToday:number}|null>(null);
+  const [aiTrainingEntries, setAiTrainingEntries] = useState<AiTrainingEntry[]>([]);
+  const [aiTrainingEditingId, setAiTrainingEditingId] = useState('');
+  const [aiTrainingTopic, setAiTrainingTopic] = useState('');
+  const [aiTrainingQuestion, setAiTrainingQuestion] = useState('');
+  const [aiTrainingAnswer, setAiTrainingAnswer] = useState('');
+  const [aiTrainingKeywords, setAiTrainingKeywords] = useState('');
+  const [aiTrainingStatus, setAiTrainingStatus] = useState<'draft'|'published'|'disabled'>('draft');
+  const [aiTrainingBusy, setAiTrainingBusy] = useState(false);
+  const [aiTestQuestion, setAiTestQuestion] = useState('');
+  const [aiTestReply, setAiTestReply] = useState('');
   const [backupFile, setBackupFile] = useState<File|null>(null);
   const [restoreConfirmation, setRestoreConfirmation] = useState('');
   const [restoreBusy, setRestoreBusy] = useState(false);
@@ -346,6 +357,34 @@ export function AdminDashboard({
     try { setAiStatus(await api.adminAiStatus()); }
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'AI অবস্থা লোড করা যায়নি।'); }
   }
+  async function loadAiTraining() {
+    try { const result = await api.adminAiTrainingEntries(); setAiTrainingEntries(result.items || []); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'AI Training তালিকা লোড করা যায়নি।'); }
+  }
+  function resetAiTrainingForm() {
+    setAiTrainingEditingId(''); setAiTrainingTopic(''); setAiTrainingQuestion('');
+    setAiTrainingAnswer(''); setAiTrainingKeywords(''); setAiTrainingStatus('draft');
+  }
+  async function saveAiTrainingEntry(e: React.FormEvent) {
+    e.preventDefault();
+    if (currentUser.role !== 'super_admin' || aiTrainingBusy) return;
+    if (!aiTrainingTopic.trim() || !aiTrainingQuestion.trim() || !aiTrainingAnswer.trim()) { setError('বিষয়, নমুনা প্রশ্ন এবং নির্ভুল উত্তর লিখুন।'); return; }
+    setAiTrainingBusy(true); setError(''); setNotice('');
+    const body = { topic:aiTrainingTopic.trim(), question:aiTrainingQuestion.trim(), answer:aiTrainingAnswer.trim(), keywords:aiTrainingKeywords.split(',').map(x=>x.trim()).filter(Boolean), status:aiTrainingStatus };
+    try {
+      if (aiTrainingEditingId) await api.adminUpdateAiTrainingEntry(aiTrainingEditingId, body);
+      else await api.adminCreateAiTrainingEntry(body);
+      resetAiTrainingForm(); await loadAiTraining();
+      setNotice('AI Training তথ্য সংরক্ষিত হয়েছে। Published থাকলে চারু AI পরবর্তী প্রশ্ন থেকে এটি ব্যবহার করবে।');
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : 'AI Training সংরক্ষণ হয়নি।'); }
+    finally { setAiTrainingBusy(false); }
+  }
+  async function testCharuAiTraining() {
+    if (!aiTestQuestion.trim()) return;
+    setAiTestReply('উত্তর তৈরি হচ্ছে…');
+    try { const result = await api.aiChat(aiTestQuestion.trim(), []); setAiTestReply(result.reply || 'কোনো উত্তর পাওয়া যায়নি।'); }
+    catch (err: unknown) { setAiTestReply(err instanceof Error ? err.message : 'পরীক্ষা করা যায়নি।'); }
+  }
 
   async function markNotificationsRead() {
     const ids = adminNotifications.filter(item=>!item.read).map(item=>item.id);
@@ -413,7 +452,7 @@ export function AdminDashboard({
   useEffect(() => {
     if (section === 'inbox' && inboxBookingId) void loadInboxMessages(inboxBookingId);
     if (section === 'notifications') void loadAdminNotifications();
-    if (section === 'ai') void loadAiStatus();
+    if (section === 'ai') { void loadAiStatus(); void loadAiTraining(); }
   }, [section, inboxBookingId]);
 
   useEffect(() => {
@@ -908,12 +947,28 @@ export function AdminDashboard({
 
       {section === 'ai' && (
         <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">
-          <div><h3 className="text-base font-extrabold text-white">Gemini AI Management</h3><p className="text-xs text-[#9CC0B1]">API Key সার্ভারের Environment Variable-এ থাকবে; এখানে কখনো Key দেখানো হবে না।</p></div>
+          <div><h3 className="text-base font-extrabold text-white">Gemini AI Management & Training Center</h3><p className="text-xs text-[#9CC0B1]">API Key সার্ভারের Environment Variable-এ থাকবে; এখানে কখনো Key দেখানো হবে না।</p></div>
           {!aiStatus?<p className="text-xs text-[#9CC0B1]">AI কনফিগারেশন লোড হচ্ছে…</p>:<>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[{label:'API Key',value:aiStatus.keyConfigured?'Configured':'Missing'},{label:'Primary Model',value:aiStatus.model},{label:'আজকের ব্যবহার',value:aiStatus.tokensUsedToday.toLocaleString('en-US')},{label:'দৈনিক সীমা',value:aiStatus.dailyBudgetTokens.toLocaleString('en-US')}].map(x=><div key={x.label} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-sm font-bold text-emerald-200 break-words">{x.value}</div><div className="text-[10px] text-[#9CC0B1]">{x.label}</div></div>)}</div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div><div className="text-sm font-bold text-white">Gemini Assistant</div><div className="text-[10px] text-[#9CC0B1]">{aiStatus.keyConfigured?'সার্ভার Key পাওয়া গেছে':'Render Environment-এ GEMINI_API_KEY সেট করা নেই'}</div></div><button type="button" onClick={async()=>{try{const result=await api.adminUpdateSettings({aiEnabled:!aiStatus.enabled});setSysConfig(result.systemConfig);await loadAiStatus();setNotice('AI চালু/বন্ধের সেটিংস সংরক্ষিত হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'AI সেটিংস আপডেট ব্যর্থ।');}}} className={`rounded-lg px-4 py-2 text-xs font-bold ${aiStatus.enabled?'bg-emerald-500 text-[#05241B]':'border border-emerald-700 text-emerald-200'}`}>{aiStatus.enabled?'AI বন্ধ করুন':'AI চালু করুন'}</button></div>
-            <label className="block text-xs font-semibold text-[#C7DFD4]">দৈনিক টোকেন বাজেট (১,০০০–৫০,০০,০০০)<input type="number" min="1000" max="5000000" step="1000" defaultValue={aiStatus.dailyBudgetTokens} className={inputClass+' mt-1'} id="ai-daily-budget"/></label><button type="button" onClick={async()=>{const input=document.getElementById('ai-daily-budget') as HTMLInputElement|null;try{const result=await api.adminUpdateSettings({aiDailyBudgetTokens:Number(input?.value)});setSysConfig(result.systemConfig);await loadAiStatus();setNotice('AI দৈনিক বাজেট সংরক্ষণ হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'AI বাজেট সংরক্ষণ ব্যর্থ।');}}} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-[#05241B]">AI বাজেট সংরক্ষণ</button>
+            <label className="block text-xs font-semibold text-[#C7DFD4]">দৈনিক টোকেন বাজেট<input type="number" min="1000" max="5000000" step="1000" defaultValue={aiStatus.dailyBudgetTokens} className={inputClass+' mt-1'} id="ai-daily-budget"/></label>
+            <button type="button" onClick={async()=>{const input=document.getElementById('ai-daily-budget') as HTMLInputElement|null;try{const result=await api.adminUpdateSettings({aiDailyBudgetTokens:Number(input?.value)});setSysConfig(result.systemConfig);await loadAiStatus();setNotice('AI দৈনিক বাজেট সংরক্ষণ হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'AI বাজেট সংরক্ষণ ব্যর্থ।');}}} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-[#05241B]">AI বাজেট সংরক্ষণ</button>
           </>}
+          <div className="border-t border-emerald-900 pt-4 space-y-3">
+            <div><h4 className="text-sm font-extrabold text-white">আপনার নিজস্ব AI Training</h4><p className="text-[11px] text-[#9CC0B1]">আপনি প্রশ্ন, সঠিক উত্তর, বিষয় ও কীওয়ার্ড যোগ, সম্পাদনা, প্রকাশ বা বন্ধ করতে পারবেন। Draft AI ব্যবহার করবে না; Published তথ্য AI-এর উত্তর তৈরিতে নির্দেশনা হিসেবে ব্যবহৃত হবে। এটি মডেলকে নতুন করে train নয়—আপনার নিয়ন্ত্রিত জ্ঞানভান্ডার (Knowledge Base)।</p></div>
+            {currentUser.role!=='super_admin' ? <p className="rounded-xl border border-amber-700/40 p-3 text-xs text-amber-200">জ্ঞানভান্ডার দেখা যাবে; পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।</p> : <form onSubmit={saveAiTrainingEntry} className="rounded-xl border border-emerald-800 bg-[#102D22] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2"><b className="text-xs text-emerald-100">{aiTrainingEditingId?'Training তথ্য সম্পাদনা':'নতুন Training তথ্য যোগ'}</b>{aiTrainingEditingId&&<button type="button" onClick={resetAiTrainingForm} className="text-[10px] text-amber-200 underline">বাতিল</button>}</div>
+              <label className="block text-[11px] text-[#C7DFD4]">বিষয় / বিভাগ<input value={aiTrainingTopic} onChange={e=>setAiTrainingTopic(e.target.value)} maxLength={100} placeholder="যেমন: বুকিং ও কোটেশন" className={inputClass+' mt-1'}/></label>
+              <label className="block text-[11px] text-[#C7DFD4]">ব্যবহারকারীর নমুনা প্রশ্ন<input value={aiTrainingQuestion} onChange={e=>setAiTrainingQuestion(e.target.value)} maxLength={500} placeholder="যেমন: কোটেশন কীভাবে তৈরি করব?" className={inputClass+' mt-1'}/></label>
+              <label className="block text-[11px] text-[#C7DFD4]">চারু AI-এর নির্ভুল উত্তর<textarea value={aiTrainingAnswer} onChange={e=>setAiTrainingAnswer(e.target.value)} maxLength={5000} rows={5} placeholder="ধাপে ধাপে সঠিক উত্তর লিখুন…" className={inputClass+' mt-1'}/></label>
+              <label className="block text-[11px] text-[#C7DFD4]">সম্পর্কিত শব্দ (কমা দিয়ে আলাদা করুন)<input value={aiTrainingKeywords} onChange={e=>setAiTrainingKeywords(e.target.value)} placeholder="কোটেশন, মূল্য, quotation, estimate" className={inputClass+' mt-1'}/></label>
+              <label className="block text-[11px] text-[#C7DFD4]">প্রকাশের অবস্থা<select value={aiTrainingStatus} onChange={e=>setAiTrainingStatus(e.target.value as 'draft'|'published'|'disabled')} className={inputClass+' mt-1'}><option value="draft">Draft — শুধু সংরক্ষণ</option><option value="published">Published — AI ব্যবহার করবে</option><option value="disabled">Disabled — AI ব্যবহার করবে না</option></select></label>
+              <button disabled={aiTrainingBusy} type="submit" className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-[#05241B] disabled:opacity-50">{aiTrainingBusy?'সংরক্ষণ হচ্ছে…':aiTrainingEditingId?'পরিবর্তন সংরক্ষণ':'Training তথ্য যোগ করুন'}</button>
+            </form>}
+            <div className="flex items-center justify-between gap-2"><b className="text-xs text-white">জ্ঞানভান্ডার ({aiTrainingEntries.length})</b><button type="button" onClick={()=>void loadAiTraining()} className="rounded-lg border border-emerald-700 px-3 py-1.5 text-[10px] text-emerald-200">রিফ্রেশ</button></div>
+            {aiTrainingEntries.length===0?<p className="rounded-lg border border-dashed border-emerald-800 p-4 text-center text-xs text-[#9CC0B1]">এখনো কোনো Training তথ্য যোগ করা হয়নি।</p>:<div className="space-y-2">{aiTrainingEntries.map(entry=><article key={entry.id} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3 space-y-1"><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-xs text-white">{entry.topic}</b><span className="text-[9px] font-bold text-emerald-200">{entry.status==='published'?'প্রকাশিত':entry.status==='draft'?'Draft':'বন্ধ'}</span></div><p className="text-[11px] text-emerald-100">প্রশ্ন: {entry.question}</p><p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[#C7DFD4]">{entry.answer}</p><p className="text-[10px] text-[#9CC0B1]">কীওয়ার্ড: {(entry.keywords||[]).join(', ')||'নেই'}</p>{currentUser.role==='super_admin'&&<div className="flex flex-wrap gap-2 pt-1"><button type="button" onClick={()=>{setAiTrainingEditingId(entry.id);setAiTrainingTopic(entry.topic);setAiTrainingQuestion(entry.question);setAiTrainingAnswer(entry.answer);setAiTrainingKeywords((entry.keywords||[]).join(', '));setAiTrainingStatus(entry.status);}} className="rounded-lg border border-emerald-700 px-3 py-1.5 text-[10px] text-emerald-200">সম্পাদনা</button><button type="button" onClick={async()=>{const next=entry.status==='published'?'disabled':'published';try{await api.adminUpdateAiTrainingEntry(entry.id,{status:next});await loadAiTraining();setNotice(next==='published'?'Training প্রকাশিত হয়েছে।':'Training বন্ধ করা হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'স্ট্যাটাস পরিবর্তন হয়নি।');}}} className="rounded-lg border border-amber-700 px-3 py-1.5 text-[10px] text-amber-200">{entry.status==='published'?'বন্ধ করুন':'প্রকাশ করুন'}</button><button type="button" onClick={async()=>{if(!window.confirm('এই Training তথ্য মুছে ফেলবেন?'))return;try{await api.adminDeleteAiTrainingEntry(entry.id);await loadAiTraining();setNotice('Training তথ্য মুছে ফেলা হয়েছে।');}catch(err){setError(err instanceof Error?err.message:'মুছতে পারেনি।');}}} className="rounded-lg border border-rose-800 px-3 py-1.5 text-[10px] text-rose-200">মুছুন</button></div>}</article>)}</div>}
+            <div className="rounded-xl border border-sky-900 bg-[#0B2027] p-3 space-y-2"><b className="text-xs text-sky-100">AI Training পরীক্ষা করুন</b><p className="text-[10px] text-sky-200/80">নতুন প্রশ্ন লিখে দেখুন চারু কীভাবে উত্তর দেয়। Published জ্ঞানভান্ডার ব্যবহার হবে।</p><input value={aiTestQuestion} onChange={e=>setAiTestQuestion(e.target.value)} placeholder="যেমন: কোটেশন কীভাবে তৈরি করব?" className={inputClass}/><button type="button" onClick={()=>void testCharuAiTraining()} disabled={!aiTestQuestion.trim()} className="rounded-lg bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">প্রশ্ন করে পরীক্ষা করুন</button>{aiTestReply&&<p className="whitespace-pre-wrap rounded-lg bg-[#061812] p-3 text-xs leading-relaxed text-sky-100">{aiTestReply}</p>}</div>
+          </div>
         </section>
       )}
 

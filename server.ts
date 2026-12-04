@@ -2354,6 +2354,20 @@ export function createApp() {
       }
     }
     let assignmentsChanged = false;
+    const activeAdminIds = new Set(activeAdmins.map((admin) => admin.id));
+    // Reclaim pending reviews assigned to admins who are now inactive, archived, or deleted.
+    for (const provider of db.providers) {
+      if (
+        provider.verificationStatus === 'pending_review' &&
+        provider.reviewAssignedToUserId &&
+        !activeAdminIds.has(provider.reviewAssignedToUserId)
+      ) {
+        delete provider.reviewAssignedToUserId;
+        delete provider.reviewAssignedToName;
+        delete provider.reviewAssignedAt;
+        assignmentsChanged = true;
+      }
+    }
     const unassigned = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review' && !provider.reviewAssignedToUserId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));

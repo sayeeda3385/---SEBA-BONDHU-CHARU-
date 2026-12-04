@@ -1810,6 +1810,43 @@ export function createApp() {
       };
     };
     if (ctx && isAdminRole(ctx.role)) {
+      const activeReviewers = db.users.filter((user) => user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt);
+      const activeReviewerIds = new Set(activeReviewers.map((user) => user.id));
+      const reviewerLoads = new Map<string, number>();
+      for (const reviewer of activeReviewers) reviewerLoads.set(reviewer.id, 0);
+      for (const ticket of db.complaints) {
+        if (ticket.status !== 'resolved' && ticket.assignedTo && activeReviewerIds.has(ticket.assignedTo)) {
+          reviewerLoads.set(ticket.assignedTo, (reviewerLoads.get(ticket.assignedTo) || 0) + 1);
+        }
+      }
+      let assignmentsChanged = false;
+      for (const ticket of db.complaints) {
+        if (ticket.status === 'resolved') continue;
+        if (ticket.assignedTo && !activeReviewerIds.has(ticket.assignedTo)) {
+          delete ticket.assignedTo;
+          delete ticket.assignedToName;
+          assignmentsChanged = true;
+        }
+        if (!ticket.assignedTo) {
+          const reviewer = [...activeReviewers].sort((a, b) =>
+            (reviewerLoads.get(a.id) || 0) - (reviewerLoads.get(b.id) || 0) ||
+            String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+          )[0];
+          if (reviewer) {
+            ticket.assignedTo = reviewer.id;
+            ticket.assignedToName = reviewer.fullName;
+            reviewerLoads.set(reviewer.id, (reviewerLoads.get(reviewer.id) || 0) + 1);
+            assignmentsChanged = true;
+          }
+        } else {
+          const reviewer = db.users.find((user) => user.id === ticket.assignedTo);
+          if (reviewer && ticket.assignedToName !== reviewer.fullName) {
+            ticket.assignedToName = reviewer.fullName;
+            assignmentsChanged = true;
+          }
+        }
+      }
+      if (assignmentsChanged) persistDb();
       return res.json({ items: db.complaints.map(decorateTicket) });
     }
     if (ticketNo) {

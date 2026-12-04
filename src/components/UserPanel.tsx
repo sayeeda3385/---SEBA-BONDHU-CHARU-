@@ -816,7 +816,9 @@ export function UserPanel({
                           className={
                             item.verificationStatus === 'verified'
                               ? 'text-[#6EE7B7] font-semibold'
-                              : 'text-amber-300 font-semibold'
+                              : item.verificationStatus === 'rejected' || item.verificationStatus === 'suspended'
+                                ? 'text-rose-300 font-semibold'
+                                : 'text-amber-300 font-semibold'
                           }
                         >
                           {item.verificationStatus === 'verified'

@@ -2439,9 +2439,9 @@ export function createApp() {
       });
     }
     if (assignmentsChanged) persistDb();
+    // Every Admin can see the full pending queue; assignment still controls who may approve/reject.
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
-      .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });

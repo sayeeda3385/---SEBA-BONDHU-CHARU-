@@ -119,8 +119,10 @@ export function UserPanel({
     try {
       const res = await api.getMyProviders();
       setMyContributions(res.items);
-    } catch {
-      setMyContributions([]);
+    } catch (err: unknown) {
+      // Keep the last successful list visible and show the actual loading error.
+      // Silently replacing it with [] made saved contributions look deleted.
+      setError(err instanceof Error ? err.message : 'আপনার যুক্ত করা তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setLoadingList(false);
     }
@@ -816,7 +818,15 @@ export function UserPanel({
                               : 'text-amber-300 font-semibold'
                           }
                         >
-                          {item.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ'}
+                          {item.verificationStatus === 'verified'
+                            ? 'যাচাইকৃত'
+                            : item.verificationStatus === 'rejected'
+                              ? 'অনুমোদন হয়নি'
+                              : item.verificationStatus === 'suspended'
+                                ? 'স্থগিত'
+                                : item.verificationStatus === 'unverified'
+                                  ? 'যাচাই শুরু হয়নি'
+                                  : 'অ্যাডমিন যাচাইয়ের অপেক্ষায়'}
                         </span>
                       </div>
                       <div className="text-xs text-[#BBD6CB] truncate">{item.addressBn}</div>

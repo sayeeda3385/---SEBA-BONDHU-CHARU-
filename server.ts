@@ -2173,7 +2173,7 @@ export function createApp() {
 
   // Admin-only review queue. Backfill unassigned pending records to the least-loaded active Admin.
   // Super Admin always sees every pending record, including records assigned to another reviewer.
-  app.get('/api/admin/providers/pending-review', requireAdmin, (req: AuthedRequest, res) => {
+  app.get('/api/admin/providers/pending-review', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const actor = req.authUser!;
     const activeAdmins = db.users.filter((user) =>
@@ -2211,7 +2211,7 @@ export function createApp() {
         summary: 'Automatically assigned pending provider review to ' + reviewer.fullName,
       });
     }
-    if (assignmentsChanged) persistDb();
+    if (assignmentsChanged) await persistDb();
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
       .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
@@ -2432,7 +2432,7 @@ export function createApp() {
     return res.json({provider:target,mergedProviderId:source.id,transferredBookings,transferredReviews});
   });
 
-  app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
     const {displayName,ownerName,phone,altPhone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
@@ -2477,6 +2477,7 @@ export function createApp() {
     if(openingHours!==undefined)p.openingHours=String(openingHours);if(bioBn!==undefined)p.bioBn=String(bioBn);if(experienceYears!==undefined)p.experienceYears=Math.max(0,Number(experienceYears)||0);if(Array.isArray(skills))p.skills=skills.map(String).slice(0,50);if(typeof availableNow==='boolean')p.availableNow=availableNow;if(maxTravelRadiusKm!==undefined)p.maxTravelRadiusKm=p.serviceMode==='shop'?0:Math.max(0,Number(maxTravelRadiusKm)||0);
     p.updatedAt=new Date().toISOString();
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_UPDATED',entity:'provider_profile',entityId:p.id,summary:`Updated provider/shop ${p.displayName}`});
+    await persistDb();
     res.json({provider:p});
   });
 

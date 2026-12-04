@@ -1344,6 +1344,18 @@ export function createApp() {
       }
     }
 
+    // Editing a rejected community submission by its owner/submitting user is a resubmission.
+    // Put it back into the review queue and clear the previous decision/assignment.
+    if (provider.verificationStatus === 'rejected' && !isAdminRole(auth.role)) {
+      provider.verificationStatus = 'pending_review';
+      delete provider.reviewAssignedToUserId;
+      delete provider.reviewAssignedToName;
+      delete provider.reviewAssignedAt;
+      delete provider.reviewedAt;
+      delete provider.reviewedByUserId;
+      delete provider.reviewedByName;
+      delete provider.reviewReason;
+    }
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({
       actorId: auth.userId,

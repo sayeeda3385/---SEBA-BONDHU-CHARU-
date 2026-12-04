@@ -138,6 +138,7 @@ function MarketplaceApp() {
     discoveryPoliceStation,
     serviceModeFilter,
     verifiedOnly,
+    viewMode,
     availableNow,
     radiusKm,
     userCoords,
@@ -201,7 +202,9 @@ function MarketplaceApp() {
         areaLocationId: discoveryAreaLocation?.location.id,
         policeStationId: discoveryPoliceStation?.location.id,
         serviceMode: serviceModeFilter,
-        verifiedOnly,
+        // Pending-review profiles are included only in map mode so users can see
+        // approximate coverage; normal card/list discovery keeps the existing filter.
+        verifiedOnly: viewMode === 'map' ? false : verifiedOnly,
         availableNow,
         radiusKm,
         lat: referenceLat,

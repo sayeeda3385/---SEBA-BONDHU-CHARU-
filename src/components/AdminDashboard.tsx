@@ -67,10 +67,20 @@ function HeroBannerImagePicker({
   value,
   onSave,
   onReset,
+  title = 'ছবি পরিবর্তন',
+  description = 'মোবাইলের ফাইল ম্যানেজার / গ্যালারি থেকে ছবি নিন অথবা ক্যামেরা দিয়ে তুলুন।',
+  saveLabel = 'ছবি সংরক্ষণ করুন',
+  resetLabel = 'ডিফল্ট ছবি ফিরিয়ে আনুন',
+  previewAlt = 'নতুন ছবির প্রিভিউ',
 }: {
   value: string;
   onSave: (image: string) => Promise<void>;
   onReset: () => Promise<void>;
+  title?: string;
+  description?: string;
+  saveLabel?: string;
+  resetLabel?: string;
+  previewAlt?: string;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -160,12 +170,12 @@ function HeroBannerImagePicker({
   return (
     <div className="border-t border-[#1E4A3A] pt-4 space-y-3">
       <div>
-        <div className="text-sm font-semibold text-[#F1F7F4]">ল্যান্ডিং পেজ ও অ্যাপ হোমপেজের ছবি পরিবর্তন</div>
-        <p className="mt-1 text-[11px] text-[#9CC0B1]">এই একই ছবি পাবলিক ল্যান্ডিং পেজ ও লগইনের পরের হোমপেজে দেখানো হবে। মোবাইলের ফাইল ম্যানেজার / গ্যালারি থেকে ছবি নিন অথবা ক্যামেরা দিয়ে তুলুন; পরে প্রয়োজনমতো আবার পরিবর্তন করতে পারবেন।</p>
+        <div className="text-sm font-semibold text-[#F1F7F4]">{title}</div>
+        <p className="mt-1 text-[11px] text-[#9CC0B1]">{description}</p>
       </div>
       <div className="w-full max-w-xl overflow-hidden rounded-xl border border-[#235643] bg-[#081D16] aspect-[16/6]">
         {draft ? (
-          <img src={draft} alt="ল্যান্ডিং ও হোমপেজের নতুন ছবির প্রিভিউ" className="h-full w-full object-contain" />
+          <img src={draft} alt={previewAlt} className="h-full w-full object-contain" />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-[#9CC0B1]">ডিফল্ট হোমপেজ ছবি ব্যবহার হচ্ছে</div>
         )}
@@ -182,10 +192,10 @@ function HeroBannerImagePicker({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void saveImage()} disabled={busy || !draft || draft === value} className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#05241B] disabled:cursor-not-allowed disabled:opacity-40">
-          <Save className="h-4 w-4" /> {busy ? 'সংরক্ষণ হচ্ছে...' : 'হোমপেজের ছবি সংরক্ষণ করুন'}
+          <Save className="h-4 w-4" /> {busy ? 'সংরক্ষণ হচ্ছে...' : saveLabel}
         </button>
         <button type="button" onClick={() => void resetImage()} disabled={busy || !value} className="inline-flex items-center gap-2 rounded-lg border border-[#235643] px-3 py-2.5 text-xs text-[#9CC0B1] disabled:opacity-40">
-          <RotateCcw className="h-4 w-4" /> ডিফল্ট ছবি ফিরিয়ে আনুন
+          <RotateCcw className="h-4 w-4" /> {resetLabel}
         </button>
       </div>
       <p className="text-[10px] text-[#8BB3A3]">JPG / PNG / WEBP / HEIC · মূল ছবি সর্বোচ্চ ১২ MB · আপলোডের আগে স্বয়ংক্রিয়ভাবে ১৬০০px ব্যানার হিসেবে ছোট হবে।</p>
@@ -866,31 +876,28 @@ export function AdminDashboard({
                   {sysConfig.aiEnabled ? 'AI সক্রিয় (বন্ধ করতে ক্লিক)' : 'AI বন্ধ (চালু করতে ক্লিক)'}
                 </button>
               </div>
-              <HeroBannerImagePicker
-                value={sysConfig.heroImageUrl || ''}
-                onSave={async (heroImageUrl) => {
-                  try {
-                    const res = await api.adminUpdateSettings({ heroImageUrl });
-                    setSysConfig(res.systemConfig);
-                    setNotice('হোমপেজের ব্যানার ছবি সংরক্ষিত হয়েছে।');
-                    setError('');
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'হোমপেজের ছবি সংরক্ষণ হয়নি।');
-                    throw err;
-                  }
-                }}
-                onReset={async () => {
-                  try {
-                    const res = await api.adminUpdateSettings({ heroImageUrl: '' });
-                    setSysConfig(res.systemConfig);
-                    setNotice('ডিফল্ট হোমপেজ ছবি পুনরুদ্ধার হয়েছে।');
-                    setError('');
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'ছবি পরিবর্তন ব্যর্থ।');
-                    throw err;
-                  }
-                }}
-              />
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <HeroBannerImagePicker
+                  title="১. পাবলিক ল্যান্ডিং পেজের ছবি"
+                  description="এই ছবিটিই লগইনের পরের অ্যাপ হোমপেজেও দেখা যাবে। এখানে পরিবর্তন করলে দুই জায়গাতেই একসঙ্গে পরিবর্তন হবে।"
+                  saveLabel="ল্যান্ডিং পেজের ছবি সংরক্ষণ করুন"
+                  resetLabel="ল্যান্ডিং পেজের ডিফল্ট ছবি ফিরিয়ে আনুন"
+                  previewAlt="পাবলিক ল্যান্ডিং পেজের ছবির প্রিভিউ"
+                  value={sysConfig.heroImageUrl || ''}
+                  onSave={async (heroImageUrl) => { const res = await api.adminUpdateSettings({ heroImageUrl }); setSysConfig(res.systemConfig); setNotice('পাবলিক ল্যান্ডিং ও লগইন-পরবর্তী হোমপেজের ছবি সংরক্ষিত হয়েছে।'); setError(''); }}
+                  onReset={async () => { const res = await api.adminUpdateSettings({ heroImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
+                />
+                <HeroBannerImagePicker
+                  title="২. লগইনের পরের অ্যাপ হোমপেজের ছবি"
+                  description="এটি একই শেয়ার করা ব্যানার। এই কন্ট্রোল থেকেও পরিবর্তন করলে পাবলিক ল্যান্ডিং পেজের ছবিও একই সঙ্গে বদলাবে।"
+                  saveLabel="অ্যাপ হোমপেজের ছবি সংরক্ষণ করুন"
+                  resetLabel="অ্যাপ হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনুন"
+                  previewAlt="লগইন-পরবর্তী অ্যাপ হোমপেজের ছবির প্রিভিউ"
+                  value={sysConfig.heroImageUrl || ''}
+                  onSave={async (heroImageUrl) => { const res = await api.adminUpdateSettings({ heroImageUrl }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও লগইন-পরবর্তী হোমপেজের একই ছবি সংরক্ষিত হয়েছে।'); setError(''); }}
+                  onReset={async () => { const res = await api.adminUpdateSettings({ heroImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -937,10 +944,11 @@ export function AdminDashboard({
               <label className="text-xs text-[#C7DFD4]">ঠিকানা<input name="creatorAddress" defaultValue={sysConfig?.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম'} className={inputClass+' mt-1'} /></label>
               <button type="submit" className="sm:col-span-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-[#05241B]">সকল তথ্য সম্পাদন করুন (Edit Details) · Save</button>
             </form>
-            <HeroBannerImagePicker value={sysConfig?.creatorPhotoUrl || ''} onSave={async (creatorPhotoUrl) => { const r=await api.adminUpdateSettings({creatorPhotoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({creatorPhotoUrl:''}); setSysConfig(r.systemConfig); }} />
-            <p className="text-xs font-bold text-emerald-200">ক্রিয়েটরের ছবি নিয়ন্ত্রণ — Edit / Save / Delete</p>
-            <HeroBannerImagePicker value={sysConfig?.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} onSave={async (appLogoUrl) => { const r=await api.adminUpdateSettings({appLogoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({appLogoUrl:''}); setSysConfig(r.systemConfig); }} />
-            <p className="text-xs font-bold text-emerald-200">অ্যাপের ব্র্যান্ড লোগো নিয়ন্ত্রণ — Edit / Save / Delete</p>
+            <HeroBannerImagePicker title="ক্রিয়েটরের ছবি" description="যোগাযোগ ও সহায়তা পেজে প্রদর্শিত ক্রিয়েটরের ছবি পরিবর্তন করুন।" saveLabel="ক্রিয়েটরের ছবি সংরক্ষণ করুন" resetLabel="ক্রিয়েটরের ডিফল্ট ছবি ফিরিয়ে আনুন" previewAlt="ক্রিয়েটরের ছবির প্রিভিউ" value={sysConfig?.creatorPhotoUrl || ''} onSave={async (creatorPhotoUrl) => { const r=await api.adminUpdateSettings({creatorPhotoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({creatorPhotoUrl:''}); setSysConfig(r.systemConfig); }} />
+            <div className="border-t border-emerald-900 pt-4">
+              <p className="mb-2 text-sm font-bold text-emerald-200">৩. অ্যাপের ব্র্যান্ড লোগো নিয়ন্ত্রণ — Edit / Save / Delete</p>
+              <HeroBannerImagePicker title="অ্যাপের ব্র্যান্ড লোগো" description="অ্যাপের হেডার ও ব্র্যান্ড পরিচিতিতে ব্যবহৃত লোগো পরিবর্তন করুন।" saveLabel="অ্যাপ লোগো সংরক্ষণ করুন" resetLabel="ডিফল্ট অ্যাপ লোগো ফিরিয়ে আনুন" previewAlt="অ্যাপ ব্র্যান্ড লোগোর প্রিভিউ" value={sysConfig?.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} onSave={async (appLogoUrl) => { const r=await api.adminUpdateSettings({appLogoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({appLogoUrl:''}); setSysConfig(r.systemConfig); }} />
+            </div>
           </>}
         </section>
       )}

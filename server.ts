@@ -249,7 +249,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', async (req, res) => {
     const { fullName, shopName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -422,7 +422,7 @@ export function createApp() {
       }
     }
 
-    persistDb();
+    await persistDb();
     const tokens = createSessionForUser(userRecord.id, userRecord.role);
     setRefreshCookie(res, tokens);
     res.status(201).json({
@@ -497,12 +497,12 @@ export function createApp() {
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
 
-  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/logout', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const session = req.authUser ? db.sessions[req.authUser.sessionId] : null;
     if (session) {
       session.revokedAt = Date.now();
-      persistDb();
+      await persistDb();
     }
     res.clearCookie('sb_refresh', {
       httpOnly: true,
@@ -664,7 +664,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(user) });
   });
 
-  app.post('/api/auth/favorites/:providerId', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/favorites/:providerId', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
@@ -678,12 +678,12 @@ export function createApp() {
       : [...current, providerId];
     user.savedProviderIds = next;
     user.updatedAt = new Date().toISOString();
-    persistDb();
+    await persistDb();
     res.json({ savedProviderIds: next, user: sanitizeUser(user) });
   });
 
   // Admin-assisted password reset (NO OTP)
-  app.post('/api/auth/password-reset/request', requireRequestBudget('auth-password-reset', 5, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/auth/password-reset/request', requireRequestBudget('auth-password-reset', 5, 10 * 60 * 1000), async (req, res) => {
     const { phone, reason } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -708,7 +708,7 @@ export function createApp() {
       createdAt: new Date().toISOString(),
     };
     db.passwordResetRequests.unshift(resetReq);
-    persistDb();
+    await persistDb();
     res.json({
       ok: true,
       requestId: resetReq.id,
@@ -716,7 +716,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/password-reset/complete', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/password-reset/complete', requireAuth, async (req: AuthedRequest, res) => {
     const { currentPassword, newPassword } = req.body || {};
     if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
       return res.status(400).json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
@@ -730,7 +730,7 @@ export function createApp() {
     user.passwordHash = hashPassword(newPassword);
     user.mustChangePassword = false;
     user.updatedAt = new Date().toISOString();
-    persistDb();
+    await persistDb();
     res.json({ ok: true });
   });
 
@@ -1402,7 +1402,7 @@ export function createApp() {
     res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
 
-  app.post('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
       providerId,
@@ -1498,11 +1498,11 @@ export function createApp() {
     };
 
     db.bookings.unshift(booking);
-    persistDb();
+    await persistDb();
     res.status(201).json({ booking });
   });
 
-  app.post('/api/bookings/:id/quotation', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings/:id/quotation', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const db = getDb();
     const booking = db.bookings.find((b) => b.id === req.params.id);
@@ -1548,11 +1548,11 @@ export function createApp() {
       note: `মোট ${total} টাকা কোটেশন পাঠানো হয়েছে`,
       timestamp: now,
     });
-    persistDb();
+    await persistDb();
     res.json({ booking });
   });
 
-  app.post('/api/bookings/:id/reschedule', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings/:id/reschedule', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { scheduledDate, scheduledTime, note } = req.body || {};
     if (typeof scheduledDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) || typeof scheduledTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduledTime)) return res.status(400).json({ error:'সঠিক নতুন তারিখ ও সময় নির্বাচন করুন।' });
@@ -1565,10 +1565,10 @@ export function createApp() {
     const oldDate = booking.scheduledDate; const oldTime = booking.scheduledTime; const now = new Date().toISOString();
     booking.scheduledDate = scheduledDate; booking.scheduledTime = scheduledTime; booking.updatedAt = now;
     booking.statusHistory.push({ oldStatus:booking.status, newStatus:booking.status, actorId:auth.userId, actorName:auth.fullName, note:String(note || `সময় পুনর্নির্ধারণ: ${oldDate} ${oldTime} → ${scheduledDate} ${scheduledTime}`).slice(0,500), timestamp:now });
-    persistDb(); res.json({ booking });
+    await persistDb(); res.json({ booking });
   });
 
-  app.post('/api/bookings/:id/status', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings/:id/status', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { status, note } = req.body || {};
     const nextStatus = status as BookingStatus;
@@ -1606,7 +1606,7 @@ export function createApp() {
       provider.completedJobs += 1;
     }
 
-    persistDb();
+    await persistDb();
     res.json({ booking });
   });
 
@@ -1689,7 +1689,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.post('/api/messages', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/messages', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { bookingId, message } = req.body || {};
     if (!message || !String(message).trim()) {
@@ -1716,7 +1716,7 @@ export function createApp() {
       createdAt: new Date().toISOString(),
     };
     db.messages.push(msg);
-    persistDb();
+    await persistDb();
     res.status(201).json({ message: msg });
   });
 
@@ -1768,7 +1768,7 @@ export function createApp() {
     res.json({ items: [] });
   });
 
-  app.post('/api/complaints', requireRequestBudget('complaints-create', 10, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/complaints', requireRequestBudget('complaints-create', 10, 10 * 60 * 1000), async (req, res) => {
     const { customerName, phone, bookingId, subject, message } = req.body || {};
     if (!customerName || String(customerName).trim().length < 2) {
       return res.status(400).json({ error: 'নাম লিখুন।' });
@@ -1803,12 +1803,12 @@ export function createApp() {
       updatedAt: now,
     };
     db.complaints.unshift(ticket);
-    persistDb();
+    await persistDb();
     res.status(201).json({ ticket });
   });
 
 
-  app.post('/api/complaints/:id/reply', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/reply', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
@@ -1827,11 +1827,11 @@ export function createApp() {
     if (ticket.status === 'open' || ticket.status === 'resolved') ticket.status = 'in_review';
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_MESSAGE_SENT', entity: 'complaint', entityId: ticket.id, summary: 'Sent message on complaint ' + ticket.ticketNo });
-    persistDb();
+    await persistDb();
     res.json({ ticket });
   });
 
-  app.post('/api/complaints/:id/complete', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/complete', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!; const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
@@ -1849,9 +1849,9 @@ export function createApp() {
     ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: allConfirmed ? 'সংশ্লিষ্ট উভয় পক্ষ কাজ সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন।' : 'আমি সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন হয়েছে বলে নিশ্চিত করছি। অপর পক্ষের নিশ্চিতকরণ অপেক্ষমাণ।', timestamp: now });
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_WORK_COMPLETION_CONFIRMED', entity: 'complaint', entityId: ticket.id, summary: 'Confirmed decision completion for ' + ticket.ticketNo + (allConfirmed ? ' by all parties' : '') });
-    persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
+    await persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
   });
-  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { message, status } = req.body || {};
     const db = getDb();
@@ -1885,7 +1885,7 @@ export function createApp() {
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} to ${nextStatus}`,
     });
-    persistDb();
+    await persistDb();
     res.json({ ticket });
   });
 
@@ -1907,13 +1907,13 @@ export function createApp() {
     res.json({ items:visible, unreadCount:visible.filter(item=>!item.read).length });
   });
 
-  app.post('/api/admin/notifications/read', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/notifications/read', requireAdmin, async (req: AuthedRequest, res) => {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id: unknown)=>typeof id==='string').slice(0,200) : [];
     const db = getDb();
     const current = new Set(db.systemConfig.adminNotificationReadIds || []);
     ids.forEach((id:string)=>current.add(id));
     db.systemConfig.adminNotificationReadIds = [...current].slice(-1000);
-    persistDb();
+    await persistDb();
     res.json({ ok:true });
   });
 
@@ -2460,7 +2460,7 @@ export function createApp() {
     res.status(201).json({ provider: newProvider, deduplicated });
   });
 
-  app.post('/api/admin/workers/merge', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/workers/merge', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb();
     if(req.authUser!.role!=='super_admin')return res.status(403).json({error:'শুধু Super Admin প্রোফাইল একত্র করতে পারবেন।'});
     const sourceId=String(req.body?.sourceProviderId||'').trim();
@@ -2508,7 +2508,7 @@ export function createApp() {
     target.ratingAvg=stats.ratingAvg;target.reviewCount=stats.reviewCount;
     db.providers=db.providers.filter(p=>p.id!==source.id);
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_PROFILES_MERGED',entity:'provider_profile',entityId:target.id,summary:`Merged ${source.id} (${source.displayName}) into ${target.id} (${target.displayName}); transferred ${transferredBookings} bookings and ${transferredReviews} reviews.`});
-    persistDb();
+    await persistDb();
     return res.json({provider:target,mergedProviderId:source.id,transferredBookings,transferredReviews});
   });
 

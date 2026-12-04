@@ -123,51 +123,32 @@ function getTrainingReply(intent: AssistantIntent, language: 'bn' | 'en'): strin
 }
 
 function findCreatorTrainingReply(message: string, db: ReturnType<typeof getDb>): string | null {
-  const normalize = (value: string) => normalizeSearchText(value)
-    .normalize('NFKC')
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const normalize = (value: string) => normalizeSearchText(value).normalize('NFKC').toLocaleLowerCase()
+    .replace(/য়/g, 'য়').replace(/ড়/g, 'ড়').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const query = normalize(message);
   if (!query) return null;
   const entries = (db.systemConfig.aiTrainingEntries || []).filter((entry) => entry.status === 'published');
-
-  // Resolve common platform how-to questions before the service-search classifier.
-  // Prefer the published creator-authored entry even when the user's wording differs.
-  const asksAddressHowTo =
-    /(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(query) &&
-    /(নির্বাচন|সিলেক্ট|বাছাই|কীভাবে|কিভাবে|কোনভাবে|করব|করবো|select|choose)/u.test(query);
-  if (asksAddressHowTo) {
-    const addressEntry = entries.find((entry) => {
-      const topic = normalize(entry.topic || '');
-      const question = normalize(entry.question || '');
-      const answer = normalize(entry.answer || '');
-      const keywords = (entry.keywords || []).map(normalize).join(' ');
-      return /(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(topic + ' ' + question + ' ' + keywords) &&
-        /(বিভাগ|জেলা|উপজেলা|থানা|ইউনিয়ন|পৌরসভা|ওয়ার্ড|গ্রাম)/u.test(answer);
-    });
-    if (addressEntry) return addressEntry.answer;
-    return 'ঠিকানা ধাপে ধাপে নির্বাচন করুন: বিভাগ → জেলা → উপজেলা/থানা/সিটি কর্পোরেশন → ইউনিয়ন/পৌরসভা/ওয়ার্ড → গ্রাম → বিস্তারিত ঠিকানা। প্রতিটি ধাপের পরের তালিকা আগের নির্বাচন অনুযায়ী সক্রিয় হবে। সঠিক এলাকা নির্বাচন করলে কাছাকাছি সেবা খুঁজতে সুবিধা হবে।';
-  }
-
-  const stopWords = new Set(['কী','কি','কিভাবে','কীভাবে','করব','করবো','হয়','হয়','হবে','দয়া','করে','আমাকে','বলুন','একটু','the','how','do','i','can','please','to','a','an','is','are']);
+  const stop = new Set(['কী','কি','কিভাবে','কীভাবে','করব','করবো','হয়','হয়','হবে','দয়া','করে','আমাকে','বলুন','একটু','সম্পর্কে','বিষয়ে','বিষয়','the','how','do','i','can','please','to','a','is','are','about']);
+  const tokens = (value: string) => normalize(value).split(' ').filter((word) => word.length >= 2 && !stop.has(word));
+  const queryTokens = new Set(tokens(query));
   let best: { answer: string; score: number } | null = null;
   for (const entry of entries) {
-    const phrases = [entry.question, entry.topic, ...(entry.keywords || [])].filter(Boolean).map(normalize);
+    const topic = normalize(entry.topic || '');
+    const question = normalize(entry.question || '');
+    const keywords = (entry.keywords || []).map(normalize).filter(Boolean);
     let score = 0;
-    for (const phrase of phrases) {
-      if (!phrase) continue;
-      if (query === phrase) score += 20;
-      else if (query.includes(phrase) || phrase.includes(query)) score += phrase.length >= 8 ? 8 : 3;
-      const words = phrase.split(' ').filter((word) => word.length >= 2 && !stopWords.has(word));
-      score += words.filter((word) => query.split(' ').includes(word)).length * 3;
-    }
+    if (question && query.includes(question)) score += 12;
+    if (topic && query.includes(topic)) score += 9;
+    for (const keyword of keywords) if (keyword.length >= 3 && query.includes(keyword)) score += keyword.length >= 7 ? 7 : 5;
+    score += tokens(topic).filter((word) => queryTokens.has(word)).length * 2;
+    score += tokens(question).filter((word) => queryTokens.has(word)).length * 1.5;
+    score += keywords.flatMap(tokens).filter((word) => queryTokens.has(word)).length * 3;
+    if (/(চারু|সেবা বন্ধু|সফটওয়্যার|অ্যাপ)/u.test(query) && /(overview|পরিচিতি)/u.test(entry.id + ' ' + topic)) score += 5;
+    if (/(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(query) && /(নির্বাচন|সিলেক্ট|বাছাই|কীভাবে|কিভাবে|কোনভাবে|করব|করবো|select|choose)/u.test(query) && /(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(topic + ' ' + question + ' ' + keywords.join(' '))) score += 10;
     if (!best || score > best.score) best = { answer: entry.answer, score };
   }
-  return best && best.score >= 6 ? best.answer : null;
+  return best && best.score >= 5 ? best.answer : null;
 }
-
 function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
 }

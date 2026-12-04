@@ -424,10 +424,7 @@ export function AdminDashboard({
         setError(err instanceof Error ? err.message : 'নোটিফিকেশন পড়া হিসেবে চিহ্নিত হয়নি।');
       }
     }
-    if (item.type === 'booking') {
-      setSection('bookings');
-      setInboxBookingId(item.entityId);
-    } else if (item.type === 'message') {
+    if (item.type === 'booking' || item.type === 'message') {
       setInboxBookingId(item.entityId);
       setSection('inbox');
     } else if (item.type === 'complaint') {

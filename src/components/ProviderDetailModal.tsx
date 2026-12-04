@@ -261,13 +261,16 @@ export function ProviderDetailModal({
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#1A4234] pt-3">
-              {provider.phoneNormalized && (
-                <a href={`tel:${provider.phoneNormalized}`} className="px-4 py-2 rounded-xl bg-[#7DE0C1] text-[#05241B] text-sm font-semibold inline-flex items-center gap-2">
-                  <Phone className="w-4 h-4" /> সরাসরি কল করুন
-                </a>
-              )}
-              <button type="button" onClick={() => { if (!currentUser) onOpenAuth(); }} className="px-4 py-2 rounded-xl border border-[#235643] text-[#D6EAE1] text-sm font-semibold inline-flex items-center gap-2">
+            <div className="border-t border-[#1A4234] pt-3 space-y-2">
+              <div className="text-xs font-bold text-[#F1F7F4]">যোগাযোগের মোবাইল নম্বর</div>
+              {(provider.phoneNumbers?.length ? provider.phoneNumbers : [provider.phoneNormalized, ...(provider.altPhone ? [provider.altPhone] : [])]).filter(Boolean).slice(0,5).map((number,index)=>(
+                <div key={number} className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-[#BBD6CB] font-mono-tabular flex-1 min-w-[110px]">{index===0?'প্রধান নম্বর':'বিকল্প নম্বর'}: {number}</span>
+                  <a href={`tel:${number}`} className="px-3 py-2 rounded-lg bg-[#7DE0C1] text-[#05241B] text-xs font-semibold inline-flex items-center gap-1.5"><Phone className="w-3.5 h-3.5"/>কল</a>
+                  <a href={`https://wa.me/${number.replace(/^0/,'880')}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-lg border border-emerald-500/50 text-emerald-200 text-xs font-semibold">WhatsApp</a>
+                </div>
+              ))}
+              <button type="button" onClick={() => { if (!currentUser) onOpenAuth(); }} className="mt-1 px-4 py-2 rounded-xl border border-[#235643] text-[#D6EAE1] text-sm font-semibold inline-flex items-center gap-2">
                 <MessageSquarePlus className="w-4 h-4" /> যোগাযোগ / বুকিং
               </button>
             </div>

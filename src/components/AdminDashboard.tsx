@@ -1285,68 +1285,69 @@ export function AdminDashboard({
           </form>
 
           {categoryEditDraft && (
-            <section className="lg:col-span-3 bg-[#0D261D] border border-emerald-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
+            <section className="min-w-0 w-full lg:col-span-3 bg-[#0D261D] border border-emerald-500/40 rounded-2xl p-3 sm:p-5 space-y-4 overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white">ক্যাটাগরি সম্পাদনা</h3>
-                  <p className="text-[11px] text-[#9CC0B1]">নাম, ছবি, সেবা মোড, কাস্টম ফিল্ড ও অবস্থা পরিবর্তন করে সংরক্ষণ করুন</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#9CC0B1]">নাম, ছবি, সেবা মোড, কাস্টম ফিল্ড ও অবস্থা পরিবর্তন করে সংরক্ষণ করুন</p>
                 </div>
-                <button type="button" onClick={cancelCategoryEdit} className="px-3 py-2 rounded-lg border border-[#35624F] text-xs text-[#D6EAE1]">বাতিল</button>
+                <button type="button" onClick={cancelCategoryEdit} className="w-full sm:w-auto min-h-11 px-4 py-2.5 rounded-lg border border-[#35624F] text-xs font-semibold text-[#D6EAE1]">বাতিল</button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <label className="text-xs text-[#C7DFD4]">বাংলা নাম *
-                  <input value={categoryEditDraft.nameBn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameBn:e.target.value}):d)} className={inputClass}/>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
+                <label className="min-w-0 text-xs text-[#C7DFD4]">বাংলা নাম *
+                  <input value={categoryEditDraft.nameBn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameBn:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">English Name *
-                  <input value={categoryEditDraft.nameEn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameEn:e.target.value}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">English Name *
+                  <input value={categoryEditDraft.nameEn} onChange={e=>setCategoryEditDraft(d=>d?({...d,nameEn:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">Slug
-                  <input value={categoryEditDraft.slug} onChange={e=>setCategoryEditDraft(d=>d?({...d,slug:e.target.value}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">Slug
+                  <input value={categoryEditDraft.slug} onChange={e=>setCategoryEditDraft(d=>d?({...d,slug:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">আইকন নাম
-                  <input value={categoryEditDraft.icon} onChange={e=>setCategoryEditDraft(d=>d?({...d,icon:e.target.value}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">আইকন নাম
+                  <input value={categoryEditDraft.icon} onChange={e=>setCategoryEditDraft(d=>d?({...d,icon:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">ম্যাপ মার্কার রং
-                  <input value={categoryEditDraft.markerColor || '#C2410C'} onChange={e=>setCategoryEditDraft(d=>d?({...d,markerColor:e.target.value}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">ম্যাপ মার্কার রং
+                  <input value={categoryEditDraft.markerColor || '#C2410C'} onChange={e=>setCategoryEditDraft(d=>d?({...d,markerColor:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">Sort Order
-                  <input type="number" value={categoryEditDraft.sortOrder || 0} onChange={e=>setCategoryEditDraft(d=>d?({...d,sortOrder:Number(e.target.value)}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">Sort Order
+                  <input type="number" inputMode="numeric" value={categoryEditDraft.sortOrder || 0} onChange={e=>setCategoryEditDraft(d=>d?({...d,sortOrder:Number(e.target.value)}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">Parent Category ID
-                  <input value={categoryEditDraft.parentId || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,parentId:e.target.value||null}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">Parent Category ID
+                  <input value={categoryEditDraft.parentId || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,parentId:e.target.value||null}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">ছবির URL
-                  <input value={categoryEditDraft.imageUrl || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,imageUrl:e.target.value}):d)} className={inputClass}/>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">ছবির URL
+                  <input type="url" inputMode="url" value={categoryEditDraft.imageUrl || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,imageUrl:e.target.value}):d)} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="text-xs text-[#C7DFD4]">স্ট্যাটাস
-                  <select value={categoryEditDraft.status} onChange={e=>setCategoryEditDraft(d=>d?({...d,status:e.target.value as ServiceCategory['status']}):d)} className={inputClass}>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">স্ট্যাটাস
+                  <select value={categoryEditDraft.status} onChange={e=>setCategoryEditDraft(d=>d?({...d,status:e.target.value as ServiceCategory['status']}):d)} className={inputClass+' w-full min-w-0'}>
                     <option value="active">সক্রিয়</option><option value="inactive">নিষ্ক্রিয়</option><option value="archived">আর্কাইভ</option>
                   </select>
                 </label>
-                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">বাংলা বিস্তারিত বিবরণ
-                  <textarea value={categoryEditDraft.descriptionBn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionBn:e.target.value}):d)} rows={2} className={inputClass}/>
+                <label className="min-w-0 sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">বাংলা বিস্তারিত বিবরণ
+                  <textarea value={categoryEditDraft.descriptionBn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionBn:e.target.value}):d)} rows={3} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">English Description
-                  <textarea value={categoryEditDraft.descriptionEn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionEn:e.target.value}):d)} rows={2} className={inputClass}/>
+                <label className="min-w-0 sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">English Description
+                  <textarea value={categoryEditDraft.descriptionEn || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,descriptionEn:e.target.value}):d)} rows={3} className={inputClass+' w-full min-w-0'}/>
                 </label>
-                <div className="sm:col-span-2 lg:col-span-3 space-y-2">
+                <div className="min-w-0 sm:col-span-2 lg:col-span-3 space-y-2">
                   <span className="text-xs text-[#C7DFD4]">অনুমোদিত সেবা মোড</span>
-                  <div className="flex flex-wrap gap-4 text-xs text-[#D6EAE1]">
-                    {(['home','shop','both'] as const).map(mode=><label key={mode} className="inline-flex items-center gap-2"><input type="checkbox" checked={categoryEditDraft.allowedServiceModes.includes(mode)} onChange={e=>setCategoryEditDraft(d=>d?({...d,allowedServiceModes:e.target.checked?[...new Set([...d.allowedServiceModes,mode])]:d.allowedServiceModes.filter(x=>x!==mode)}):d)} className="accent-emerald-400"/>{mode}</label>)}
+                  <div className="flex flex-wrap gap-2 sm:gap-4 text-xs text-[#D6EAE1]">
+                    {(['home','shop','both'] as const).map(mode=><label key={mode} className="min-h-11 inline-flex items-center gap-2 rounded-lg border border-[#35624F] px-3 py-2"><input type="checkbox" checked={categoryEditDraft.allowedServiceModes.includes(mode)} onChange={e=>setCategoryEditDraft(d=>d?({...d,allowedServiceModes:e.target.checked?[...new Set([...d.allowedServiceModes,mode])]:d.allowedServiceModes.filter(x=>x!==mode)}):d)} className="h-4 w-4 accent-emerald-400"/>{mode}</label>)}
                   </div>
                 </div>
-                <label className="text-xs text-[#C7DFD4]">বাধ্যতামূলক মোড
-                  <select value={categoryEditDraft.mandatoryServiceMode || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,mandatoryServiceMode:(e.target.value||null) as ServiceLocationType|null}):d)} className={inputClass}>
+                <label className="min-w-0 text-xs text-[#C7DFD4]">বাধ্যতামূলক মোড
+                  <select value={categoryEditDraft.mandatoryServiceMode || ''} onChange={e=>setCategoryEditDraft(d=>d?({...d,mandatoryServiceMode:(e.target.value||null) as ServiceLocationType|null}):d)} className={inputClass+' w-full min-w-0'}>
                     <option value="">বাধ্যতামূলক নয়</option><option value="home">Home</option><option value="shop">Shop</option>
                   </select>
                 </label>
-                <label className="sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">Custom Fields JSON
-                  <textarea value={categoryEditFieldsJson} onChange={e=>setCategoryEditFieldsJson(e.target.value)} rows={4} spellCheck={false} className={inputClass+' font-mono'}/>
+                <label className="min-w-0 sm:col-span-2 lg:col-span-3 text-xs text-[#C7DFD4]">Custom Fields JSON
+                  <textarea value={categoryEditFieldsJson} onChange={e=>setCategoryEditFieldsJson(e.target.value)} rows={5} spellCheck={false} className={inputClass+' w-full min-w-0 font-mono text-xs'}/>
+                  <span className="mt-1 block break-words text-[10px] text-[#9CC0B1]">JSON সম্পাদনার সময় মোবাইলে পাশের দিকে স্ক্রল না করেও লেখা যাবে।</span>
                 </label>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={saveCategoryEdit} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><Save className="w-4 h-4"/> পরিবর্তন সংরক্ষণ</button>
-                <button type="button" onClick={cancelCategoryEdit} className="px-4 py-2.5 rounded-lg border border-[#35624F] text-xs text-[#D6EAE1]">বাতিল করুন</button>
+              <div className="flex flex-col sm:flex-row gap-2 border-t border-[#235643] pt-3">
+                <button type="button" onClick={saveCategoryEdit} className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold"><Save className="w-4 h-4"/> পরিবর্তন সংরক্ষণ</button>
+                <button type="button" onClick={cancelCategoryEdit} className="w-full sm:w-auto min-h-11 px-4 py-3 rounded-lg border border-[#35624F] text-sm text-[#D6EAE1]">বাতিল করুন</button>
               </div>
             </section>
           )}

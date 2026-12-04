@@ -315,6 +315,7 @@ export function AdminDashboard({
   const [mergeConfirmation,setMergeConfirmation]=useState('');
   const [mergeBusy,setMergeBusy]=useState(false);
   const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',phoneNumbersText:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:''});
+  const [providerBranchRows,setProviderBranchRows]=useState<Array<{id:string;name:string;address:string;locationId:string;openingHours:string;lat:string;lng:string}>>([]);
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [providerPostOffice,setProviderPostOffice]=useState({name:'',code:''});
@@ -598,7 +599,7 @@ export function AdminDashboard({
 
   function handleEditProvider(p:ProviderProfile){
     setEditingProvider(p);
-    setProviderBranchRows(p.branches||[]);
+    setProviderBranchRows((p.branches||[]).map(branch=>({...branch,lat:String(branch.lat??''),lng:String(branch.lng??'')})));
     const selectedId=p.wardId||p.unionOrAreaId||p.municipalityId||p.cityCorporationId||p.policeStationId||p.upazilaId||p.districtId||p.serviceAreaIds?.find(id=>locations.some(item=>item.location.id===id&&item.location.type!=='post_office'))||'';
     setProviderSelectedLocation(locations.find(item=>item.location.id===selectedId)||null);
     setProviderAddressParts({divisionId:p.divisionId||'',districtId:p.districtId||'',upazilaId:p.upazilaId||'',policeStationId:p.policeStationId||'',policeStationName:p.policeStationName||'',municipalityId:p.municipalityId||'',cityCorporationId:p.cityCorporationId||'',unionOrAreaId:p.unionOrAreaId||'',wardId:p.wardId||'',wardName:p.wardName||'',localAreaName:p.localAreaName||'',villageName:p.villageName||'',stationName:p.stationName||''});

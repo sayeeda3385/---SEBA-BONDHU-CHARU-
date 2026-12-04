@@ -1397,3 +1397,81 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 ### ৩০.২ Implementation Safety
 
 এই Addendum-এর বাস্তবায়নও Preview-first, backup-first ও test-evidence-based হবে। Main Branch, Production Database, Production Secrets, Production Render Service, DNS বা Live Deployment-এ পরিবর্তন করা যাবে না। প্রতিটি MU Requirement-এর PASS/FAIL/PARTIAL/NOT TESTED status ও evidence আলাদা করে রিপোর্ট করতে হবে।
+
+
+---
+
+## ৩১. Registration & Profile Linking + Creator Private Notes Addendum (2026-12-05)
+
+এই Addendum-এ Admin/Creator কর্তৃক আগে থেকে তৈরি Provider/Worker/Shop Profile এবং পরবর্তীতে সংশ্লিষ্ট ব্যক্তির Self Registration-এর মধ্যে নিরাপদ সংযোগের নিয়ম, Duplicate Prevention এবং Creator-এর একান্ত ব্যক্তিগত নোটের Requirement নির্ধারণ করা হলো। আগের কোনো Requirement বাতিল বা প্রতিস্থাপন করা হচ্ছে না।
+
+### ৩১.১ পরিচয় ও ID-এর পার্থক্য
+- **User ID** হলো Login Account-এর স্থায়ী পরিচয়; Mobile Number + Password দিয়ে Login হবে। OTP সম্পূর্ণ নিষিদ্ধ থাকবে।
+- **Provider ID** হলো Worker/Person/Shop/Service Profile-এর স্থায়ী পরিচয়। এটি Login User ID থেকে আলাদা।
+- Admin/Creator কোনো Profile তৈরি করলেই তার জন্য স্বয়ংক্রিয় Login Account তৈরি হয়েছে—এমন ধরে নেওয়া যাবে না। Profile-টি শুরুতে unclaimed/pending_claim অবস্থায় থাকতে পারে এবং কোনো Login User-এর সঙ্গে Link নাও থাকতে পারে।
+- Profile তৈরি, Claim বা Ownership Transfer-এর সময় Provider ID কখনো পরিবর্তন বা পুনর্ব্যবহার করা যাবে না।
+
+### ৩১.২ Registration & Profile Linking Workflow
+1. Admin/Creator প্রয়োজনীয় Worker/Person/Shop Profile তৈরি করবেন; Profile-এর নিজস্ব Provider ID থাকবে।
+2. সংশ্লিষ্ট ব্যক্তি Mobile Number + Password দিয়ে Self Registration করবেন। একই normalized Mobile Number-এ দ্বিতীয় Login Account তৈরি করা যাবে না।
+3. Registration-এর পরে সিস্টেম একই normalized Mobile Number-এর সঙ্গে মিলে এমন unclaimed Profile খুঁজবে।
+4. সম্ভাব্য Profile পাওয়া গেলে ব্যবহারকারীকে Claim Request দেখাতে হবে; শুধু নম্বর মিলে গেলেই স্বয়ংক্রিয়ভাবে Link করা যাবে না।
+5. একাধিক Profile মিলে গেলে কোনোটি অনুমান করে Link করা যাবে না; Admin/Creator Review Queue-তে পাঠাতে হবে।
+6. Phone Number OTP দিয়ে যাচাই করা হয় না; তাই শুধু নম্বর মিলে গেলেই Ownership প্রমাণ হয় না। Claim-এর আগে Admin/Creator-এর যাচাই ও অনুমোদন আবশ্যক।
+7. অনুমোদনের পরে বিদ্যমান Profile-এর userId নতুন Login Account-এর ID-তে Link হবে; Provider ID, ছবি, ঠিকানা, Category, Skills, Booking, Quotation, Review, Rating, Map Coordinates, Verification ও Audit History অক্ষত থাকবে। নতুন Duplicate Profile তৈরি করা যাবে না।
+8. Claim Pending, Approved, Rejected, Reopened এবং Ownership Transferred—প্রতিটি অবস্থার সময়, সিদ্ধান্তদাতা ও কারণ সংরক্ষণ করতে হবে।
+9. একই User Account একাধিক অনুমোদিত Shop/Worker Profile পরিচালনা করতে পারবে; প্রতিটি Profile-এর Provider ID আলাদা ও স্থায়ী থাকবে।
+10. Shared Phone, একই নম্বরের একাধিক শাখা, নম্বর পরিবর্তন/পুনর্ব্যবহার বা বিরোধপূর্ণ মালিকানা থাকলে Auto Claim নিষিদ্ধ; Manual Review আবশ্যক।
+
+### ৩১.৩ Duplicate Prevention ও Ownership Safeguards
+- Mobile Number normalize করে Database-level unique constraint বা concurrency-safe uniqueness check প্রয়োগ করতে হবে।
+- Registration, Admin-created account এবং Claim approval—সব পথেই duplicate check কার্যকর হতে হবে।
+- Existing Account থাকলে নতুন Account নয়; নিরাপদ Login/Recovery এবং Profile Claim flow দেখাতে হবে।
+- Profile ID ও User ID কখনো একই পরিচয় হিসেবে ব্যবহার করা যাবে না।
+- Client request থেকে পাঠানো role, userId, ownerId, verified বা approval status বিশ্বাস করা যাবে না; Server-side authenticated identity ও RBAC দিয়ে নির্ধারণ করতে হবে।
+- Customer/Provider নিজে নিজের Role Admin/Super Admin করতে পারবেন না।
+- Claim/Ownership Change-এর আগে ও পরে Audit Log রাখতে হবে; Password, Session Token বা Private Note Content Audit Log-এ লেখা যাবে না।
+- কোনো Claim/Link ব্যর্থ হলে আগের Profile/Booking/Quotation/Review/Data মুছে বা Duplicate করে সমাধান করা যাবে না।
+
+### ৩১.৪ Creator-এর একান্ত ব্যক্তিগত Notes / Documents
+সফটওয়্যারে Creator-এর জন্য আলাদা **আমার ব্যক্তিগত নোট (Private Notes)** Workspace যুক্ত করতে হবে। এটি সাধারণ Notice, Shared Documents, Admin Notes বা Public File Manager-এর অংশ হবে না।
+
+**ব্যবহারযোগ্যতা**
+- নতুন Note/Document তৈরি, শিরোনাম ও বিষয়বস্তু লেখা।
+- Note দেখা, সম্পাদনা, সংযোজন, অংশ বাদ দেওয়া, Save/Update ও Delete।
+- একাধিক Note তৈরি, তালিকা/সার্চ এবং সর্বশেষ Update-এর সময় দেখা।
+- Save-এর আগে/পরে স্পষ্ট অবস্থা, Unsaved Changes সতর্কতা ও Delete Confirmation।
+- মোবাইল-উপযোগী Editor; বাংলা ও ইংরেজি লেখা সমর্থন।
+
+**একান্ত গোপনীয়তা ও অনুমতি**
+- প্রতিটি Note নির্দিষ্ট Creator Account-এর immutable ownerUserId-এর সঙ্গে যুক্ত থাকবে।
+- কেবল সেই Owner Creator Account Note List/Content Read, Create, Update ও Delete করতে পারবে। অন্য Admin, অন্য Super Admin/Creator, Customer, Provider, Worker, Shop Owner, Staff বা Public User—কেউ দেখতে বা পরিবর্তন করতে পারবে না।
+- শুধু UI থেকে লুকানো যথেষ্ট নয়: প্রতিটি API Request-এ Server-side Authentication এবং Owner ID যাচাই বাধ্যতামূলক। ID অনুমান, Request Body পরিবর্তন বা Direct API Call দিয়েও অন্যের Note পড়া যাবে না।
+- Note Content Public Search, Marketplace Search, AI Assistant Context, Notification, Shared Admin Dashboard, Export বা অন্য User API Response-এ প্রকাশ করা যাবে না।
+- Note Content Application Log, Analytics Event বা Audit Log-এ রাখা যাবে না। Audit Log-এ কেবল Note ID, Action, Owner ও Timestamp-এর মতো ন্যূনতম Metadata রাখা যেতে পারে।
+- Database/Backup-এ Note Content Encryption-at-Rest এবং TLS-সহ নিরাপদ পরিবহন নিশ্চিত করতে হবে; Encryption Key Source Code/GitHub-এ নয়, Server Secret Store-এ থাকবে। Key অনুপস্থিত থাকলে Plaintext Fallback করা যাবে না।
+- Note Delete করলে সংশ্লিষ্ট Owner-এর Note মুছে যাবে; অন্য কোনো User-এর Note বা Marketplace Data প্রভাবিত হবে না।
+- Creator Account Suspended/Deleted হলে অন্য Account-এ নীরবে Note Transfer করা যাবে না।
+
+### ৩১.৫ Acceptance Tests
+| ID | Acceptance Test | Expected Result |
+|---|---|---|
+| RPL-001 | একই normalized Mobile Number দিয়ে দ্বিতীয় Registration | Duplicate Account প্রত্যাখ্যাত |
+| RPL-002 | আগে তৈরি Unclaimed Profile-এর একই নম্বর দিয়ে Registration | Claim Suggestion; Auto-Link নয় |
+| RPL-003 | একাধিক সম্ভাব্য Profile | Manual Review; ভুল Profile Link নয় |
+| RPL-004 | Claim Approval | Existing Provider ID ও সব সম্পর্কিত Data অক্ষত রেখে User ID Link |
+| RPL-005 | Shared/Unverified Phone | শুধু নম্বরের ভিত্তিতে Ownership Approval নয় |
+| RPL-006 | একই User-এর একাধিক অনুমোদিত Profile | পৃথক Provider ID-সহ সব Profile পরিচালনা সম্ভব |
+| PNOTE-001 | Owner Note Create/Read/Update/Delete | Owner-এর জন্য সব CRUD কাজ করে |
+| PNOTE-002 | অন্য Admin/Super Admin দিয়ে Note API Access | HTTP 403/404; কোনো Content প্রকাশ নয় |
+| PNOTE-003 | Customer/Provider/Shop User দিয়ে Note API Access | HTTP 401/403; কোনো Content প্রকাশ নয় |
+| PNOTE-004 | Note ID বদলে Direct API/IDOR চেষ্টা | Access Denied; অন্য Note অক্ষত |
+| PNOTE-005 | AI/Search/Notification/Logs-এ Note Content খোঁজা | কোনো Private Content Leak নয় |
+| PNOTE-006 | Mobile Editor, Save, Reload | Saved Content অক্ষত ও সম্পাদনাযোগ্য |
+| PNOTE-007 | Encryption Secret অনুপস্থিত | নিরাপদ Error; Plaintext Save নয় |
+| PNOTE-008 | Owner Delete | শুধু Owner-এর নির্বাচিত Note Delete |
+
+### ৩১.৬ বাস্তবায়ন ও যাচাইয়ের সীমা
+এই Requirement Documentation-এ যুক্ত হওয়া মানেই Registration Linking বা Private Notes UI/API বাস্তবায়িত হয়েছে—এমন নয়। বাস্তবায়নের পরে Server-side authorization, Database persistence, Encryption, IDOR, Cross-role isolation, Mobile UI এবং Reload/Restart persistence পরীক্ষা করে Evidence-সহ PASS/FAIL/PARTIAL/NOT TESTED জানাতে হবে। Preview-first নিয়ম বজায় থাকবে; Main/Production/PRINT CHARU পরিবর্তন করা যাবে না।
+
+**বিস্তারিত Specification:** [docs/REGISTRATION_PROFILE_LINKING_PRIVATE_NOTES_ADDENDUM_v1.0_BN.md](docs/REGISTRATION_PROFILE_LINKING_PRIVATE_NOTES_ADDENDUM_v1.0_BN.md)

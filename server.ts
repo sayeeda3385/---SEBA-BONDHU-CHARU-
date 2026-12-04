@@ -53,6 +53,7 @@ import {
   replaceDatabaseState,
   type DatabaseState,
 } from './src/server/store';
+import { validateDatabaseBackupEnvelope } from './src/server/backupValidation';
 
 dotenv.config();
 
@@ -2042,15 +2043,18 @@ export function createApp() {
   app.post('/api/admin/backups/restore', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'Backup restore কেবল Super Admin করতে পারবেন।' });
     if (req.body?.confirmation !== 'RESTORE SEBA PREVIEW') return res.status(400).json({ error:'নিরাপত্তার জন্য RESTORE SEBA PREVIEW লিখে নিশ্চিত করুন।' });
-    const incoming = req.body?.backup?.state as DatabaseState | undefined;
-    if (!incoming || !Array.isArray(incoming.users) || !Array.isArray(incoming.locations) || !Array.isArray(incoming.providers) || !Array.isArray(incoming.bookings) || !Array.isArray(incoming.sessions) || !incoming.systemConfig) return res.status(400).json({ error:'Backup file-এর কাঠামো সঠিক নয়।' });
+    const backupPayload = req.body?.backup;
+    if (!validateDatabaseBackupEnvelope(backupPayload)) return res.status(400).json({ error:'Backup file-এর সংস্করণ, কাঠামো বা প্রয়োজনীয় তথ্য সঠিক নয়। সর্বশেষ Backup Download ফাইল ব্যবহার করুন।' });
+    const incoming = structuredClone(backupPayload.state);
     if (incoming.users.length > 100000 || incoming.providers.length > 100000 || incoming.bookings.length > 500000 || incoming.locations.length > 100000) return res.status(413).json({ error:'Backup file-এর রেকর্ড সীমা অতিক্রম করেছে।' });
+    // Never revive refresh sessions from an older backup: every account must sign in again after restore.
+    incoming.sessions = {};
     await backupCurrentDatabaseState('pre-restore-automatic-safety-backup');
     replaceDatabaseState(incoming);
     await flushPersistentStore();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'DATABASE_RESTORED', entity:'database', entityId:'preview', summary:'Super Admin restored a validated SEBA Preview backup after an automatic safety backup.' });
     await flushPersistentStore();
-    res.json({ ok:true, message:'Backup restore সম্পন্ন হয়েছে। Restore-এর আগের ডেটার নিরাপত্তা ব্যাকআপও তৈরি হয়েছে।' });
+    res.json({ ok:true, message:'Backup restore সম্পন্ন হয়েছে। Restore-এর আগের ডেটার নিরাপত্তা ব্যাকআপ তৈরি হয়েছে এবং নিরাপত্তার জন্য সব পুরোনো লগইন সেশন বাতিল হয়েছে। আবার লগইন করুন।' });
   });
 
   app.post('/api/ai/chat', async (req, res) => {

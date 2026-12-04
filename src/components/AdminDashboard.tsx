@@ -651,8 +651,7 @@ export function AdminDashboard({
     e.preventDefault(); if(!editingProvider)return;
     setError('');setNotice('');
     if(!providerDraft.displayName.trim()||!providerDraft.phone.trim()){setError('নাম ও মোবাইল নম্বর আবশ্যক।');return;}
-    let branches:ProviderProfile['branches']=[];
-    try{const parsed=JSON.parse(providerDraft.branches||'[]');if(!Array.isArray(parsed))throw new Error();branches=parsed;}catch{setError('শাখার তথ্য JSON আকারে সঠিকভাবে লিখুন।');return;}
+    const branches:ProviderProfile['branches']=providerBranchRows.filter(item=>item.name.trim()&&item.address.trim()&&item.locationId).map(item=>({id:item.id||`br-${crypto.randomUUID().slice(0,8)}`,name:item.name.trim(),address:item.address.trim(),locationId:item.locationId,openingHours:item.openingHours.trim(),lat:item.lat.trim()?Number(item.lat):0,lng:item.lng.trim()?Number(item.lng):0}));
     const categoryIds=providerDraft.categoryIds.split(',').map(x=>x.trim()).filter(Boolean);
     if(!categoryIds.length){setError('কমপক্ষে একটি ক্যাটাগরি নির্বাচন করুন।');return;}
     try{

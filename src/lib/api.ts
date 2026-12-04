@@ -125,7 +125,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null }) =>
+  updateMe: (body: { fullName?: string; email?: string; locationId?: string | null; mobileNumbers?: string[] }) =>
     requestJson<{ user: UserAccount }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -254,7 +254,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; lat?: number; lng?: number }
+    body: Partial<ProviderProfile> & { phone?: string; locationId?: string; lat?: number; lng?: number; additionalPhones?: string[] }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',

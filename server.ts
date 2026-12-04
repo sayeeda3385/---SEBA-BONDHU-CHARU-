@@ -2887,7 +2887,20 @@ export function createApp() {
       return res.status(400).json({ error: 'Invalid verification status.' });
     }
     provider.verificationStatus = verificationStatus;
-    provider.updatedAt = new Date().toISOString();
+    const reviewTime = new Date().toISOString();
+    provider.updatedAt = reviewTime;
+    if (verificationStatus === 'verified' || verificationStatus === 'rejected') {
+      provider.reviewedAt = reviewTime;
+      provider.reviewedByUserId = req.authUser!.userId;
+      provider.reviewedByName = req.authUser!.fullName;
+      if (verificationStatus === 'rejected') provider.reviewReason = reason || 'অনুমোদনের জন্য প্রয়োজনীয় তথ্য অসম্পূর্ণ বা যাচাইযোগ্য নয়।';
+      else delete provider.reviewReason;
+    } else {
+      delete provider.reviewedAt;
+      delete provider.reviewedByUserId;
+      delete provider.reviewedByName;
+      delete provider.reviewReason;
+    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,

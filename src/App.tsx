@@ -413,6 +413,12 @@ function MarketplaceApp() {
           </section>
         </main>
         <footer className="border-t border-[#1E4A3A] bg-[#071D15] px-4 py-6 text-center text-xs text-emerald-100/60">© ২০২৬ সেবা বন্ধু (চারু) · SEBA BONDHU (CHARU) · বাংলাদেশ স্থানীয় সেবা মার্কেটপ্লেস</footer>
+        <GeminiAssistant
+          open={aiOpen}
+          onOpenChange={setAiOpen}
+          onSelectProvider={(p) => { setShowPublicHome(false); setActiveTab('discover'); setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]); setViewMode('map'); }}
+          onGoToSupport={() => { setShowPublicHome(false); setActiveTab('support'); }}
+        />
         <AuthModal open={authModalOpen} initialMode={authInitialMode} onClose={() => setAuthModalOpen(false)} onSuccess={(user) => { setCurrentUser(user); setShowPublicHome(false); if (user.role === 'admin' || user.role === 'super_admin') loadCategories(); }} />
       </div>
     );

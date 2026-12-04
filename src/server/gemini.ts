@@ -104,13 +104,14 @@ function classifyAssistantIntent(message: string): AssistantIntent {
   const q = normalizeSearchText(message);
   // Product/help questions take precedence; the brand word "সেবা" alone
   // must never be interpreted as a request to find a service provider.
-  if (/(সফটওয়্যার|সফটওয়্যার|অ্যাপ|প্ল্যাটফর্ম|ব্যবহারবিধি|ফিচার|বৈশিষ্ট্য|ড্যাশবোর্ড|প্রোফাইল|নিবন্ধন|রেজিস্ট্রেশন|লগইন|পাসওয়ার্ড|পাসওয়ার্ড|ঠিকানা|লোকেশন|ক্যাটাগরি|কোটেশন|বুকিং|নোটিফিকেশন|নোটিশ|অভিযোগ|ম্যাপ|ম্যাপের|প্রশিক্ষণ|ট্রেনিং|জ্ঞানভান্ডার|কীভাবে ব্যবহার|how to use|software|platform|app feature|dashboard|profile|registration|login|quotation|booking|notification|complaint|map)/u.test(q)) return 'how_it_works';
+  if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
   if (/(তোমার|আপনার).*(পরিচ[য়য়]|নাম|কে).*(কাজ|সাহায্য)|পরিচ[য়য়].*কাজ|who are you.*(work|do)|introduce yourself.*(work|do)/.test(q)) return 'capabilities';
   if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit/.test(q)) return 'capabilities';
-  if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
+  if (/(সফটওয়্যার|সফটওয়্যার|অ্যাপ|প্ল্যাটফর্ম|ব্যবহারবিধি|ফিচার|বৈশিষ্ট্য|ড্যাশবোর্ড|প্রোফাইল|নিবন্ধন|রেজিস্ট্রেশন|লগইন|পাসওয়ার্ড|পাসওয়ার্ড|ঠিকানা|লোকেশন|ক্যাটাগরি|কোটেশন|বুকিং|নোটিফিকেশন|নোটিশ|অভিযোগ|ম্যাপ|ম্যাপের|প্রশিক্ষণ|ট্রেনিং|জ্ঞানভান্ডার|নিরাপত্তা|নিরাপদ|গোপনীয়তা|গোপনীয়তা|ব্যক্তিগত তথ্য|অ্যাকাউন্ট|একাউন্ট|সিকিউরিটি|privacy|security|data protection|how to use|software|platform|app feature|dashboard|profile|registration|login|quotation|booking|notification|complaint|map)/u.test(q)) return 'how_it_works';
   if (/(কিভাবে কাজ|কীভাবে কাজ|কিভাবে বুকিং|বুকিং কিভাবে|how does it work|how do i book)/.test(q)) return 'how_it_works';
   // Service-search intent requires a concrete trade, service type, or vehicle.
-  if (/(ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|ইলেকট্রিক|প্লাম্বার|প্লাম্বিং|পানির মিস্ত্রি|এসি|রেফ্রিজারেশন|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|কাঠের মিস্ত্রি|কার্পেন্টার|রং মিস্ত্রি|পেইন্টার|সিএনজি|cng|ড্রাইভার|চালক|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|বাসায়.*মিস্ত্রি|দোকানে.*মেরামত|electrician|plumber|technician|repair|carpenter|woodworker|driver)/u.test(q)) return 'service_search';
+  if (/(ইলেকট্রিশিয়ান|ইলেকট্রিশিয়ান|ইলেকট্রিক|প্লাম্বার|প্লাম্বিং|পানির মিস্ত্রি|এসি|রেফ্রিজারেশন|রেফ্রিজারেটর|মেকানিক|কাঠমিস্ত্রি|কাঠের মিস্ত্রি|কার্পেন্টার|রং মিস্ত্রি|পেইন্টার|সিএনজি|cng|ড্রাইভার|চালক|ভাড়ায় গাড়ি|ভাড়ায় গাড়ি|বাসায়.*মিস্ত্রি|দোকানে.*মেরামত|electrician|plumber|technician|repair|carpenter|woodworker|driver)/u.test(q) ||
+      (/(খুঁজছি|খুঁজে দিন|খুঁজে দাও|দরকার|লাগবে|প্রয়োজন|প্রয়োজন|চাই|need|looking for)/u.test(q) && /(সেবা|কর্মী|লোক|মিস্ত্রি|দোকান|সেবাদাতা|প্রোভাইডার|service|worker|technician|shop)/u.test(q))) return 'service_search';
   return 'other';
 }
 
@@ -148,7 +149,7 @@ function findCreatorTrainingReply(message: string, db: ReturnType<typeof getDb>)
     if (/(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(query) && /(নির্বাচন|সিলেক্ট|বাছাই|কীভাবে|কিভাবে|কোনভাবে|করব|করবো|select|choose)/u.test(query) && /(ঠিকানা|লোকেশন|এলাকা|address|location)/u.test(topic + ' ' + question + ' ' + keywords.join(' '))) score += 10;
     if (!best || score > best.score) best = { answer: entry.answer, score };
   }
-  return best && best.score >= 8 ? best.answer : null;
+  return best && best.score >= 12 ? best.answer : null;
 }
 function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';

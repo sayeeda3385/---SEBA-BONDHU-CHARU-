@@ -303,6 +303,14 @@ export function resolveProviderMapCoordinates(
     .find((location): location is BangladeshLocation => Boolean(location && location.status === 'active' &&
       location.type !== 'post_office' && isValid(location.lat, location.lng))) || null;
   const currentIsValid = isValid(provider.lat, provider.lng);
+  // Coordinates geocoded from OpenStreetMap are explicitly stored as area-level
+  // references when the exact shop/house entrance is not mapped in OSM.
+  // Honour those coordinates instead of silently replacing them with a
+  // generic Bangladesh location-catalog fallback.
+  if (provider.mapLocationSource === 'OpenStreetMap Nominatim' &&
+      provider.mapLocationPrecision === 'area' && currentIsValid) {
+    return { lat: provider.lat, lng: provider.lng, precision: 'area' };
+  }
   const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
   const providerIsDhaka = Boolean(providerDistrict &&
     /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));

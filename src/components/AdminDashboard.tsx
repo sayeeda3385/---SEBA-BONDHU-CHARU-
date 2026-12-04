@@ -18,6 +18,7 @@ import type {
 } from '../lib/types';
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
+import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 
 export type AdminSection =
   | 'overview'
@@ -30,7 +31,8 @@ export type AdminSection =
   | 'users'
   | 'complaints'
   | 'audit'
-  | 'publish';
+  | 'publish'
+  | 'private-notes';
 
 interface AdminDashboardProps {
   currentUser: UserAccount | null;
@@ -338,6 +340,7 @@ export function AdminDashboard({
               ['complaints', 'অভিযোগ'],
               ['audit', 'অডিট লগ'],
               ['publish', 'ফ্রি পাবলিশ'],
+              ...(currentUser.role === 'super_admin' ? [['private-notes', 'আমার ব্যক্তিগত নোট'] as const] : []),
             ] as const
           ).map(([id, label]) => (
             <button
@@ -418,6 +421,8 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'private-notes' && currentUser.role === 'super_admin' && <PrivateNotesWorkspace />}
 
       {section === 'categories' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

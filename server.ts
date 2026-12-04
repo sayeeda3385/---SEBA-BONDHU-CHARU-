@@ -1235,6 +1235,8 @@ export function createApp() {
       mapLng,
     } = req.body || {};
 
+    // Keep a claimed provider profile and its login account on the same primary/contact numbers.
+    const linkedAccount = provider.userId ? db.users.find((user) => user.id === provider.userId) : undefined;
     // Validate all contact numbers before changing any provider fields.
     let validatedContactPhones:string[]|null=null;
     let validatedPrimaryPhone:string|undefined;
@@ -1244,6 +1246,7 @@ export function createApp() {
         const primaryResult=normalizeBdPhone(phone);
         if(!primaryResult.valid||!primaryResult.normalized)return res.status(400).json({error:primaryResult.error||'প্রধান মোবাইল নম্বর সঠিক নয়।'});
         nextPrimary=primaryResult.normalized;
+        if(db.users.some((user)=>user.phoneNormalized===nextPrimary&&user.id!==provider.userId))return res.status(409).json({error:'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।'});
       }
       let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(provider.phoneNumbers||[]).filter(value=>value!==provider.phoneNormalized);
       if(altPhone!==undefined){
@@ -1270,6 +1273,7 @@ export function createApp() {
       provider.phoneNormalized=validatedPrimaryPhone;
       provider.phoneNumbers=validatedContactPhones;
       provider.altPhone=validatedContactPhones[1];
+      if(linkedAccount){linkedAccount.phoneNormalized=validatedPrimaryPhone;linkedAccount.phoneNumbers=validatedContactPhones;linkedAccount.updatedAt=new Date().toISOString();}
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);

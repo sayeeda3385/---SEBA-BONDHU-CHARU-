@@ -2683,10 +2683,37 @@ export function createApp() {
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
     const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
+    // Validate the complete phone update before mutating either provider or linked account.
+    const linkedUser=db.users.find(u=>u.id===p.userId);
+    let validatedPhones:string[]|null=null;
+    let validatedPrimary:string|undefined;
+    if(phone!==undefined||phoneNumbers!==undefined||altPhone!==undefined){
+      let nextPrimary=p.phoneNormalized;
+      if(phone!==undefined){
+        const primaryResult=normalizeBdPhone(String(phone));
+        if(!primaryResult.valid||!primaryResult.normalized)return res.status(400).json({error:primaryResult.error||'প্রধান মোবাইল নম্বর সঠিক নয়।'});
+        if(db.users.some(u=>u.phoneNormalized===primaryResult.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});
+        nextPrimary=primaryResult.normalized;
+      }
+      let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(p.phoneNumbers||[]).filter(value=>value!==p.phoneNormalized);
+      if(altPhone!==undefined){
+        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\\n]+/):[];
+        if(typeof altPhone==='string'&&altPhone.trim())extras.push(altPhone);
+        else extras.splice(0,1);
+        nextExtras=extras;
+      }
+      validatedPhones=normalizeContactPhones(nextPrimary,nextExtras);
+      if(!validatedPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
+      validatedPrimary=nextPrimary;
+    }
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
-    if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
-    if(phoneNumbers!==undefined||altPhone!==undefined||phone!==undefined){const normalized=normalizeContactPhones(p.phoneNormalized,phoneNumbers,altPhone);if(!normalized)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});p.phoneNumbers=normalized;p.altPhone=normalized[1];const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNumbers=normalized;}
+    if(validatedPhones&&validatedPrimary){
+      p.phoneNormalized=validatedPrimary;
+      p.phoneNumbers=validatedPhones;
+      p.altPhone=validatedPhones[1];
+      if(linkedUser){linkedUser.phoneNormalized=validatedPrimary;linkedUser.phoneNumbers=validatedPhones;}
+    }
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;if(serviceMode==='shop')p.maxTravelRadiusKm=0;else if(maxTravelRadiusKm===undefined&&p.maxTravelRadiusKm===undefined)p.maxTravelRadiusKm=12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc||loc.type==='post_office')return res.status(400).json({error:'সেবার এলাকার জন্য সঠিক লোকেশন নির্বাচন করুন; পোস্ট অফিস Map Location হিসেবে ব্যবহার করা যাবে না।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat;p.lng=loc.lng;p.mapLocationPrecision='area';}
@@ -2704,15 +2731,6 @@ export function createApp() {
          p.lat=lat;p.lng=lng;p.mapLocationPrecision='exact';
        }
      }
-    if(typeof altPhone==='string'){
-      if(!altPhone.trim())p.altPhone=undefined;
-      else{
-        const altPhoneRes=normalizeBdPhone(altPhone);
-        if(!altPhoneRes.valid||!altPhoneRes.normalized)return res.status(400).json({error:altPhoneRes.error||'বিকল্প মোবাইল নম্বর সঠিক নয়।'});
-        if(altPhoneRes.normalized===p.phoneNormalized)return res.status(400).json({error:'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।'});
-        p.altPhone=altPhoneRes.normalized;
-      }
-    }
     if(typeof profileImageUrl==='string'&&profileImageUrl.length<=950_000&&(profileImageUrl===''||/^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl)))p.profileImageUrl=profileImageUrl||undefined;
     if(bioEn!==undefined)p.bioEn=String(bioEn).slice(0,500);
     if(travelFeePolicy!==undefined)p.travelFeePolicy=String(travelFeePolicy).slice(0,300);

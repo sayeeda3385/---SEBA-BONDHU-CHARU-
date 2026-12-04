@@ -612,17 +612,33 @@ export function createApp() {
     res.json({ user: sanitizeUser(user), providerProfile });
   });
 
-  app.put('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  app.put('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
+    const { fullName, email, phoneNumbers, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
     if (typeof email === 'string') {
       user.email = email.trim() ? email.trim().slice(0, 120) : undefined;
+    }
+    if (Array.isArray(phoneNumbers)) {
+      const normalizedPhones: string[] = [];
+      for (const raw of phoneNumbers.slice(0,5)) {
+        const parsed = normalizeBdPhone(String(raw || ''));
+        if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+        if (!normalizedPhones.includes(parsed.normalized)) normalizedPhones.push(parsed.normalized);
+      }
+      if (normalizedPhones.length && normalizedPhones[0] !== user.phoneNormalized) return res.status(400).json({ error: 'প্রথম নম্বরটি আপনার বর্তমান প্রধান মোবাইল নম্বর হতে হবে।' });
+      user.phoneNumbers = normalizedPhones;
+      const linkedProvider = db.providers.find(provider => provider.userId === user.id);
+      if (linkedProvider) {
+        linkedProvider.phoneNumbers = [...normalizedPhones];
+        linkedProvider.altPhone = normalizedPhones[1];
+        linkedProvider.updatedAt = new Date().toISOString();
+      }
     }
     if (locationId === null || typeof locationId === 'string') user.locationId = locationId || null;
     for (const [key,value] of Object.entries({divisionId,districtId,upazilaId,policeStationId,cityCorporationId,unionOrAreaId,wardId})) if (value === null || typeof value === 'string') (user as any)[key] = value || null;
@@ -637,7 +653,7 @@ export function createApp() {
       user.profileImageUrl = profileImageUrl || undefined;
     }
     user.updatedAt = new Date().toISOString();
-    persistDb();
+    await persistDb();
     res.json({ user: sanitizeUser(user) });
   });
 

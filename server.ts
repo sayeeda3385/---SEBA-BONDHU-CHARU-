@@ -2266,7 +2266,8 @@ export function createApp() {
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{onst {fullName,phone,phoneNumbers,password,role}=req.body||{};
+  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{
+    const {fullName,phone,phoneNumbers,password,role}=req.body||{};
     if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
     const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
     if(!password||String(password).length<6)return res.status(400).json({error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।'});
@@ -2277,7 +2278,8 @@ export function createApp() {
     db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
     res.status(201).json({user:sanitizeUser(user)});
   });
-  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {f (req.authUser?.role !== 'super_admin') {
+  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
     const { fullName, phone, phoneNumbers, email, password, role } = req.body || {};
@@ -2847,7 +2849,8 @@ export function createApp() {
   });
 
   // Dynamic Category Builder CRUD + Safe Archive
-  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {onst {
+  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {
+    const {
       nameBn,
       nameEn,
       descriptionBn,
@@ -2978,7 +2981,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     while(cursor&&!seen.has(cursor.id)){seen.add(cursor.id);if(cursor.type==='division')divisionId=cursor.id;if(cursor.type==='district')districtId=cursor.id;if(cursor.type==='upazila')upazilaId=cursor.id;cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
     return {divisionId,districtId,upazilaId};
   };
-  app.post('/api/admin/locations',requireAdmin, async (req:AuthedRequest,res)=>{nst {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
+  app.post('/api/admin/locations',requireAdmin, async (req:AuthedRequest,res)=>{
+    const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
     const hasLat=lat!==undefined&&lat!==null&&lat!=='',hasLng=lng!==undefined&&lng!==null&&lng!=='';
     if(hasLat!==hasLng||(hasLat&&(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<20.5||Number(lat)>26.8||Number(lng)<88||Number(lng)>93)))return res.status(400).json({error:'সঠিক Latitude ও Longitude জোড়া হিসেবে দিন; অনুপস্থিত স্থানাঙ্ক অনুমান করা হবে না।'});
     if(!validLocationTypes.includes(type))return res.status(400).json({error:'সঠিক লোকেশন Entity নির্বাচন করুন।'});
@@ -2992,7 +2996,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});await persistDb();
     res.status(201).json({location:loc});
   });
-  app.put('/api/admin/locations/:id',requireAdmin, async (req:AuthedRequest,res)=>{nst db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
+  app.put('/api/admin/locations/:id',requireAdmin, async (req:AuthedRequest,res)=>{
+    const db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
     const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};const nextType=(type??loc.type) as LocationType;
     if(!validLocationTypes.includes(nextType))return res.status(400).json({error:'Invalid location type'});
     const nextParentId=parentId===undefined?loc.parentId:(parentId||null),parent=nextParentId?db.locations.find(x=>x.id===nextParentId)||null:null,expected=locationParentTypes[nextType],hierarchyChanged=nextType!==loc.type||nextParentId!==loc.parentId;
@@ -3100,6 +3105,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: 'global',
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
+    await persistDb();
     res.json({ systemConfig: db.systemConfig });
   });
 
@@ -3121,7 +3127,6 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
-    await persistDb();
     res.json({ items });
   });
 

@@ -150,18 +150,30 @@ export function ServiceMapView({
     tileLayer.on('tileload', () => setTileError(false));
     tileLayer.addTo(map);
 
+    // Every provider gets its own marker at the exact same saved coordinate.
+    // Since coincident pins visually overlap, each pin opens the full same-location
+    // directory so the user can choose the individual provider without fake offsets.
+    const samePlaceGroups = new Map<string, ProviderProfile[]>();
     mappedProviders.forEach((provider) => {
-      if (!hasMappableProviderCoordinates(provider) || duplicateCoordinateIds.has(provider.id)) return;
-      // Keep the pin on the provider's actual resolved coordinates. Never move pins apart
-      // to make overlapping records look distinct: even a small offset is a false location.
-      const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
-      const category = categories.find((item) => provider.categoryIds.includes(item.id));
+      const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
+      samePlaceGroups.set(key, [...(samePlaceGroups.get(key) || []), provider]);
+    });
+    mappedProviders.forEach((provider) => {
+      if (!hasMappableProviderCoordinates(provider)) return;
+      const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
+      const samePlace = samePlaceGroups.get(key) || [provider];
       const precision = provider.mapLocationPrecision === 'area'
         ? 'ঠিকানা অনুযায়ী এলাকার আনুমানিক অবস্থান'
         : 'প্রোভাইডারের সংরক্ষিত GPS Coordinate (ঠিকানা দিয়ে পুনরায় যাচাই প্রয়োজন)';
       const coordinate = `${provider.lat.toFixed(6)}, ${provider.lng.toFixed(6)}`;
+      const directory = samePlace.map((item) => {
+        const category = categories.find((entry) => item.categoryIds.includes(entry.id));
+        return `<div style="padding:7px 0;border-bottom:1px solid #ddd"><strong>${safePopupText(item.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')} · ${item.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'সেবাকর্মী'}<br/>${safePopupText(item.addressBn || '')}<br/><small>${safePopupText(item.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ')}</small></div>`;
+      }).join('');
+      const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
       marker.bindPopup(
-        `<strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')}<br/>${safePopupText(provider.addressBn || '')}<br/><small>${precision}<br/>সঠিক Map Coordinate: ${coordinate}</small>`
+        `<div style="max-height:260px;overflow:auto;min-width:210px"><strong>এই স্থানে ${samePlace.length}টি সেবা/প্রতিষ্ঠান</strong>${directory}<small>${precision}<br/>Map Coordinate: ${coordinate}</small></div>`,
+        { maxWidth: 300 }
       );
       marker.on('click', () => { setFocusId(provider.id); setHasUserFocused(true); });
       markers.push({ id: provider.id, marker });
@@ -246,11 +258,6 @@ export function ServiceMapView({
               <p className="text-xs text-[#A7C4B8]">ভুল পিন, 0,0 বা ডিফল্ট ঢাকা অবস্থান দেখানো হচ্ছে না। Admin-কে ঠিকানা যাচাই করে Map Location সংশোধন করতে হবে।</p>
             </div>
           )}
-          {leafletReady && providers.length > 0 && validProviders.length === 0 && (
-            <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-[#081D16]/95 border border-amber-500/50 p-3 text-xs text-amber-200">
-              একাধিক প্রতিষ্ঠান একই এলাকার আনুমানিক স্থানাঙ্কে থাকতে পারে। তালিকা থেকে প্রতিষ্ঠান নির্বাচন করে বিস্তারিত দেখুন।
-            </div>
-          )}
           {leafletReady && providers.length === 0 && !hasValidCoordinates(userCoords) && (
             <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-amber-200">
               কোনো Provider-এর অবস্থান বা আপনার GPS অবস্থান পাওয়া যায়নি।
@@ -260,7 +267,7 @@ export function ServiceMapView({
         <aside className="max-h-[440px] overflow-y-auto p-3 space-y-2">
           {providers.length ? providers.map((provider) => {
             const category = categories.find((item) => provider.categoryIds.includes(item.id));
-            const hasCoordinates = hasMappableProviderCoordinates(provider) && !duplicateCoordinateIds.has(provider.id);
+            const hasCoordinates = hasMappableProviderCoordinates(provider);
             return (
               <button
                 key={provider.id}

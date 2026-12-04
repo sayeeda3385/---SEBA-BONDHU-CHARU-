@@ -1855,6 +1855,18 @@ export function createApp() {
     const ctx = getAuthContext(req);
     const linkedBooking = bookingId ? db.bookings.find((b) => b.id === String(bookingId)) : undefined;
     const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
+    const activeReviewers = db.users.filter((user) => user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt);
+    const reviewerLoads = new Map<string, number>();
+    for (const reviewer of activeReviewers) reviewerLoads.set(reviewer.id, 0);
+    for (const existing of db.complaints) {
+      if (existing.status !== 'resolved' && existing.assignedTo && reviewerLoads.has(existing.assignedTo)) {
+        reviewerLoads.set(existing.assignedTo, (reviewerLoads.get(existing.assignedTo) || 0) + 1);
+      }
+    }
+    const assignedReviewer = [...activeReviewers].sort((a, b) =>
+      (reviewerLoads.get(a.id) || 0) - (reviewerLoads.get(b.id) || 0) ||
+      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+    )[0];
     const ticket = {
       id: `cmp-${crypto.randomUUID().slice(0, 6)}`,
       ticketNo,
@@ -1867,6 +1879,8 @@ export function createApp() {
       subject: String(subject).trim(),
       message: String(message).trim(),
       status: 'open' as const,
+      assignedTo: assignedReviewer?.id,
+      assignedToName: assignedReviewer?.fullName,
       replies: [],
       createdAt: now,
       updatedAt: now,
@@ -1920,12 +1934,32 @@ export function createApp() {
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_WORK_COMPLETION_CONFIRMED', entity: 'complaint', entityId: ticket.id, summary: 'Confirmed decision completion for ' + ticket.ticketNo + (allConfirmed ? ' by all parties' : '') });
     await persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
   });
+  app.post('/api/admin/complaints/:id/assign', requireAdmin, async (req: AuthedRequest, res) => {
+    const auth = req.authUser!;
+    if (auth.role !== 'super_admin') return res.status(403).json({ error: 'শুধু Super Admin অভিযোগের রিভিউয়ার পুনর্বণ্টন করতে পারবেন।' });
+    const db = getDb();
+    const ticket = db.complaints.find((item) => item.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
+    const reviewerId = typeof req.body?.assignedTo === 'string' ? req.body.assignedTo.trim() : '';
+    const reviewer = reviewerId ? db.users.find((user) => user.id === reviewerId && user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt) : undefined;
+    if (reviewerId && !reviewer) return res.status(400).json({ error: 'সক্রিয় Admin রিভিউয়ার নির্বাচন করুন।' });
+    ticket.assignedTo = reviewer?.id;
+    ticket.assignedToName = reviewer?.fullName;
+    ticket.updatedAt = new Date().toISOString();
+    appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_REVIEW_REASSIGNED', entity: 'complaint', entityId: ticket.id, summary: `Reassigned complaint ${ticket.ticketNo} to ${reviewer?.fullName || 'unassigned'}` });
+    await persistDb();
+    res.json({ ticket });
+  });
+
   app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
+    if (ticket.assignedTo && ticket.assignedTo !== auth.userId && auth.role !== 'super_admin') {
+      return res.status(403).json({ error: 'এই অভিযোগটি অন্য Admin-এর দায়িত্বে বরাদ্দ। Super Admin-এর মাধ্যমে দায়িত্ব পরিবর্তন করুন।' });
+    }
     const allowedStatuses: ComplaintTicket['status'][] = ['open', 'in_review', 'resolved', 'escalated'];
     const nextStatus = allowedStatuses.includes(status) ? status : ticket.status;
     const replyText = typeof message === 'string' ? message.trim().slice(0, 2000) : '';
@@ -1944,6 +1978,7 @@ export function createApp() {
     }
     ticket.status = nextStatus;
     ticket.assignedTo = auth.userId;
+    ticket.assignedToName = auth.fullName;
     ticket.updatedAt = now;
     appendAuditLog({
       actorId: auth.userId,

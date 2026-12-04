@@ -1880,7 +1880,7 @@ export function createApp() {
   });
 
 
-  app.post('/api/complaints/:id/reply', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/reply', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
@@ -1899,11 +1899,11 @@ export function createApp() {
     if (ticket.status === 'open' || ticket.status === 'resolved') ticket.status = 'in_review';
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_MESSAGE_SENT', entity: 'complaint', entityId: ticket.id, summary: 'Sent message on complaint ' + ticket.ticketNo });
-    persistDb();
+    await persistDb();
     res.json({ ticket });
   });
 
-  app.post('/api/complaints/:id/complete', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/complete', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!; const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
@@ -1921,9 +1921,9 @@ export function createApp() {
     ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: allConfirmed ? 'সংশ্লিষ্ট উভয় পক্ষ কাজ সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন।' : 'আমি সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন হয়েছে বলে নিশ্চিত করছি। অপর পক্ষের নিশ্চিতকরণ অপেক্ষমাণ।', timestamp: now });
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_WORK_COMPLETION_CONFIRMED', entity: 'complaint', entityId: ticket.id, summary: 'Confirmed decision completion for ' + ticket.ticketNo + (allConfirmed ? ' by all parties' : '') });
-    persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
+    await persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
   });
-  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { message, status } = req.body || {};
     const db = getDb();
@@ -1957,7 +1957,7 @@ export function createApp() {
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} to ${nextStatus}`,
     });
-    persistDb();
+    await persistDb();
     res.json({ ticket });
   });
 
@@ -1979,13 +1979,13 @@ export function createApp() {
     res.json({ items:visible, unreadCount:visible.filter(item=>!item.read).length });
   });
 
-  app.post('/api/admin/notifications/read', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/notifications/read', requireAdmin, async (req: AuthedRequest, res) => {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id: unknown)=>typeof id==='string').slice(0,200) : [];
     const db = getDb();
     const current = new Set(db.systemConfig.adminNotificationReadIds || []);
     ids.forEach((id:string)=>current.add(id));
     db.systemConfig.adminNotificationReadIds = [...current].slice(-1000);
-    persistDb();
+    await persistDb();
     res.json({ ok:true });
   });
 

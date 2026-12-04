@@ -1336,3 +1336,134 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - [ ] Invalid/Unknown Coordinate হলে ভুল Marker না দেখিয়ে Missing Location সতর্কতা দেখায়।
 - [ ] Leaflet/OSM Tile, Zoom, Pan, Fullscreen, Attribution ও Mobile Map পরীক্ষা সফল।
 - [ ] কোনো Verified CNG Driver Database-এ না থাকলে AI স্পষ্টভাবে “পাওয়া যায়নি” জানায়; Fake Result নয়।
+
+---
+
+## ৩২. Master Requirements Update — ২০২৬-১১-১৫ থেকে ২০২৬-১২-০৪
+
+এই অংশে ২০২৬-১১-১৫ থেকে ২০২৬-১২-০৪ পর্যন্ত কথোপকথন/প্রকল্প-রেকর্ড থেকে উদ্ধারযোগ্য SEBA BONDHU CHARU চাহিদা, সাম্প্রতিক সিদ্ধান্ত এবং বাস্তবায়ন-অবস্থা একত্র করা হলো। আগের Master Requirements-এর কোনো শর্ত বাতিল নয়; এই অংশটি সংযোজন হিসেবে গণ্য হবে।
+
+### ৩২.১ ঐতিহাসিক রেকর্ডের নির্ভুলতা
+
+- ২০২৬-১১-১৫ থেকে ২০২৬-১১-২৯ সময়ের সম্পূর্ণ তারিখভিত্তিক কথোপকথন/চাহিদা-তালিকা বর্তমানে উদ্ধারযোগ্য নয়। এই সময়ের জন্য অনুমানভিত্তিক কোনো চাহিদাকে ব্যবহারকারীর নিশ্চিত পুরোনো নির্দেশ হিসেবে চিহ্নিত করা যাবে না।
+- ২০২৬-১১-৩০ থেকে ২০২৬-১২-০৪ পর্যন্ত নিচে উল্লেখিত বিষয়গুলো সাম্প্রতিক প্রকল্প-রেকর্ডে পাওয়া চাহিদা/সিদ্ধান্তের সারাংশ।
+- ২০২৬-১১-১৫-এর আগের PRINT CHARU বা অন্য CHARU AI Agent প্রকল্পের শর্ত SEBA BONDHU CHARU-এর Requirements হিসেবে কপি করা যাবে না।
+- কোনো ফিচার README-তে Requirement হিসেবে লেখা থাকলেই সেটি Implemented বা Tested বলে গণ্য হবে না। প্রতিটি ফিচারের অবস্থা Code / CI / Render Live / Device Tested—এই পৃথক প্রমাণে নির্ধারণ করতে হবে।
+
+### ৩২.২ ২০২৬-১১-৩০ — Marketplace, Location, Map ও Booking Requirements
+
+- বাংলাদেশভিত্তিক Home Service ও Shop Service Marketplace: গ্রাহক সেবা ও এলাকা অনুযায়ী Worker/Shop/Provider খুঁজবেন; Provider Profile-এ ছবি, Call, Quote, Service Mode, Skills, Price ও Schedule থাকবে।
+- Customer Registration এবং Admin-এর Worker/Shop Create/Edit Form-এ একই ধারাবাহিক Location Cascade বাধ্যতামূলক: Division → District → Upazila/Thana/City Corporation → Union/Municipality/Ward → Village → Detailed Address। Parent নির্বাচন না হওয়া পর্যন্ত Child Selector ফাঁকা/Disabled থাকবে; Parent পরিবর্তনে অসামঞ্জস্যপূর্ণ Child Value Reset হবে।
+- অপ্রয়োজনীয় Combined Area Selector বা Customer Registration-এ অনুরোধবিহীন Post Office Field যোগ করা যাবে না। Saved Location Hierarchy-র প্রতিটি Field সঠিকভাবে Parse, Validate, Save ও Edit করতে হবে।
+- Location Search-এ Parent এবং Child Location Name/Type/Code দিয়ে খোঁজার সুবিধা এবং পুরোনো Location-এর সব Field Edit করতে হবে।
+- Map হবে পূর্ণ Interactive OpenStreetMap/Leaflet ভিত্তিক; Zoom, Pan, Fullscreen, Attribution, Provider Marker, Worker/Shop পার্থক্য, Result List↔Marker Sync, GPS ও Saved Address-based Geocoding সমর্থন করতে হবে।
+- Provider GPS বন্ধ বা Coordinate অনুপস্থিত থাকলে নির্ভরযোগ্য Saved Address/Location Hierarchy থেকে Area-level অবস্থান নির্ধারণের চেষ্টা করতে হবে এবং আনুমানিক অবস্থানকে Exact GPS হিসেবে দেখানো যাবে না। Geocoding ব্যর্থ হলে 0,0 বা ভুল Default Coordinate নয়; Location Missing/Correction দেখাতে হবে।
+- Booking, Quotation ও Work Progress পরস্পর সংযুক্ত থাকবে। Quotation-এ একাধিক স্বতন্ত্র Line Item যোগ/অপসারণ, প্রতিটি Item-এর পরিমাণ/একক/দর/মোট, Subtotal ও Grand Total, Revision, PDF Download ও Print থাকতে হবে।
+- AC & Refrigeration-সহ Category-তে Icon-এর পরিবর্তে/সঙ্গে Category Image Upload, Preview, Replace ও Remove সুবিধা থাকতে হবে।
+
+### ৩২.৩ ২০২৬-১২-০১ — Preview Release ও Data Safety
+
+- কাজের একমাত্র লক্ষ্য Repository: `sayeeda3385/---SEBA-BONDHU-CHARU-`; নির্ধারিত Preview Branch: `fix/preview-map-category-booking-security-audit-2026-12-01`।
+- Preview URL: https://seba-bondhu-charu-preview.onrender.com।
+- Production, Production Database, PRINT CHARU এবং অন্য Preview Environment-এ কোনো পরিবর্তন করা যাবে না।
+- Preview-তে বিদ্যমান User, Provider, Worker, Shop, Booking, Quotation, Location ও অন্যান্য Data অক্ষত রাখতে হবে। Destructive Migration/Restore/Seed/Reset-এর আগে স্পষ্ট অনুমোদন ও Recovery Backup আবশ্যক।
+- GitHub Commit, CI Success, Render Deploy Live এবং Browser/Android Device Acceptance—চারটি আলাদা Release Evidence হিসেবে রিপোর্ট করতে হবে।
+
+### ৩২.৪ ২০২৬-১২-০২ — Admin Control ও Workflow Requirements
+
+- Module Management: কোন Module চালু/বন্ধ থাকবে এবং কোন Role কী Permission পাবে—UI ও Server/API উভয় স্তরে Enforce করতে হবে।
+- Notification Centre: নতুন Booking, Message, Complaint, Review ও প্রয়োজনীয় Workflow Event-এর Notification/Inbox।
+- Backup & Restore: Super Admin-নিয়ন্ত্রিত নিরাপদ Export/Backup/Restore; Restore-এর আগে Safety Backup; Format/Version/Required Collection/Unique ID/Role/Super Admin/Location/Provider/AI Config/Permission Validation; Restore-এর পরে পুরোনো Session বাতিল করে পুনরায় Login।
+- Branch Editor: JSON না লিখে Form-এ Branch/Staff/Address/Hours/Location/Coordinates যোগ ও সম্পাদনা; Server-side Validation ও সীমা প্রয়োগ।
+- AI Management: Gemini Configuration, Key Configured Status (Secret প্রকাশ নয়), Model/Fallback, Usage/Budget, Enable/Disable, Creator Knowledge Base ও Test। Super Admin-only পরিবর্তন Server-side-এও রক্ষা করতে হবে।
+- Booking Workflow: Booking গ্রহণ/প্রত্যাখ্যান, Quotation, Work Progress, Status ও Notification।
+- Pending Review Inbox-এ Pending Provider/Shop/Worker সঠিকভাবে দৃশ্যমান হবে। Reviewer Assignment, Approve/Reject/Return/Verification এবং Review History থাকবে।
+- Admin/Creator-এর অনুমোদিত Role অনুযায়ী Customer, Worker, Person, Shop ও Provider-এর সম্পূর্ণ Profile Edit/Status Management করতে হবে; Unauthorized User অন্যের Profile পরিবর্তন করতে পারবেন না।
+- Creator/Super Admin-এর জন্য আধুনিক, Mobile-friendly Admin Control Center এবং স্পষ্ট Action Button—View/Edit/Activate/Deactivate/Archive/Restore।
+- Provider/Worker/Shop-এর Unique Visible ID, Duplicate Mobile Prevention এবং Location ID Validation বজায় রাখতে হবে।
+- Notification, Review ও Booking-এর গুরুত্বপূর্ণ Action Audit Log-এ Actor, Target, Action, Timestamp ও Result-সহ সংরক্ষণ করতে হবে।
+
+### ৩২.৫ ২০২৬-১২-০৩ — Support, AI Search ও Quality Requirements
+
+- “যোগাযোগ ও সহায়তা” পেজ থেকে ব্যবহারকারী Creator/Software Support-এর সঙ্গে সরাসরি Phone Call ও WhatsApp-এ যোগাযোগ করতে পারবেন; Creator-এর ছবি, পরিচিতি ও প্রয়োজনীয় যোগাযোগের তথ্য প্রদর্শিত হবে।
+- Support Page-এ Technical Issue/Update Request জমা, Ticket Lookup এবং Reply Workflow থাকলে তা নিরাপদে Role-protected করতে হবে।
+- AI Assistant-এর পরিচয় হবে “সেবা বন্ধু (চারু) সহকারী”; বাংলা/ইংরেজি প্রশ্ন বোঝা, প্রাসঙ্গিক Knowledge Base ব্যবহার, বাস্তব Provider Directory Search এবং Service/Location Intent শনাক্ত করতে হবে।
+- CNG/সিএনজি/Driver/চালকসহ বাংলা, ইংরেজি ও Banglish Service Query-তে Category/Name/Skills/Bio-তে অনুসন্ধান করতে হবে। এলাকা না দিলে উপযুক্ত বিস্তৃত Directory Search; এলাকা দিলে Location Scope প্রয়োগ হবে।
+- AI কেবল বাস্তব Database-এর তথ্য দেখাবে; Provider না থাকলে স্পষ্টভাবে “পাওয়া যায়নি” জানাবে, কোনো কাল্পনিক Provider/Driver/Map Pin তৈরি করবে না।
+- AI Search Result থেকে Provider নির্বাচন করলে সংশ্লিষ্ট Provider Profile ও Map Marker Focus করতে হবে।
+- Gemini Key অনুপস্থিত হলে নির্দিষ্ট Configuration Error/Setup Guidance দেখাতে হবে; Secret Key কখনো Client/UI/Log-এ প্রকাশ করা যাবে না।
+- Fuzzy FAQ Match দিয়ে প্রশ্নের সঙ্গে সম্পর্কহীন canned Answer সরাসরি ফেরত দেওয়া যাবে না; প্রাসঙ্গিক FAQ/Knowledge-কে AI Context হিসেবে ব্যবহার করতে হবে।
+- সব Page, Route, Modal, Form, Button, API, Session, Role Permission, Data Persistence ও Regression Test-এর জন্য Evidence-সহ QA করতে হবে। শুধু Build Success-কে Full QA বলা যাবে না।
+
+### ৩২.৬ ২০২৬-১২-০৪ — Landing Page, App Home ও Brand Logo Image Management
+
+**ধারণাগত পার্থক্য**
+- Public Landing Page Banner: Login-এর আগে Public Landing Page-এ প্রদর্শিত বড় Banner Image।
+- Logged-in App Homepage Banner: Login-এর পরে App Home Screen-এ প্রদর্শিত বড় Banner Image।
+- App Brand Logo: অ্যাপের পরিচিতিমূলক Logo; Banner Image থেকে স্বতন্ত্র Asset/Setting।
+- Public Landing Page ও Logged-in Homepage-এ একই Banner Image প্রদর্শনের সিদ্ধান্ত থাকবে; তবে দুই স্থানে পৃথক Control/Action থাকবে। উভয় Control একই Shared Banner Setting-এ Save করবে, ফলে যেকোনো এক জায়গা থেকে পরিবর্তন করলে দুই পেজেই একই নতুন ছবি দেখা যাবে।
+- App Brand Logo সম্পূর্ণ পৃথক Setting/Asset হবে; Banner পরিবর্তনে Logo বদলাবে না এবং Logo পরিবর্তনে Banner বদলাবে না।
+
+**প্রয়োজনীয় UI Control**
+- Public Landing Page Image Control: Current Preview, Choose/Change Image, Camera, Save এবং Reset/Default Action।
+- Logged-in Homepage Image Control: Current Preview, Choose/Change Image, Camera, Save এবং Reset/Default Action।
+- App Brand Logo Control: Edit/Change, Choose from Gallery/File Manager, Camera, Preview, Save এবং Delete/Restore Default Action।
+- প্রতিটি Control-এর Label, Preview ও Success/Error Message স্পষ্ট বাংলা ভাষায় থাকবে; Mobile Screen-এ Button/Preview কাটা যাবে না।
+- Creator/Super Admin ছাড়া অন্য Role এই Global Brand Asset পরিবর্তন করতে পারবেন না; Server-side Authorization বাধ্যতামূলক।
+
+**Image Upload ও Processing**
+- Supported Original Formats: JPG/JPEG, PNG, WEBP এবং HEIC।
+- Original Image-এর সর্বোচ্চ Upload Size: ১২ MB। এর বেশি হলে Upload-এর আগে স্পষ্ট Validation Message দিতে হবে।
+- File Manager/Gallery Picker এবং Camera Capture—দুই পথই Mobile-এ সমর্থিত হতে হবে।
+- Banner Image Upload-এর আগে স্বয়ংক্রিয়ভাবে Screen-fit Banner Output তৈরি করতে হবে; Target Maximum Width ১৬০০px, Aspect Ratio/Composition বজায় রেখে উপযুক্ত Crop/Resize ও Compression করতে হবে।
+- Original ও Processed Image-এর Format/MIME Type যাচাই, Decode Failure, Unsupported HEIC Decoder, Permission Denial, Empty File, Network/Storage Error এবং Retry Handle করতে হবে।
+- Logo-এর জন্য Banner-এর ১৬০০px Crop Rule অন্ধভাবে প্রয়োগ করা যাবে না; Logo-এর Aspect Ratio/Transparency বজায় রেখে আলাদা Optimized Output তৈরি করতে হবে।
+- Save সম্পন্ন না হওয়া পর্যন্ত পুরোনো Live Image/Logo অক্ষত থাকবে; সফল Save-এর পর Public Landing ও Logged-in Homepage-এর Shared Banner একই নতুন Asset ব্যবহার করবে।
+- Delete করলে App Logo-এর ক্ষেত্রে নিরাপদ Default Logo/Placeholder Restore হবে; Broken Image বা ফাঁকা Branding রাখা যাবে না।
+- Asset Update-এর পরে Cache/Preview Refresh এবং Public/Authenticated View-এ একই Version প্রদর্শন নিশ্চিত করতে হবে।
+- Upload Security: MIME/Extension/Actual Decode Validation, Size Limit, Authorization, Safe Storage Path এবং Untrusted File Handling আবশ্যক।
+
+**বাস্তব Acceptance Test**
+- [ ] Landing Page Control থেকে ছবি Save করলে Public Landing ও Logged-in Homepage—দুই জায়গাতেই একই ছবি দেখা যায়।
+- [ ] Homepage Control থেকে ছবি Save করলেও Public Landing ও Logged-in Homepage—দুই জায়গাতেই একই ছবি দেখা যায়।
+- [ ] App Logo Edit/Save করলে শুধু Logo বদলায়; Banner অপরিবর্তিত থাকে।
+- [ ] App Logo Delete করলে Default Logo/Placeholder নিরাপদে ফিরে আসে।
+- [ ] Android File Manager/Gallery থেকে JPG, PNG, WEBP এবং সমর্থিত HEIC নির্বাচন ও Save সফল।
+- [ ] Android Camera দিয়ে ছবি তুলে Preview ও Save সফল।
+- [ ] ১২ MB-এর বেশি File Reject হয়; ১২ MB বা কম বৈধ File Processing হয়।
+- [ ] Banner ১৬০০px Target-এ Fit/Crop/Resize হয় এবং Mobile/Desktop-এ বিকৃত বা কাটা না গিয়ে সঠিকভাবে প্রদর্শিত হয়।
+- [ ] Invalid MIME, Corrupt File, Permission Denial, HEIC Decode Failure ও Storage Failure-এ স্পষ্ট Error/Retry দেখা যায়।
+- [ ] Unauthorized Role Image/Logo পরিবর্তন করতে পারে না।
+- [ ] Save/Reload/Logout/Login-এর পর একই Saved Asset থাকে; Cache পুরোনো Asset দেখায় না।
+
+### ৩২.৭ ২০২৬-১২-০৪ Image Controls-এর বাস্তবায়ন রেকর্ড
+
+- Source Change: `src/components/AdminDashboard.tsx`-এ Landing Page ও Logged-in Homepage-এর জন্য পৃথক Label/Picker Panel যুক্ত হয়েছে; উভয়টি একই `sysConfig.heroImageUrl` Shared Setting ব্যবহার করে।
+- App Brand Logo-এর পৃথক Control `sysConfig.appLogoUrl` ব্যবহার করে; Edit/Save/Delete/Default Reset Workflow পৃথক রাখা হয়েছে।
+- Creator Portrait Picker-ও আলাদা Label/Control হিসেবে রাখা হয়েছে।
+- Commit: `deb97c207ff3a47fee5e6cb14831a1929ed6ff3a`
+- Commit Message: `Add separate landing, homepage and app logo image controls`
+- Render Deploy ID: `dep-dc92ns0m7kps73fehu90`
+- Render Deploy Status: `live` (২০২৬-১২-০৪, 02:57:49 UTC-তে Finished)।
+- GitHub Actions Run: `47255453892` — Success; TypeScript, Unit Tests ও Production Build সফল।
+- Preview URL: https://seba-bondhu-charu-preview.onrender.com।
+- এই Source/CI/Render Evidence দিয়ে Controls যুক্ত ও Preview Deploy Live প্রমাণিত; কিন্তু Android-এর বাস্তব File Manager/Camera/HEIC Device Acceptance Test সম্পন্ন হয়েছে—এমন প্রমাণ নয়। সেই পরীক্ষাগুলো Release QA Checklist-এ Pending থাকবে।
+
+### ৩২.৮ Historical Requirement Register — তারিখভিত্তিক সারাংশ
+
+| সময়/তারিখ | উদ্ধারযোগ্য চাহিদা/সিদ্ধান্ত | প্রমাণের সীমা |
+|---|---|---|
+| ২০২৬-১১-১৫–২০২৬-১১-২৯ | পূর্ণ SEBA-নির্দিষ্ট তারিখভিত্তিক রেকর্ড উদ্ধার হয়নি | অনুমান করে Requirement Backdate করা যাবে না |
+| ২০২৬-১১-৩০ | Marketplace, Location Cascade, Map, Booking/Quotation, Persistent Data ও Preview Safety-এর চাহিদা | বিস্তারিত Acceptance Criteria এই README-র পূর্ববর্তী Sections ও §৩২.২-এ সংরক্ষিত |
+| ২০২৬-১২-০১ | নির্দিষ্ট Preview Repository/Branch-এ কাজ; Production ও PRINT CHARU অপরিবর্তিত রাখা | প্রতিটি Release-এ Commit/CI/Render Evidence আলাদা যাচাই করতে হবে |
+| ২০২৬-১২-০২ | Module Management, Notification Centre, Backup & Restore, Branch Editor, AI Management, Booking Workflow, Pending Review ও Profile CRUD | Live Data ও Role-based End-to-End Acceptance প্রয়োজন |
+| ২০২৬-১২-০৩ | Creator Contact/Support, AI Service Search, Map Location Accuracy এবং Gap Audit | Source-level/CI Evidence ও Device Acceptance আলাদা |
+| ২০২৬-১২-০৪ | Landing/Home Banner ও App Logo-এর পৃথক Control, Gallery/File Manager, Camera, Format/Size/Resize Requirements | Commit/CI/Render Live নিশ্চিত; Android Device Acceptance Pending |
+
+### ৩২.৯ Release Status & Pending Acceptance
+
+- Image Controls-এর Source Commit, GitHub Actions Success এবং Render Deploy Live—যাচাইকৃত।
+- Android Camera, Gallery/File Manager, HEIC Decode, ১২ MB Boundary, Image Crop/Resize Quality, Cache Refresh ও বিভিন্ন Screen Size-এ বাস্তব প্রদর্শন Device-level Test না হওয়া পর্যন্ত Pending থাকবে।
+- Pending Review, Admin CRUD, Location Cascade, Interactive Map, Session Persistence, Quotation PDF/Print, Multiple Contact Number, Support Ticket ও AI Directory Search—প্রতিটি Workflow-এর Live Preview/Role-based Test Evidence আলাদাভাবে সংগ্রহ করতে হবে।
+- ২০২৬-১২-০৩ Gap Audit-এ চিহ্নিত TypeScript/Runtime/Map/Persistence/Mobile QA Gap পরবর্তী CI ও Source Evidence দিয়ে সমাধান প্রমাণিত না হওয়া পর্যন্ত Open/Pending হিসেবে বিবেচিত হবে; পুরোনো Audit Status-কে নতুন সফল CI-এর সঙ্গে গুলিয়ে ফেলা যাবে না।
+- Final Release Complete ঘোষণা করার আগে এই README-র প্রতিটি Acceptance Checklist-এর Pass/Fail/Pending Status, Test Date, Commit SHA এবং সংশ্লিষ্ট Evidence আপডেট করতে হবে।

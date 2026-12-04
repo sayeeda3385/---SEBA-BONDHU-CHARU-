@@ -69,7 +69,7 @@ function MarketplaceApp() {
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [heroImageUrl, setHeroImageUrl] = useState('');
-  const [siteConfig, setSiteConfig] = useState<{creatorName:string;creatorTitle:string;creatorPhone:string;creatorAddress:string;creatorPhotoUrl:string;appLogoUrl:string}>({creatorName:'এস এম মফিজুর রহমান',creatorTitle:'সফটওয়্যার স্থপতি ও ক্রিয়েটর',creatorPhone:'০১৮১৬৮৮৩৩৮৫',creatorAddress:'নয়াহাট, পটিয়া, চট্টগ্রাম',creatorPhotoUrl:'',appLogoUrl:'/assets/aistudio/Charu_Logo_bb9943f1.jpeg'});
+  const [siteConfig, setSiteConfig] = useState<{creatorName:string;creatorTitle:string;creatorPhone:string;creatorPhones:string[];creatorAddress:string;creatorPhotoUrl:string;appLogoUrl:string}>({creatorName:'এস এম মফিজুর রহমান',creatorTitle:'সফটওয়্যার স্থপতি ও ক্রিয়েটর',creatorPhone:'০১৮১৬৮৮৩৩৮৫',creatorPhones:['০১৮১৬৮৮৩৩৮৫'],creatorAddress:'নয়াহাট, পটিয়া, চট্টগ্রাম',creatorPhotoUrl:'',appLogoUrl:'/assets/aistudio/Charu_Logo_bb9943f1.jpeg'});
   const [badgeImgFailed, setBadgeImgFailed] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);

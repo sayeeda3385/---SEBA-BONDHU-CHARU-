@@ -916,23 +916,23 @@ export function AdminDashboard({
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <HeroBannerImagePicker
                   title="১. পাবলিক ল্যান্ডিং পেজের ছবি"
-                  description="এই ছবিটিই লগইনের পরের অ্যাপ হোমপেজেও দেখা যাবে। এখানে পরিবর্তন করলে দুই জায়গাতেই একসঙ্গে পরিবর্তন হবে।"
+                  description="লগইন বা নিবন্ধনের আগে যে পাবলিক পরিচিতি পেজ দেখা যায়, শুধু সেই পেজের ছবি পরিবর্তন হবে।"
                   saveLabel="ল্যান্ডিং পেজের ছবি সংরক্ষণ করুন"
                   resetLabel="ল্যান্ডিং পেজের ডিফল্ট ছবি ফিরিয়ে আনুন"
                   previewAlt="পাবলিক ল্যান্ডিং পেজের ছবির প্রিভিউ"
-                  value={sysConfig.heroImageUrl || ''}
-                  onSave={async (heroImageUrl) => { const res = await api.adminUpdateSettings({ heroImageUrl }); setSysConfig(res.systemConfig); setNotice('পাবলিক ল্যান্ডিং ও লগইন-পরবর্তী হোমপেজের ছবি সংরক্ষিত হয়েছে।'); setError(''); }}
-                  onReset={async () => { const res = await api.adminUpdateSettings({ heroImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
+                  value={sysConfig.publicLandingImageUrl || sysConfig.heroImageUrl || ''}
+                  onSave={async (publicLandingImageUrl) => { const res = await api.adminUpdateSettings({ publicLandingImageUrl }); setSysConfig(res.systemConfig); setNotice('পাবলিক ল্যান্ডিং পেজের ছবি আলাদাভাবে সংরক্ষিত হয়েছে।'); setError(''); }}
+                  onReset={async () => { const res = await api.adminUpdateSettings({ publicLandingImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('পাবলিক ল্যান্ডিং পেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
                 />
                 <HeroBannerImagePicker
                   title="২. লগইনের পরের অ্যাপ হোমপেজের ছবি"
-                  description="এটি একই শেয়ার করা ব্যানার। এই কন্ট্রোল থেকেও পরিবর্তন করলে পাবলিক ল্যান্ডিং পেজের ছবিও একই সঙ্গে বদলাবে।"
+                  description="লগইন করার পর মূল সার্ভিস অ্যাপের হোমপেজে শুধু এই ছবিটি দেখা যাবে। পাবলিক ল্যান্ডিং পেজের ছবি অপরিবর্তিত থাকবে।"
                   saveLabel="অ্যাপ হোমপেজের ছবি সংরক্ষণ করুন"
                   resetLabel="অ্যাপ হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনুন"
                   previewAlt="লগইন-পরবর্তী অ্যাপ হোমপেজের ছবির প্রিভিউ"
-                  value={sysConfig.heroImageUrl || ''}
-                  onSave={async (heroImageUrl) => { const res = await api.adminUpdateSettings({ heroImageUrl }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও লগইন-পরবর্তী হোমপেজের একই ছবি সংরক্ষিত হয়েছে।'); setError(''); }}
-                  onReset={async () => { const res = await api.adminUpdateSettings({ heroImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('ল্যান্ডিং ও হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
+                  value={sysConfig.appHomeImageUrl || sysConfig.heroImageUrl || ''}
+                  onSave={async (appHomeImageUrl) => { const res = await api.adminUpdateSettings({ appHomeImageUrl }); setSysConfig(res.systemConfig); setNotice('লগইন-পরবর্তী অ্যাপ হোমপেজের ছবি আলাদাভাবে সংরক্ষিত হয়েছে।'); setError(''); }}
+                  onReset={async () => { const res = await api.adminUpdateSettings({ appHomeImageUrl: '' }); setSysConfig(res.systemConfig); setNotice('লগইন-পরবর্তী অ্যাপ হোমপেজের ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে।'); setError(''); }}
                 />
               </div>
             </div>

@@ -134,7 +134,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
     : pathName.startsWith('/api/admin/backups') ? 'backup'
     : pathName.startsWith('/api/admin/ai') ? 'ai'
     : 'overview';
-  if (db.systemConfig.moduleEnabled?.[moduleForPath] === false) return res.status(403).json({ error: 'এই মডিউলটি বর্তমানে Super Admin দ্বারা বন্ধ রাখা হয়েছে।' });
+  if (db.systemConfig.moduleEnabled?.[moduleForPath] === false && ctx.role !== 'super_admin') return res.status(403).json({ error: 'এই মডিউলটি বর্তমানে Super Admin দ্বারা বন্ধ রাখা হয়েছে।' });
   const allowedModules = db.systemConfig.roleModulePermissions?.[ctx.role];
   if (Array.isArray(allowedModules) && !allowedModules.includes(moduleForPath) && ctx.role !== 'super_admin') {
     return res.status(403).json({ error: 'এই মডিউল ব্যবহারের অনুমতি আপনার নেই।' });

@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { ComplaintTicket, UserAccount } from '../lib/types';
 
-type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string };
+type PublicCreatorConfig = { creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorPhones?: string[]; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string };
 export function SupportCenter({ currentUser, siteConfig }: { currentUser: UserAccount | null; siteConfig?: PublicCreatorConfig }) {
   const creator = { creatorName: 'এস এম মফিজুর রহমান', creatorTitle: 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: '০১৮১৬৮৮৩৩৮৫', creatorAddress: 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: '', appLogoUrl: '/assets/aistudio/Charu_Logo_bb9943f1.jpeg', ...(siteConfig || {}) };
-  const rawCreatorPhone = creator.creatorPhone.replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit))).replace(/[^0-9]/g, '');
-  const creatorContactPhone = rawCreatorPhone.startsWith('880') ? rawCreatorPhone : rawCreatorPhone.startsWith('0') ? '880' + rawCreatorPhone.slice(1) : '880' + rawCreatorPhone;
+  const creatorContactPhones = [...new Set((creator.creatorPhones?.length ? creator.creatorPhones : [creator.creatorPhone])
+    .map((phone) => phone.replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit))).replace(/[^0-9]/g, ''))
+    .filter(Boolean)
+    .map((phone) => phone.startsWith('880') ? phone : phone.startsWith('0') ? '880' + phone.slice(1) : '880' + phone))];
   const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.phoneNormalized || '');
   const [subject, setSubject] = useState('');
@@ -70,7 +72,7 @@ export function SupportCenter({ currentUser, siteConfig }: { currentUser: UserAc
     <div className="space-y-6">
       <section className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 flex flex-col sm:flex-row gap-4 items-center">
         {creator.creatorPhotoUrl ? <img src={creator.creatorPhotoUrl} alt={creator.creatorName} className="h-28 w-28 rounded-2xl object-cover" /> : <div aria-label="ক্রিয়েটরের ছবি এখনো যোগ করা হয়নি" className="h-28 w-28 rounded-2xl border border-emerald-500/30 bg-emerald-950/50 flex items-center justify-center text-3xl font-black text-emerald-200">ম</div>}
-        <div className="flex-1 space-y-2"><h2 className="text-xl font-black text-white">{creator.creatorName}</h2><p className="text-sm text-emerald-200">{creator.creatorTitle}</p><p className="text-sm text-[#C7DFD4]">ঠিকানা: {creator.creatorAddress} · মোবাইল: {creator.creatorPhone}</p><p className="text-xs text-[#C7DFD4]">কারিগরি সমস্যা, আপডেট ও ব্যবহারবিধির জন্য সরাসরি যোগাযোগ করুন।</p><div className="flex flex-wrap gap-2"><a href={"tel:+" + creatorContactPhone} className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-[#05241B]">সরাসরি কল দিন</a><a href={"https://wa.me/" + creatorContactPhone + "?text=" + encodeURIComponent("আসসালামু আলাইকুম, সেবা বন্ধু চারু সফটওয়্যার বিষয়ে সহায়তা চাই।")} target="_blank" rel="noreferrer" className="rounded-xl bg-[#20B96B] px-4 py-3 text-sm font-bold text-white">হোয়াটসঅ্যাপে চ্যাট করুন</a></div></div>
+        <div className="flex-1 space-y-2"><h2 className="text-xl font-black text-white">{creator.creatorName}</h2><p className="text-sm text-emerald-200">{creator.creatorTitle}</p><p className="text-sm text-[#C7DFD4]">ঠিকানা: {creator.creatorAddress}</p><p className="text-xs text-[#C7DFD4]">কারিগরি সমস্যা, আপডেট ও ব্যবহারবিধির জন্য নিচের যেকোনো নম্বরে সরাসরি যোগাযোগ করুন।</p><div className="space-y-2">{creatorContactPhones.map((contactPhone, index) => <div key={contactPhone} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#235643] bg-[#081D16] p-2"><span className="min-w-0 flex-1 text-xs font-mono text-[#C7DFD4]">+{contactPhone}</span><a href={"tel:+" + contactPhone} className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-[#05241B]">কল করুন {index + 1}</a><a href={"https://wa.me/" + contactPhone + "?text=" + encodeURIComponent("আসসালামু আলাইকুম, সেবা বন্ধু চারু সফটওয়্যার বিষয়ে সহায়তা চাই।")} target="_blank" rel="noreferrer" className="rounded-lg bg-[#20B96B] px-3 py-2 text-xs font-bold text-white">WhatsApp</a></div>)}</div></div>
         <img src={creator.appLogoUrl} alt="অ্যাপ লোগো" className="h-14 w-14 rounded-xl object-cover" />
       </section>
       <section className="rounded-2xl border border-[#1E4A3A] bg-[#0D261D] p-5 space-y-4">

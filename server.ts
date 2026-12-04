@@ -1352,7 +1352,7 @@ export function createApp() {
     res.json({ provider });
   });
 
-  app.delete('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.delete('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = db.providers.findIndex((p) => p.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Provider not found.' });
@@ -1380,6 +1380,7 @@ export function createApp() {
       entityId: provider.id,
       summary: `Removed ${provider.entityKind} ${provider.displayName}`,
     });
+    await persistDb();
     res.json({ ok: true, deletedId: provider.id });
   });
 
@@ -1609,7 +1610,7 @@ export function createApp() {
     res.json({ booking });
   });
 
-  app.post('/api/bookings/:id/review', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/bookings/:id/review', requireAuth, async (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { rating, comment } = req.body || {};
     const db = getDb();
@@ -1664,6 +1665,7 @@ export function createApp() {
       summary: `Submitted ${review.rating}★ review for provider ${booking.providerName} (booking ${booking.id})`,
     });
 
+    await persistDb();
     res.status(201).json({ review, provider: provider || null });
   });
 
@@ -2080,7 +2082,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found.' });
@@ -2092,10 +2094,11 @@ export function createApp() {
     else delete target.archivedAt;
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:archived?'USER_ARCHIVED':'USER_RESTORED', entity:'user', entityId:target.id, summary:`${archived?'Archived':'Restored'} account ${target.fullName}` });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/status', requireAdmin, async (req: AuthedRequest, res) => {
     const { accountStatus } = req.body || {};
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
@@ -2114,11 +2117,12 @@ export function createApp() {
       entityId: target.id,
       summary: `Set accountStatus=${target.accountStatus} for ${target.fullName}`,
     });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, (req:AuthedRequest,res)=>{
+  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res) => {
     const {fullName,phone,password,role}=req.body||{};
     if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
     const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
@@ -2126,9 +2130,10 @@ export function createApp() {
     const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
     const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
     const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});res.status(201).json({user:sanitizeUser(user)});
+    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
+    res.status(201).json({user:sanitizeUser(user)});
   });
-  app.post('/api/admin/admins', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -2173,10 +2178,11 @@ export function createApp() {
       entityId: newAdmin.id,
       summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
     });
+    await persistDb();
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
-  app.post('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/role', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'ব্যবহারকারীর রোল পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -2203,11 +2209,12 @@ export function createApp() {
       entityId: target.id,
       summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
     });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
   // Admin-assisted password reset (NO OTP)
-  app.post('/api/admin/users/:id/reset-password', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req: AuthedRequest, res) => {
     const { tempPassword, requestId } = req.body || {};
     if (!tempPassword || String(tempPassword).length < 6) {
       return res.status(400).json({ error: 'Temporary password must be at least 6 characters.' });
@@ -2233,6 +2240,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Admin issued temporary password (no OTP) for ${target.phoneNormalized}`,
     });
+    await persistDb();
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
@@ -2566,7 +2574,7 @@ export function createApp() {
     res.json({provider:p});
   });
 
-  app.put('/api/admin/branches/:providerId', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/branches/:providerId', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find(item=>item.id===req.params.providerId && item.entityKind==='shop');
     if (!provider) return res.status(404).json({ error:'প্রতিষ্ঠান পাওয়া যায়নি।' });
@@ -2584,6 +2592,7 @@ export function createApp() {
     if (Array.isArray(staffNames)) provider.staffNames = [...new Set(staffNames.filter((name:unknown)=>typeof name==='string').map((name:string)=>name.trim()).filter(Boolean).map((name:string)=>name.slice(0,120)))].slice(0,100);
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'PROVIDER_BRANCHES_UPDATED', entity:'provider_profile', entityId:provider.id, summary:`Updated ${cleanBranches.length} branch(es) and service team for ${provider.displayName}.` });
+    await persistDb();
     res.json({ provider });
   });
 
@@ -2685,7 +2694,7 @@ export function createApp() {
   });
 
   // Dynamic Category Builder CRUD + Safe Archive
-  app.post('/api/admin/categories', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {
     const {
       nameBn,
       nameEn,
@@ -2740,10 +2749,11 @@ export function createApp() {
       entityId: cat.id,
       summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
     });
+    await persistDb();
     res.status(201).json({ category: cat });
   });
 
-  app.put('/api/admin/categories/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/categories/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -2785,10 +2795,11 @@ export function createApp() {
       entityId: cat.id,
       summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
-  app.post('/api/admin/categories/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -2803,6 +2814,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
@@ -2814,7 +2826,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     while(cursor&&!seen.has(cursor.id)){seen.add(cursor.id);if(cursor.type==='division')divisionId=cursor.id;if(cursor.type==='district')districtId=cursor.id;if(cursor.type==='upazila')upazilaId=cursor.id;cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
     return {divisionId,districtId,upazilaId};
   };
-  app.post('/api/admin/locations',requireAdmin,(req:AuthedRequest,res)=>{
+  app.post('/api/admin/locations',requireAdmin,async (req:AuthedRequest,res) => {
     const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
     const hasLat=lat!==undefined&&lat!==null&&lat!=='',hasLng=lng!==undefined&&lng!==null&&lng!=='';
     if(hasLat!==hasLng||(hasLat&&(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<20.5||Number(lat)>26.8||Number(lng)<88||Number(lng)>93)))return res.status(400).json({error:'সঠিক Latitude ও Longitude জোড়া হিসেবে দিন; অনুপস্থিত স্থানাঙ্ক অনুমান করা হবে না।'});
@@ -2826,9 +2838,10 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     const duplicate=db.locations.find(l=>l.type===type&&l.parentId===(parent?.id||null)&&normalizeSearchText(l.nameEn)===normalizeSearchText(String(nameEn)));
     if(duplicate)return res.status(409).json({error:'এই Parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।'});
     const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):null,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):null,coordinateStatus:hasLat&&hasLng?'source_provided':'missing',status:'active'};
-    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});res.status(201).json({location:loc});
+    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});await persistDb();
+    res.status(201).json({location:loc});
   });
-  app.put('/api/admin/locations/:id',requireAdmin,(req:AuthedRequest,res)=>{
+  app.put('/api/admin/locations/:id',requireAdmin,async (req:AuthedRequest,res) => {
     const db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
     const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};const nextType=(type??loc.type) as LocationType;
     if(!validLocationTypes.includes(nextType))return res.status(400).json({error:'Invalid location type'});
@@ -2839,7 +2852,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     loc.type=nextType;if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();if(code!==undefined)loc.code=String(code).trim();loc.parentId=parent?.id||null;Object.assign(loc,resolveLocationAncestors(db,parent));
     if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined&&Number.isFinite(Number(lat)))loc.lat=Number(lat);if(lng!==undefined&&Number.isFinite(Number(lng)))loc.lng=Number(lng);
     const descendants=new Set<string>([loc.id]);let changed=true;while(changed){changed=false;for(const child of db.locations){if(child.parentId&&descendants.has(child.parentId)&&!descendants.has(child.id)){descendants.add(child.id);Object.assign(child,resolveLocationAncestors(db,db.locations.find(x=>x.id===child.parentId)||null));changed=true;}}}
-    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});res.json({location:loc});
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});await persistDb();
+    res.json({location:loc});
   });
 
     app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
@@ -2875,7 +2889,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items: db.auditLogs.slice(0, 100) });
   });
 
-  app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
@@ -2923,6 +2937,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: 'global',
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
+    await persistDb();
     res.json({ systemConfig: db.systemConfig });
   });
 
@@ -2947,7 +2962,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items });
   });
 
-  app.post('/api/notices', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/notices', requireAdmin, async (req: AuthedRequest, res) => {
     const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
     if (!titleBn || typeof titleBn !== 'string' || titleBn.trim().length < 3) {
       return res.status(400).json({ error: 'নোটিশের বাংলা শিরোনাম লিখুন (কমপক্ষে ৩ অক্ষর)।' });
@@ -2984,10 +2999,11 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Created scrollable notice: ${item.titleBn}`,
     });
+    await persistDb();
     res.status(201).json({ notice: item });
   });
 
-  app.put('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const item = (db.notices || []).find((n) => n.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'Notice not found.' });
@@ -3020,10 +3036,11 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
     });
+    await persistDb();
     res.json({ notice: item });
   });
 
-  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.delete('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });
@@ -3037,6 +3054,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: removed.id,
       summary: `Deleted notice ${removed.titleBn}`,
     });
+    await persistDb();
     res.json({ ok: true, deletedId: removed.id });
   });
 

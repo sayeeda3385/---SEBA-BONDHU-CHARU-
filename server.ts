@@ -1968,12 +1968,12 @@ export function createApp() {
       question: question.trim(),
       answer: answer.trim(),
       keywords: Array.isArray(keywords) ? keywords.filter((v: unknown) => typeof v === 'string').map((v: string) => v.trim()).filter(Boolean).slice(0,20) : [],
-      status: status === 'published' ? 'published' : 'draft',
+      status: (status === 'published' ? 'published' : 'draft') as 'published' | 'draft',
       createdAt: now,
       updatedAt: now,
       createdByUserId: req.authUser!.userId,
       createdByName: req.authUser!.fullName,
-    } as const;
+    };
     db.systemConfig.aiTrainingEntries = [...(db.systemConfig.aiTrainingEntries || []), entry];
     persistDb();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_CREATED', entity:'ai_training', entityId:entry.id, summary:`Created AI training entry: ${entry.topic} (${entry.status}).` });

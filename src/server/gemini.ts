@@ -119,19 +119,32 @@ function getTrainingReply(intent: AssistantIntent, language: 'bn' | 'en'): strin
 }
 
 function findCreatorTrainingReply(message: string, db: ReturnType<typeof getDb>): string | null {
-  const normalize = (value: string) => normalizeSearchText(value).replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').replace(/\\s+/g, ' ').trim();
+  const normalize = (value: string) => normalizeSearchText(value)
+    .toLocaleLowerCase()
+    .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
   const query = normalize(message);
+  if (!query) return null;
   const entries = (db.systemConfig.aiTrainingEntries || []).filter((entry) => entry.status === 'published');
+  const stopWords = new Set(['কী','কি','কিভাবে','কীভাবে','করব','করবো','হয়','হয়','হবে','দয়া','করে','আমাকে','বলুন','একটু','the','how','do','i','can','please','to','a','the']);
   let best: { answer: string; score: number } | null = null;
   for (const entry of entries) {
     const phrases = [entry.question, entry.topic, ...(entry.keywords || [])].filter(Boolean).map(normalize);
     let score = 0;
     for (const phrase of phrases) {
       if (!phrase) continue;
-      if (query.includes(phrase) || phrase.includes(query)) score += phrase.length >= 8 ? 5 : 2;
-      score += phrase.split(' ').filter((word) => word.length >= 2 && query.includes(word)).length;
+      if (query === phrase) score += 12;
+      else if (query.includes(phrase) || phrase.includes(query)) score += phrase.length >= 8 ? 7 : 3;
+      const words = phrase.split(' ').filter((word) => word.length >= 2 && !stopWords.has(word));
+      score += words.filter((word) => query.includes(word)).length * 2;
     }
     if (!best || score > best.score) best = { answer: entry.answer, score };
+  }
+  // Known high-confidence platform FAQ fallback keeps essential help available
+  // even before the editable knowledge base has been initialized.
+  if ((!best || best.score < 3) && /ঠিকানা|লোকেশন|এলাকা/.test(query) && /নির্বাচন|সিলেক্ট|বাছাই|কীভাবে|কিভাবে/.test(query)) {
+    return 'ঠিকানা নির্বাচন করতে প্রথমে বিভাগ নির্বাচন করুন। এরপর পর্যায়ক্রমে জেলা, উপজেলা/থানা/সিটি কর্পোরেশন, ইউনিয়ন/পৌরসভা/ওয়ার্ড, গ্রাম এবং বিস্তারিত ঠিকানা নির্বাচন বা লিখুন। প্রতিটি ধাপের পরের তালিকা আগের নির্বাচন অনুযায়ী দেখাবে। সঠিক এলাকা নির্বাচন করলে কাছাকাছি সেবাদাতা খুঁজতে সুবিধা হবে।';
   }
   return best && best.score >= 3 ? best.answer : null;
 }

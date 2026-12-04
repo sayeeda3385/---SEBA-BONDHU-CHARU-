@@ -251,6 +251,10 @@ export async function runGroundedAiAssistant(params: {
   }
 
   const activeCategories = db.categories.filter((c) => c.status === 'active');
+  const creatorTraining = (db.systemConfig.aiTrainingEntries || [])
+    .filter((entry) => entry.status === 'published')
+    .slice(0, 60)
+    .map((entry) => ({ topic: entry.topic, question: entry.question, answer: entry.answer, keywords: entry.keywords || [] }));
   const ai = getAiClient();
   const recentContext = safeHistory(params.history).filter((turn) => turn.role === 'user').map((turn) => turn.text).join(' ');
   const fallbackIntent = inferIntent(message, db, recentContext, params.userLocationQuery || '');
@@ -376,7 +380,7 @@ VERIFIED PLATFORM GUIDE:
 - For unrelated general questions, answer normally within your knowledge. For medical, legal, financial or safety-critical matters, provide general information, avoid certainty, and recommend an appropriate qualified professional or emergency service where needed.
 - If uncertain, say exactly what is unknown, ask one focused clarification only when needed, or suggest Customer Care. Never fabricate facts.
 
-LIVE VERIFIED DATABASE CONTEXT:
+CREATOR-MANAGED TRAINING KNOWLEDGE (use published entries as platform-specific guidance; live database facts always take precedence):\n${JSON.stringify(creatorTraining)}\n\nLIVE VERIFIED DATABASE CONTEXT:
 ${JSON.stringify(groundedContext)}
 
 Reply directly and concisely, with useful steps when appropriate. Mention only providers, rates, ratings, availability and locations present in the live context. Never claim booking/payment completion unless confirmed by the platform.` });

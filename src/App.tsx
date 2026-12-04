@@ -383,9 +383,15 @@ function MarketplaceApp() {
               </div>
               <div className="relative mx-auto w-full max-w-lg">
                 <div className="absolute -inset-5 rounded-[2rem] bg-emerald-400/10 blur-2xl" />
-                <div className="relative rounded-[2rem] border border-emerald-300/20 bg-[#0D261D]/90 p-5 shadow-2xl shadow-black/30">
-                  <div className="mb-4 flex items-center justify-between"><span className="text-sm font-extrabold text-white">এক প্ল্যাটফর্মে প্রয়োজনীয় সুবিধা</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-bold text-emerald-200">CHARU</span></div>
-                  <div className="grid grid-cols-2 gap-3">{highlights.map(([title,desc,emoji]) => <div key={title} className="rounded-2xl border border-emerald-900 bg-[#102D22] p-4"><div className="text-2xl">{emoji}</div><div className="mt-2 text-sm font-extrabold text-emerald-100">{title}</div><div className="mt-1 text-xs leading-5 text-emerald-100/65">{desc}</div></div>)}</div>
+                <div className="relative overflow-hidden rounded-[2rem] border border-emerald-300/20 bg-[#0D261D]/90 p-3 shadow-2xl shadow-black/30">
+                  <div className="mb-3 flex items-center justify-between px-2 pt-1"><span className="text-sm font-extrabold text-white">সেবা বন্ধু (চারু)</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-bold text-emerald-200">হোমপেজ</span></div>
+                  <img
+                    src={heroImgFailed ? "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85" : (heroImageUrl || "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85")}
+                    onError={() => setHeroImgFailed(true)}
+                    alt="সেবা বন্ধু চারু হোমপেজের প্রচ্ছদ ছবি"
+                    className="h-64 w-full rounded-2xl object-cover sm:h-72"
+                  />
+                  <div className="grid grid-cols-2 gap-2 p-2 pt-3">{highlights.slice(0,4).map(([title,desc,emoji]) => <div key={title} className="rounded-xl border border-emerald-900 bg-[#102D22] p-3"><div className="text-xl">{emoji}</div><div className="mt-1 text-xs font-extrabold text-emerald-100">{title}</div><div className="mt-1 text-[10px] leading-4 text-emerald-100/65">{desc}</div></div>)}</div>
                 </div>
               </div>
             </div>

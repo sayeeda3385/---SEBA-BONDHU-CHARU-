@@ -598,6 +598,7 @@ export function AdminDashboard({
 
   function handleEditProvider(p:ProviderProfile){
     setEditingProvider(p);
+    setProviderBranchRows(p.branches||[]);
     const selectedId=p.wardId||p.unionOrAreaId||p.municipalityId||p.cityCorporationId||p.policeStationId||p.upazilaId||p.districtId||p.serviceAreaIds?.find(id=>locations.some(item=>item.location.id===id&&item.location.type!=='post_office'))||'';
     setProviderSelectedLocation(locations.find(item=>item.location.id===selectedId)||null);
     setProviderAddressParts({divisionId:p.divisionId||'',districtId:p.districtId||'',upazilaId:p.upazilaId||'',policeStationId:p.policeStationId||'',policeStationName:p.policeStationName||'',municipalityId:p.municipalityId||'',cityCorporationId:p.cityCorporationId||'',unionOrAreaId:p.unionOrAreaId||'',wardId:p.wardId||'',wardName:p.wardName||'',localAreaName:p.localAreaName||'',villageName:p.villageName||'',stationName:p.stationName||''});

@@ -24,6 +24,7 @@ import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { ProfileImagePicker } from './ProfileImagePicker';
+import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 
 declare global {
   interface Window {
@@ -52,7 +53,8 @@ export type AdminSection =
   | 'users'
   | 'complaints'
   | 'audit'
-  | 'publish';
+  | 'publish'
+  | 'private-notes';
 
 interface AdminDashboardProps {
   currentUser: UserAccount | null;
@@ -862,6 +864,7 @@ export function AdminDashboard({
     ['complaints', 'অভিযোগ নিষ্পত্তি', 'অভিযোগ ও বিরোধ পর্যালোচনা', '⚑'],
     ['audit', 'অডিট লগ', 'সিস্টেমের কার্যক্রমের ইতিহাস', '≡'],
     ['publish', 'পাবলিশ ও শেয়ার', 'প্রিভিউ ও প্রকাশনার তথ্য', '↗'],
+    ...(currentUser.role === 'super_admin' ? [['private-notes', 'আমার ব্যক্তিগত নোট', 'শুধু আপনার জন্য এনক্রিপ্ট করা নোট', '🔒'] as const] : []),
   ] as const;
 
   return (
@@ -991,6 +994,8 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'private-notes' && currentUser.role === 'super_admin' && <PrivateNotesWorkspace />}
 
       {section === 'modules' && (
         <section className="space-y-4 rounded-2xl border border-emerald-800/60 bg-[#0D261D] p-4 sm:p-5">

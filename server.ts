@@ -1113,7 +1113,6 @@ export function createApp() {
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
       phoneNumbers: normalizedContactPhones,
-      phoneNumbers: normalizedContactPhones,
       altPhone: normalizedContactPhones[1],
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()

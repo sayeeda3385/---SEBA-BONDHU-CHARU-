@@ -32,6 +32,13 @@ test('ordinary conversation is not classified as provider search', () => {
   assert.equal(intent.needsClarification, true);
 });
 
+test('CNG driver search without an area searches the broad verified directory', () => {
+  const intent = inferIntent('CNG চালক দরকার', testDb());
+  assert.equal(intent.locationQuery, '');
+  assert.equal(intent.needsClarification, false);
+  assert.deepEqual(intent.clarifyingQuestions, []);
+});
+
 test('unknown service produces a clarification instead of invented results', () => {
   const intent = inferIntent('আমার কেক ডেলিভারি দরকার পটিয়ায়', testDb());
   assert.equal(intent.categorySlugs.length, 0);

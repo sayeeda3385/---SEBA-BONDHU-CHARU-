@@ -315,6 +315,51 @@ export async function initializePersistentStore(): Promise<void> {
       await flushPersistentStore();
       console.log('Backfilled confirmed owner name for provider prv-54273470.');
     }
+    // Idempotently attach the assistant-added Dhaka Cantonment directory providers
+    // to the appropriate location hierarchy and service area. Never invent GPS coordinates.
+    const dhakaDirectoryProviders = cachedState.providers.filter((provider) =>
+      provider.id.startsWith('prv-dhk-') && provider.verificationStatus === 'pending_review'
+    );
+    let dhakaLocationBackfills = 0;
+    for (const provider of dhakaDirectoryProviders) {
+      const address = `${provider.addressBn || ''} ${provider.addressEn || ''}`.toLowerCase();
+      let location: { upazilaId: string; areaId: string } | null = null;
+      if (address.includes('bhashantek') || address.includes('ভাষানটেক')) {
+        location = { upazilaId: 'bd-upz-515', areaId: 'bd-area-4632' };
+      } else if (address.includes('ibrahimpur') || address.includes('ইব্রাহিমপুর')) {
+        location = { upazilaId: 'bd-upz-512', areaId: 'bd-area-4622' };
+      } else if (address.includes('north kafrul') || address.includes('kafrul') || address.includes('কাফরুল')) {
+        location = { upazilaId: 'bd-upz-512', areaId: 'bd-area-4621' };
+      } else if (
+        address.includes('kachukhet') || address.includes('কচুক্ষেত') ||
+        address.includes('matikata') || address.includes('মাতিকাটা') ||
+        address.includes('manikdi') || address.includes('মানিকদী') ||
+        address.includes('ecb') || address.includes('ক্যান্টনমেন্ট') ||
+        address.includes('cantonment') || address.includes('1206')
+      ) {
+        location = { upazilaId: 'bd-upz-497', areaId: 'bd-area-4558' };
+      }
+      let changed = false;
+      if (!provider.divisionId) { provider.divisionId = 'div-dhk'; changed = true; }
+      if (!provider.districtId) { provider.districtId = 'dist-dhk'; changed = true; }
+      if (location && !provider.upazilaId) { provider.upazilaId = location.upazilaId; changed = true; }
+      if (location && !provider.unionOrAreaId) { provider.unionOrAreaId = location.areaId; changed = true; }
+      const serviceAreaIds = Array.isArray(provider.serviceAreaIds) ? provider.serviceAreaIds : [];
+      if (!serviceAreaIds.includes('bd-area-4558')) {
+        provider.serviceAreaIds = [...serviceAreaIds, 'bd-area-4558'];
+        changed = true;
+      }
+      if (changed) {
+        provider.updatedAt = new Date().toISOString();
+        dhakaLocationBackfills += 1;
+      }
+    }
+    if (dhakaLocationBackfills > 0) {
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Backfilled location hierarchy/service area for ${dhakaLocationBackfills} assistant-added Dhaka directory providers; GPS coordinates were left unchanged.`);
+    }
+
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 
     // Restore the known disputed booking ticket if it is missing from the canonical Preview state.

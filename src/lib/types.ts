@@ -109,6 +109,8 @@ export interface UserAccount {
   fullName: string;
   profileImageUrl?: string;
   phoneNormalized: string;
+  /** Primary number first, followed by up to four optional contact numbers. */
+  phoneNumbers?: string[];
   email?: string;
   role: UserRole;
   phoneVerificationStatus: PhoneVerificationStatus;
@@ -152,6 +154,8 @@ export interface ProviderProfile {
   ownerName?: string;
   shopType?: string;
   phoneNormalized: string;
+  /** Primary number first, followed by up to four optional contact numbers. */
+  phoneNumbers?: string[];
   altPhone?: string;
   bioBn: string;
   bioEn: string;

@@ -230,6 +230,7 @@ export function UserPanel({
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : {}),
           phone,
           altPhone: altPhone.trim() || undefined,
+          phoneNumbers: [phone.trim(), altPhone.trim(), ...providerExtraPhonesText.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId || providerAddressParts.divisionId || '',

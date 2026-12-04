@@ -247,7 +247,7 @@ export function UserPanel({
           mapLat: providerGps?.lat,
           mapLng: providerGps?.lng,
         });
-        setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান সফটওয়্যারে যুক্ত হয়েছে এবং সার্চে প্রদর্শিত হচ্ছে।');
+        setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান জমা হয়েছে। অ্যাডমিন যাচাই ও অনুমোদনের পর এটি সার্চে প্রদর্শিত হবে।');
       }
       resetContributionForm();
       await loadMyContributions();

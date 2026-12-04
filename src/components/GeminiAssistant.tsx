@@ -1,5 +1,5 @@
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../lib/api';
 import type { ProviderProfile } from '../lib/types';
 
@@ -24,6 +24,9 @@ export function GeminiAssistant({
   onGoToSupport,
 }: GeminiAssistantProps) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [launcherPosition, setLauncherPosition] = useState<{ left: number; top: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
   const setOpen = (next: boolean) => {
     setInternalOpen(next);
@@ -79,13 +82,45 @@ export function GeminiAssistant({
 
   return (
     <>
-      {/* Floating Trigger (desktop/tablet; mobile uses inline Sheba Assistant banner) */}
+      {/* Always-available draggable floating assistant launcher */}
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+            setOpen(true);
+          }}
           aria-label="চারু AI সহকারী খুলুন"
-          className="hidden md:flex fixed bottom-5 right-5 z-40 px-4 py-3 bg-[#104A38] border border-[#287D62] text-white rounded-xl shadow-lg hover:bg-[#155E48] transition-colors items-center gap-2 text-sm font-semibold"
+          style={launcherPosition ? { left: launcherPosition.left, top: launcherPosition.top, right: 'auto', bottom: 'auto', touchAction: 'none' } : { touchAction: 'none' }}
+          onPointerDown={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            dragRef.current = { pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, moved: false };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const drag = dragRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            const dx = Math.abs(event.movementX);
+            const dy = Math.abs(event.movementY);
+            if (dx + dy > 1) drag.moved = true;
+            if (drag.moved) {
+              const width = event.currentTarget.offsetWidth;
+              const height = event.currentTarget.offsetHeight;
+              setLauncherPosition({
+                left: Math.max(8, Math.min(window.innerWidth - width - 8, event.clientX - drag.offsetX)),
+                top: Math.max(8, Math.min(window.innerHeight - height - 8, event.clientY - drag.offsetY)),
+              });
+            }
+          }}
+          onPointerUp={(event) => {
+            const drag = dragRef.current;
+            if (drag?.pointerId === event.pointerId) {
+              suppressClickRef.current = drag.moved;
+              dragRef.current = null;
+            }
+          }}
+          onPointerCancel={() => { dragRef.current = null; }}
+          className="flex fixed bottom-24 right-4 md:bottom-5 md:right-5 z-40 px-4 py-3 bg-[#104A38] border border-[#287D62] text-white rounded-full shadow-lg hover:bg-[#155E48] transition-colors items-center gap-2 text-sm font-semibold cursor-grab active:cursor-grabbing select-none"
         >
           <Bot className="w-4 h-4 text-[#6EE7B7]" />
           <span>AI সহায়তা</span>
@@ -97,7 +132,7 @@ export function GeminiAssistant({
         <div
           role="dialog"
           aria-label="সেবা বন্ধু (চারু) AI সহকারী"
-          className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-[400px] h-[540px] max-h-[82vh] bg-[#0D261D] border border-[#235643] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#F1F7F4]"
+          className="fixed bottom-24 right-3 md:bottom-5 md:right-5 z-50 w-[calc(100vw-1.5rem)] sm:w-[400px] h-[540px] max-h-[75vh] md:max-h-[82vh] bg-[#0D261D] border border-[#235643] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#F1F7F4]"
         >
           <div className="px-4 py-3 bg-[#091D16] border-b border-[#1C4837] text-white flex items-center justify-between">
             <div className="flex items-center gap-2">

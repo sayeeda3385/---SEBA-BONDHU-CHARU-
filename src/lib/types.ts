@@ -387,7 +387,10 @@ export interface SystemConfig {
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;
+  /** Legacy shared hero image retained for older clients. */
   heroImageUrl?: string;
+  publicLandingImageUrl?: string;
+  appHomeImageUrl?: string;
   creatorName?: string;
   creatorTitle?: string;
   creatorPhone?: string;

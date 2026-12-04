@@ -2697,8 +2697,8 @@ export function createApp() {
       }
       let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(p.phoneNumbers||[]).filter(value=>value!==p.phoneNormalized);
       if(altPhone!==undefined){
-        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\\n]+/):[];
-        if(typeof altPhone==='string'&&altPhone.trim())extras.push(altPhone);
+        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\n]+/):[];
+        if(typeof altPhone==='string'&&altPhone.trim()){if(extras.length)extras[0]=altPhone;else extras.push(altPhone);}
         else extras.splice(0,1);
         nextExtras=extras;
       }

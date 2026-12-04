@@ -1235,6 +1235,28 @@ export function createApp() {
       mapLng,
     } = req.body || {};
 
+    // Validate all contact numbers before changing any provider fields.
+    let validatedContactPhones:string[]|null=null;
+    let validatedPrimaryPhone:string|undefined;
+    if ((typeof phone==='string'&&phone.trim()) || phoneNumbers!==undefined || altPhone!==undefined) {
+      let nextPrimary=provider.phoneNormalized;
+      if(typeof phone==='string'&&phone.trim()){
+        const primaryResult=normalizeBdPhone(phone);
+        if(!primaryResult.valid||!primaryResult.normalized)return res.status(400).json({error:primaryResult.error||'প্রধান মোবাইল নম্বর সঠিক নয়।'});
+        nextPrimary=primaryResult.normalized;
+      }
+      let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(provider.phoneNumbers||[]).filter(value=>value!==provider.phoneNormalized);
+      if(altPhone!==undefined){
+        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\n]+/):[];
+        if(typeof altPhone==='string'&&altPhone.trim()){if(extras.length)extras[0]=altPhone;else extras.push(altPhone);}
+        else extras.splice(0,1);
+        nextExtras=extras;
+      }
+      validatedContactPhones=normalizeContactPhones(nextPrimary,nextExtras);
+      if(!validatedContactPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
+      validatedPrimaryPhone=nextPrimary;
+    }
+
     if (entityKind === 'worker' || entityKind === 'shop') {
       provider.entityKind = entityKind;
       provider.shopName = entityKind === 'shop' ? (displayName || provider.displayName) : undefined;
@@ -1244,36 +1266,10 @@ export function createApp() {
       if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
     }
     if (provider.entityKind === 'shop' && typeof ownerName === 'string') provider.ownerName = ownerName.trim().slice(0, 120) || undefined;
-    if (typeof phone === 'string' && phone.trim()) {
-      const phoneRes = normalizeBdPhone(phone);
-      if (!phoneRes.valid || !phoneRes.normalized) {
-        return res.status(400).json({ error: phoneRes.error });
-      }
-      provider.phoneNormalized = phoneRes.normalized;
-    }
-    if (altPhone !== undefined) {
-      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
-      else {
-        const altPhoneRes = normalizeBdPhone(altPhone);
-        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
-        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
-        provider.altPhone = altPhoneRes.normalized;
-      }
-    }
-    if (altPhone !== undefined) {
-      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
-      else {
-        const altPhoneRes = normalizeBdPhone(altPhone);
-        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
-        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
-        provider.altPhone = altPhoneRes.normalized;
-      }
-    }
-    if (phoneNumbers !== undefined || altPhone !== undefined || phone !== undefined) {
-      const normalized = normalizeContactPhones(provider.phoneNormalized, phoneNumbers, altPhone);
-      if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-      provider.phoneNumbers = normalized;
-      provider.altPhone = normalized[1];
+    if(validatedContactPhones&&validatedPrimaryPhone){
+      provider.phoneNormalized=validatedPrimaryPhone;
+      provider.phoneNumbers=validatedContactPhones;
+      provider.altPhone=validatedContactPhones[1];
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);

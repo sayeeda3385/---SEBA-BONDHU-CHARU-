@@ -35,12 +35,14 @@ function hasValidCoordinates(point?: { lat: number | null; lng: number | null } 
   );
 }
 
-function hasExactProviderCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile & { lat: number; lng: number } {
-  return Boolean(provider && provider.mapLocationPrecision === 'exact' && hasValidCoordinates(provider));
+function hasMappableProviderCoordinates(provider?: ProviderProfile | null): provider is ProviderProfile & { lat: number; lng: number } {
+  // Both exact GPS pins and explicitly labelled OSM area references belong on the map.
+  // Area pins are visibly labelled approximate in their popups; they must not be hidden.
+  return Boolean(provider && (provider.mapLocationPrecision === 'exact' || provider.mapLocationPrecision === 'area') && hasValidCoordinates(provider));
 }
 
 function buildMapUrl(provider?: ProviderProfile | null, user?: { lat: number; lng: number } | null): string | null {
-  const point = provider ? (hasExactProviderCoordinates(provider) ? provider : null) : hasValidCoordinates(user) ? user : null;
+  const point = provider ? (hasMappableProviderCoordinates(provider) ? provider : null) : hasValidCoordinates(user) ? user : null;
   if (!point) return null;
   const span = 0.018;
   const bbox = [point.lng - span, point.lat - span, point.lng + span, point.lat + span].join(',');
@@ -75,16 +77,16 @@ export function ServiceMapView({
   const providerHasCoordinates = hasExactProviderCoordinates(focused);
   const exactProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
   const coordinateCounts = new Map<string, number>();
-  exactProviders.forEach((provider) => {
+  mappedProviders.forEach((provider) => {
     const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
     coordinateCounts.set(key, (coordinateCounts.get(key) || 0) + 1);
   });
   // If multiple member records share the exact same saved coordinate, do not
   // stack them into one apparently-correct pin. Hide the ambiguous pin until verified.
-  const duplicateCoordinateIds = new Set(exactProviders.filter((provider) =>
+  const duplicateCoordinateIds = new Set(mappedProviders.filter((provider) =>
     (coordinateCounts.get(`${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`) || 0) > 1
   ).map((provider) => provider.id));
-  const validProviders = exactProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
+  const validProviders = mappedProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
   const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
   const externalPoint = focused && !duplicateCoordinateIds.has(focused.id)
     ? (providerHasCoordinates ? focused : null)

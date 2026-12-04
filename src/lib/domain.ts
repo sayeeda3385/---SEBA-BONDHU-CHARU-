@@ -307,7 +307,8 @@ export function resolveProviderMapCoordinates(
   // references when the exact shop/house entrance is not mapped in OSM.
   // Honour those coordinates instead of silently replacing them with a
   // generic Bangladesh location-catalog fallback.
-  if (provider.mapLocationSource === 'OpenStreetMap Nominatim' &&
+  const trustedAreaMapSources = ['OpenStreetMap Nominatim', 'Public map area reference'];
+  if (trustedAreaMapSources.includes(provider.mapLocationSource || '') &&
       provider.mapLocationPrecision === 'area' && currentIsValid) {
     return { lat: provider.lat, lng: provider.lng, precision: 'area' };
   }

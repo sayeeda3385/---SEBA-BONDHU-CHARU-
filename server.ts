@@ -1945,6 +1945,79 @@ export function createApp() {
     res.json({ ok:true });
   });
 
+  // Creator-managed AI knowledge base. Reading is admin-only; editing is Super Admin-only.
+  app.get('/api/admin/ai/training', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const items = [...(db.systemConfig.aiTrainingEntries || [])].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
+    res.json({ items });
+  });
+
+  app.post('/api/admin/ai/training', requireAdmin, (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
+    const { topic, question, answer, keywords, status } = req.body || {};
+    if (typeof topic !== 'string' || !topic.trim() || topic.length > 100 ||
+        typeof question !== 'string' || !question.trim() || question.length > 500 ||
+        typeof answer !== 'string' || !answer.trim() || answer.length > 5000) {
+      return res.status(400).json({ error:'বিষয়, নমুনা প্রশ্ন এবং নির্ভুল উত্তর দিন। সীমা: বিষয় ১০০, প্রশ্ন ৫০০, উত্তর ৫০০০ অক্ষর।' });
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const entry = {
+      id: `ait-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
+      topic: topic.trim(),
+      question: question.trim(),
+      answer: answer.trim(),
+      keywords: Array.isArray(keywords) ? keywords.filter((v: unknown) => typeof v === 'string').map((v: string) => v.trim()).filter(Boolean).slice(0,20) : [],
+      status: status === 'published' ? 'published' : 'draft',
+      createdAt: now,
+      updatedAt: now,
+      createdByUserId: req.authUser!.userId,
+      createdByName: req.authUser!.fullName,
+    } as const;
+    db.systemConfig.aiTrainingEntries = [...(db.systemConfig.aiTrainingEntries || []), entry];
+    persistDb();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_CREATED', entity:'ai_training', entityId:entry.id, summary:`Created AI training entry: ${entry.topic} (${entry.status}).` });
+    res.status(201).json({ entry });
+  });
+
+  app.put('/api/admin/ai/training/:id', requireAdmin, (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
+    const db = getDb();
+    const entries = db.systemConfig.aiTrainingEntries || [];
+    const index = entries.findIndex((entry) => entry.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error:'Training entry পাওয়া যায়নি।' });
+    const current = entries[index];
+    const topic = req.body?.topic === undefined ? current.topic : String(req.body.topic).trim();
+    const question = req.body?.question === undefined ? current.question : String(req.body.question).trim();
+    const answer = req.body?.answer === undefined ? current.answer : String(req.body.answer).trim();
+    if (!topic || topic.length > 100 || !question || question.length > 500 || !answer || answer.length > 5000) {
+      return res.status(400).json({ error:'বিষয়, প্রশ্ন ও উত্তর সঠিকভাবে পূরণ করুন।' });
+    }
+    const entry = {
+      ...current, topic, question, answer,
+      keywords: req.body?.keywords === undefined ? current.keywords : (Array.isArray(req.body.keywords) ? req.body.keywords.filter((v: unknown) => typeof v === 'string').map((v: string) => v.trim()).filter(Boolean).slice(0,20) : []),
+      status: ['draft','published','disabled'].includes(req.body?.status) ? req.body.status : current.status,
+      updatedAt: new Date().toISOString(),
+    };
+    entries[index] = entry;
+    db.systemConfig.aiTrainingEntries = entries;
+    persistDb();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_UPDATED', entity:'ai_training', entityId:entry.id, summary:`Updated AI training entry: ${entry.topic} (${entry.status}).` });
+    res.json({ entry });
+  });
+
+  app.delete('/api/admin/ai/training/:id', requireAdmin, (req: AuthedRequest, res) => {
+    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training মুছতে Super Admin অনুমতি প্রয়োজন।' });
+    const db = getDb();
+    const entries = db.systemConfig.aiTrainingEntries || [];
+    const entry = entries.find((item) => item.id === req.params.id);
+    if (!entry) return res.status(404).json({ error:'Training entry পাওয়া যায়নি।' });
+    db.systemConfig.aiTrainingEntries = entries.filter((item) => item.id !== req.params.id);
+    persistDb();
+    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_DELETED', entity:'ai_training', entityId:entry.id, summary:`Deleted AI training entry: ${entry.topic}.` });
+    res.json({ ok:true });
+  });
+
   app.get('/api/admin/ai/status', requireAdmin, (_req, res) => {
     const db = getDb();
     res.json({ keyConfigured:Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'), model:process.env.GEMINI_MODEL || 'gemini-2.5-flash', fallbackModel:process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash', enabled:db.systemConfig.aiEnabled, dailyBudgetTokens:db.systemConfig.aiDailyBudgetTokens, tokensUsedToday:db.systemConfig.aiTokensUsedToday });

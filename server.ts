@@ -2972,8 +2972,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
-    if ([creatorName, creatorTitle, creatorPhone, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
+    if ([creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
     if ((aiEnabled !== undefined || aiDailyBudgetTokens !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Management-এর কনফিগারেশন পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
@@ -3014,6 +3014,14 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     for (const [key, value, max] of [['creatorName', creatorName, 120], ['creatorTitle', creatorTitle, 180], ['creatorPhone', creatorPhone, 40], ['creatorAddress', creatorAddress, 300], ['creatorPhotoUrl', creatorPhotoUrl, 1900000], ['appLogoUrl', appLogoUrl, 1900000]] as const) {
       if (typeof value === 'string' && value.length <= max) (db.systemConfig as any)[key] = value;
     }
+    if (Array.isArray(creatorPhones)) {
+      const cleanedPhones = [...new Set(creatorPhones
+        .filter((value: unknown): value is string => typeof value === 'string')
+        .map((value: string) => value.trim().slice(0, 40))
+        .filter((value: string) => value.length >= 7 && value.length <= 40))].slice(0, 5);
+      db.systemConfig.creatorPhones = cleanedPhones;
+      if (cleanedPhones.length > 0) db.systemConfig.creatorPhone = cleanedPhones[0];
+    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -3028,7 +3036,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.get('/api/public/site-config', (_req, res) => {
     const db = getDb();
-    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '', creatorName: db.systemConfig.creatorName || 'এস এম মফিজুর রহমান', creatorTitle: db.systemConfig.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫', creatorAddress: db.systemConfig.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: db.systemConfig.creatorPhotoUrl || '', appLogoUrl: db.systemConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg' });
+    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '', creatorName: db.systemConfig.creatorName || 'এস এম মফিজুর রহমান', creatorTitle: db.systemConfig.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫', creatorPhones: db.systemConfig.creatorPhones?.length ? db.systemConfig.creatorPhones : [db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫'], creatorAddress: db.systemConfig.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: db.systemConfig.creatorPhotoUrl || '', appLogoUrl: db.systemConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg' });
   });
 
   // ---------------------------------------------------------------------------

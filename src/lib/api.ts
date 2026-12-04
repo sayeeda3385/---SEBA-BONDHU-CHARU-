@@ -481,6 +481,7 @@ export const api = {
     displayName: string;
     ownerName?: string;
     phone: string;
+    phoneNumbers?: string[];
     initialPassword?: string;
     categoryIds: string[];
     skills?: string[];

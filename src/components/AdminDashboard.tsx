@@ -302,6 +302,7 @@ export function AdminDashboard({
   // Create Admin/Creator Form (super_admin)
   const [admName, setAdmName] = useState('');
   const [admPhone, setAdmPhone] = useState('');
+  const [admExtraPhonesText, setAdmExtraPhonesText] = useState('');
   const [admEmail, setAdmEmail] = useState('');
   const [admPassword, setAdmPassword] = useState('');
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
@@ -329,7 +330,7 @@ export function AdminDashboard({
   const [mapPickerTouched,setMapPickerTouched]=useState(false);
 
 
-  const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
+  const [editUserName,setEditUserName]=useState(''); const [editUserPhone,setEditUserPhone]=useState(''); const [editUserExtraPhonesText,setEditUserExtraPhonesText]=useState(''); const [editUserEmail,setEditUserEmail]=useState('');
   const [editUserVillage,setEditUserVillage]=useState(''); const [editUserPostOffice,setEditUserPostOffice]=useState(''); const [editUserPostCode,setEditUserPostCode]=useState(''); const [editUserAddress,setEditUserAddress]=useState('');
   const [editUserParts,setEditUserParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [editUserGps,setEditUserGps]=useState<{lat:number;lng:number}|null>(null);
@@ -580,7 +581,7 @@ export function AdminDashboard({
     setProviderSelectedLocation(locations.find(item=>item.location.id===selectedId)||null);
     setProviderAddressParts({divisionId:p.divisionId||'',districtId:p.districtId||'',upazilaId:p.upazilaId||'',policeStationId:p.policeStationId||'',policeStationName:p.policeStationName||'',municipalityId:p.municipalityId||'',cityCorporationId:p.cityCorporationId||'',unionOrAreaId:p.unionOrAreaId||'',wardId:p.wardId||'',wardName:p.wardName||'',localAreaName:p.localAreaName||'',villageName:p.villageName||'',stationName:p.stationName||''});
     setProviderPostOffice({name:'',code:''});
-    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:p.altPhone||'',addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:JSON.stringify(p.branches||[],null,2),staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):''});
+    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:p.altPhone||'',phoneNumbersText:(p.phoneNumbers||[p.phoneNormalized,...(p.altPhone?[p.altPhone]:[])]).slice(2).join('\\n'),addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:JSON.stringify(p.branches||[],null,2),staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):''});
   }
   async function handleFindProviderMapLocation(){
     setError('');setNotice('');setGeocodeCandidates([]);
@@ -655,7 +656,7 @@ export function AdminDashboard({
     if(!categoryIds.length){setError('কমপক্ষে একটি ক্যাটাগরি নির্বাচন করুন।');return;}
     try{
       await api.adminUpdateProvider(editingProvider.id,{
-        entityKind:editingProvider.entityKind,displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),altPhone:providerDraft.altPhone.trim(),
+        entityKind:editingProvider.entityKind,displayName:providerDraft.displayName.trim(),ownerName:editingProvider.entityKind==='shop'?providerDraft.ownerName.trim():'',phone:providerDraft.phone.trim(),altPhone:providerDraft.altPhone.trim(),phoneNumbers:[providerDraft.phone.trim(),providerDraft.altPhone.trim(),...providerDraft.phoneNumbersText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
         categoryIds,serviceMode:providerDraft.serviceMode,addressBn:[providerDraft.addressBn,providerPostOffice.name.trim()?`পোস্ট অফিস: ${providerPostOffice.name.trim()}`:'',providerPostOffice.code.trim()?`পোস্ট কোড: ${providerPostOffice.code.trim()}`:''].filter(Boolean).join(' · '),addressEn:providerDraft.addressEn,
         divisionId:providerAddressParts.divisionId,districtId:providerAddressParts.districtId,upazilaId:providerAddressParts.upazilaId||null,policeStationId:providerAddressParts.policeStationId||null,policeStationName:providerAddressParts.policeStationName,
         municipalityId:providerAddressParts.municipalityId||null,cityCorporationId:providerAddressParts.cityCorporationId||null,unionOrAreaId:providerAddressParts.unionOrAreaId||null,wardId:providerAddressParts.wardId||null,wardName:providerAddressParts.wardName,localAreaName:providerAddressParts.localAreaName,villageName:providerAddressParts.villageName,stationName:providerAddressParts.stationName,
@@ -1658,12 +1659,14 @@ export function AdminDashboard({
                   await api.adminCreateAdmin({
                     fullName: admName,
                     phone: admPhone,
+                    phoneNumbers: [admPhone.trim(), ...admExtraPhonesText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
                   });
                   setAdmName('');
                   setAdmPhone('');
+                  setAdmExtraPhonesText('');
                   setAdmEmail('');
                   setAdmPassword('');
                   setNotice('নতুন অ্যাডমিন / ক্রিয়েটর অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।');
@@ -1695,6 +1698,7 @@ export function AdminDashboard({
                   placeholder="মোবাইল 01XXXXXXXXX *"
                   className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
                 />
+                <textarea rows={2} value={admExtraPhonesText} onChange={(e)=>setAdmExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত নম্বর (সর্বোচ্চ ৪টি)" className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" />
                 <input
                   type="email"
                   value={admEmail}
@@ -1733,13 +1737,14 @@ export function AdminDashboard({
 
           {editingUser && (
             <form onSubmit={async (e) => { e.preventDefault(); try {
-              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
             } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 <input required value={editUserName} onChange={e=>setEditUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
                 <input required type="tel" value={editUserPhone} onChange={e=>setEditUserPhone(e.target.value)} placeholder="মোবাইল নম্বর" className={inputClass}/>
+                <textarea rows={2} value={editUserExtraPhonesText} onChange={e=>setEditUserExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত মোবাইল নম্বর (সর্বোচ্চ ৪টি)" className={inputClass}/>
                 <input type="email" value={editUserEmail} onChange={e=>setEditUserEmail(e.target.value)} placeholder="ইমেইল (ঐচ্ছিক)" className={inputClass}/>
                 <input value={editUserVillage} onChange={e=>setEditUserVillage(e.target.value)} placeholder="গ্রাম / মহল্লা" className={inputClass}/>
                 <input value={editUserPostOffice} onChange={e=>setEditUserPostOffice(e.target.value)} placeholder="পোস্ট অফিস" className={inputClass}/>
@@ -1807,7 +1812,7 @@ export function AdminDashboard({
                     <td className="px-3 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {(u.role !== 'admin' && u.role !== 'super_admin' || currentUser.role === 'super_admin' || u.id === currentUser.id) && (
-                          <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');setEditUserParts({divisionId:u.divisionId||'',districtId:u.districtId||'',upazilaId:u.upazilaId||'',policeStationId:u.policeStationId||'',policeStationName:u.policeStationName||'',municipalityId:u.municipalityId||'',cityCorporationId:u.cityCorporationId||'',unionOrAreaId:u.unionOrAreaId||'',wardId:u.wardId||'',wardName:u.wardName||'',localAreaName:u.localAreaName||'',villageName:u.villageName||'',stationName:u.stationName||''});setEditUserGps(u.mapLat!=null&&u.mapLng!=null?{lat:Number(u.mapLat),lng:Number(u.mapLng)}:null);setEditUserLocationId(u.locationId||'');}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
+                          <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserExtraPhonesText((u.phoneNumbers||[u.phoneNormalized]).slice(1).join('\\n'));setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');setEditUserParts({divisionId:u.divisionId||'',districtId:u.districtId||'',upazilaId:u.upazilaId||'',policeStationId:u.policeStationId||'',policeStationName:u.policeStationName||'',municipalityId:u.municipalityId||'',cityCorporationId:u.cityCorporationId||'',unionOrAreaId:u.unionOrAreaId||'',wardId:u.wardId||'',wardName:u.wardName||'',localAreaName:u.localAreaName||'',villageName:u.villageName||'',stationName:u.stationName||''});setEditUserGps(u.mapLat!=null&&u.mapLng!=null?{lat:Number(u.mapLat),lng:Number(u.mapLng)}:null);setEditUserLocationId(u.locationId||'');}} className="px-2.5 py-1 rounded-md border border-sky-500/50 text-sky-200">Edit</button>
                         )}
                         {u.role !== 'super_admin' && (u.role !== 'admin' || currentUser.role === 'super_admin') && u.id !== currentUser.id && !u.archivedAt && (
                           <button type="button" onClick={async()=>{if(!window.confirm('এই অ্যাকাউন্টটি তালিকা থেকে আর্কাইভ করবেন? পরে Restore করা যাবে।'))return;try{await api.adminArchiveUser(u.id,true);setNotice('অ্যাকাউন্টটি আর্কাইভ হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'আর্কাইভ ব্যর্থ হয়েছে।');}}} className="px-2.5 py-1 rounded-md border border-rose-500/50 text-rose-200">বাদ দিন</button>
@@ -2324,6 +2329,7 @@ export function AdminDashboard({
                 {editingProvider.entityKind==='shop'&&<label className="block text-xs text-[#C7DFD4]">প্রতিষ্ঠান / দোকান মালিকের নাম<input value={providerDraft.ownerName} onChange={e=>setProviderDraft({...providerDraft,ownerName:e.target.value})} className={inputClass}/></label>}
                 <label className="block text-xs text-[#C7DFD4]">প্রধান মোবাইল নম্বর *<input required type="tel" value={providerDraft.phone} onChange={e=>setProviderDraft({...providerDraft,phone:e.target.value})} className={inputClass}/></label>
                 <label className="block text-xs text-[#C7DFD4]">বিকল্প মোবাইল নম্বর<input type="tel" value={providerDraft.altPhone} onChange={e=>setProviderDraft({...providerDraft,altPhone:e.target.value})} className={inputClass}/></label>
+                <label className="block text-xs text-[#C7DFD4]">আরও যোগাযোগ নম্বর (সর্বমোট সর্বোচ্চ ৫টি)<textarea rows={2} value={providerDraft.phoneNumbersText} onChange={e=>setProviderDraft({...providerDraft,phoneNumbersText:e.target.value})} placeholder="কমা বা নতুন লাইনে আলাদা করুন" className={inputClass}/></label>
                 <label className="block text-xs text-[#C7DFD4]">সেবা ধরন<select value={providerDraft.serviceMode} onChange={e=>setProviderDraft({...providerDraft,serviceMode:e.target.value as ServiceLocationType})} className={inputClass}><option value="home">গ্রাহকের বাসায়</option><option value="shop">দোকানে</option><option value="both">বাসা ও দোকান উভয়ই</option></select></label>
                 <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={providerDraft.availableNow} onChange={e=>setProviderDraft({...providerDraft,availableNow:e.target.checked})}/> বর্তমানে সেবা দিতে উপলব্ধ</label>
                 <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={providerDraft.appointmentRequired} onChange={e=>setProviderDraft({...providerDraft,appointmentRequired:e.target.checked})}/> আগে থেকে অ্যাপয়েন্টমেন্ট প্রয়োজন</label>

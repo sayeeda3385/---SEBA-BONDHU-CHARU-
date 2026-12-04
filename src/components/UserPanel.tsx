@@ -82,6 +82,7 @@ export function UserPanel({
   // User Profile Edit State
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
+  const [profileMobileNumbers, setProfileMobileNumbers] = useState<string[]>([]);
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -101,6 +102,7 @@ export function UserPanel({
     }
     setProfileName(currentUser.fullName);
     setProfileEmail(currentUser.email || '');
+    setProfileMobileNumbers([...(currentUser.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     loadMyContributions();
   }, [currentUser]);
 
@@ -268,6 +270,7 @@ export function UserPanel({
         fullName: profileName,
         email: profileEmail,
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
+        mobileNumbers: profileMobileNumbers.map((value) => value.trim()).filter(Boolean),
       });
       onUserUpdated(res.user);
       setNotice('আপনার ইউজার প্রোফাইল তথ্য হালনাগাদ হয়েছে।');
@@ -880,6 +883,16 @@ export function UserPanel({
                 placeholder="name@example.com"
                 className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (সর্বোচ্চ ৪টি; মূল নম্বরসহ ৫টি)</div>
+              {profileMobileNumbers.map((value, index) => (
+                <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                  onChange={(e) => setProfileMobileNumbers((old) => old.map((v, i) => i === index ? e.target.value : v))}
+                  placeholder={`বিকল্প মোবাইল নম্বর ${index + 1} (ঐচ্ছিক)`}
+                  className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+              ))}
+              <p className="text-[11px] text-[#8BB3A3]">প্রথম নম্বরটি লগইন নম্বর হিসেবে অপরিবর্তিত থাকবে। একই নম্বর পুনরায় ব্যবহার করা যাবে না।</p>
             </div>
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">

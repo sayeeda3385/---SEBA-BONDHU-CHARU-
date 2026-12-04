@@ -404,7 +404,7 @@ export const api = {
     }),
 
   // Admin
-  adminPendingProviders: () => requestJson<{ items: ProviderProfile[] }>('/api/admin/providers/pending-review'),
+  adminPendingProviders: () => requestJson<{ items: ProviderProfile[]; totalPending: number }>('/api/admin/providers/pending-review'),
 
   adminOverview: () =>
     requestJson<{

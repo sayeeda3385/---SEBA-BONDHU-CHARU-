@@ -95,11 +95,11 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
           <ImagePlus className="w-4 h-4" /> {value ? 'ফাইল থেকে ছবি পরিবর্তন' : 'ফাইল থেকে ছবি নির্বাচন'}
         </button>
         {value && <button type="button" onClick={() => { onChange(''); if (fileInputRef.current) fileInputRef.current.value = ''; if (cameraInputRef.current) cameraInputRef.current.value = ''; }} className="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-200 inline-flex items-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> সরান</button>}
-        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={fileInputRef} type="file" accept="image/*" className="absolute w-px h-px opacity-0 pointer-events-none overflow-hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
         <button type="button" onClick={() => cameraInputRef.current?.click()} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#143D2F] text-[#C7DFD4] border border-[#2B6B51] inline-flex items-center gap-1.5">
           <ImagePlus className="w-4 h-4" /> ক্যামেরা দিয়ে তুলুন
         </button>
-        <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="absolute w-px h-px opacity-0 pointer-events-none overflow-hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
       </div>
     </div>
     {error && <p className="text-xs text-rose-300">{error}</p>}

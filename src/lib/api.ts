@@ -547,7 +547,7 @@ export const api = {
 
   adminAuditLogs: () => requestJson<{ items: AuditLogEntry[] }>('/api/admin/audit-logs'),
 
-  getPublicSiteConfig: () => requestJson<{ heroImageUrl: string; creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string }>('/api/public/site-config'),
+  getPublicSiteConfig: () => requestJson<{ heroImageUrl: string; creatorName?: string; creatorTitle?: string; creatorPhone?: string; creatorPhones?: string[]; creatorAddress?: string; creatorPhotoUrl?: string; appLogoUrl?: string }>('/api/public/site-config'),
 
   adminNotifications: () => requestJson<{ items: AdminNotification[]; unreadCount: number }>('/api/admin/notifications'),
   adminMarkNotificationsRead: (ids: string[]) => requestJson<{ok:boolean}>('/api/admin/notifications/read',{method:'POST',body:JSON.stringify({ids})}),

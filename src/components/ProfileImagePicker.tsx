@@ -26,16 +26,47 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
         reader.onerror = () => reject(new Error('ছবি পড়া যায়নি।'));
         reader.readAsDataURL(file);
       });
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = source;
-      });
-      const scale = Math.min(1, 640 / Math.max(image.width, image.height));
+      // Prefer createImageBitmap: Android document providers often expose images as Blob objects
+      // even when the browser's HTMLImageElement decoder cannot resolve their temporary file URL.
+      let drawable: CanvasImageSource;
+      let width = 0;
+      let height = 0;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file);
+          drawable = bitmap;
+          width = bitmap.width;
+          height = bitmap.height;
+        } catch {
+          const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('এই ছবির ফরম্যাটটি ব্রাউজারে খোলা যাচ্ছে না। JPG বা PNG ছবি নির্বাচন করুন।'));
+            img.src = source;
+          });
+          drawable = image;
+          width = image.width;
+          height = image.height;
+        }
+      } else {
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('এই ছবির ফরম্যাটটি ব্রাউজারে খোলা যাচ্ছে না। JPG বা PNG ছবি নির্বাচন করুন।'));
+          img.src = source;
+        });
+        drawable = image;
+        width = image.width;
+        height = image.height;
+      }
+      if (!width || !height) throw new Error('ছবিটি পড়া যায়নি। JPG বা PNG ছবি নির্বাচন করুন।');
+      const scale = Math.min(1, 640 / Math.max(width, height));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('ছবি প্রস্তুত করা যায়নি।');
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
       const compressed = canvas.toDataURL('image/jpeg', 0.78);
       if (compressed.length > 900_000) throw new Error('ছবিটি ছোট করে আবার নির্বাচন করুন।');
       onChange(compressed);
@@ -52,7 +83,7 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
           <ImagePlus className="w-4 h-4" /> {value ? 'ফাইল থেকে ছবি পরিবর্তন' : 'ফাইল থেকে ছবি নির্বাচন'}
         </button>
         {value && <button type="button" onClick={() => { onChange(''); if (fileInputRef.current) fileInputRef.current.value = ''; if (cameraInputRef.current) cameraInputRef.current.value = ''; }} className="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-200 inline-flex items-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> সরান</button>}
-        <input ref={fileInputRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void handleFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
         <button type="button" onClick={() => cameraInputRef.current?.click()} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#143D2F] text-[#C7DFD4] border border-[#2B6B51] inline-flex items-center gap-1.5">
           <ImagePlus className="w-4 h-4" /> ক্যামেরা দিয়ে তুলুন
         </button>

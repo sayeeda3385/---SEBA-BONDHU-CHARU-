@@ -60,15 +60,27 @@ export function ProfileImagePicker({ value, onChange, label = 'প্রোফ�
         height = image.height;
       }
       if (!width || !height) throw new Error('ছবিটি পড়া যায়নি। JPG বা PNG ছবি নির্বাচন করুন।');
-      const scale = Math.min(1, 640 / Math.max(width, height));
+      // Keep the data URL below the server's 950 KB validation limit.
+      // Large camera photos are progressively resized/compressed instead of being rejected.
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('ছবি প্রস্তুত করা যায়নি।');
-      ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
-      const compressed = canvas.toDataURL('image/jpeg', 0.78);
-      if (compressed.length > 900_000) throw new Error('ছবিটি ছোট করে আবার নির্বাচন করুন।');
+      let maxDimension = Math.min(640, Math.max(width, height));
+      let compressed = '';
+      while (maxDimension >= 320) {
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.78, 0.68, 0.58, 0.48, 0.38]) {
+          compressed = canvas.toDataURL('image/jpeg', quality);
+          if (compressed.length <= 850_000) break;
+        }
+        if (compressed.length <= 850_000) break;
+        maxDimension = Math.floor(maxDimension * 0.8);
+      }
+      if (!compressed || compressed.length > 900_000) throw new Error('এই ছবিটি ছোট করেও সংরক্ষণ করা যাচ্ছে না। অন্য JPG/PNG ছবি নির্বাচন করুন।');
       onChange(compressed);
     } catch (err) { setError(err instanceof Error ? err.message : 'ছবি প্রস্তুত করা যায়নি।'); }
   }

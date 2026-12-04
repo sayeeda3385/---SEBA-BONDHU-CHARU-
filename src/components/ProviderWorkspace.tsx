@@ -21,6 +21,7 @@ export function ProviderWorkspace({
   const [displayName, setDisplayName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [bioBn, setBioBn] = useState('');
+  const [phoneNumbersText, setPhoneNumbersText] = useState('');
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
@@ -36,6 +37,7 @@ export function ProviderWorkspace({
     setDisplayName(providerProfile.displayName);
     setOwnerName(providerProfile.ownerName || '');
     setBioBn(providerProfile.bioBn);
+    setPhoneNumbersText((providerProfile.phoneNumbers || [providerProfile.phoneNormalized]).slice(1).join('\n'));
     setServiceMode(providerProfile.serviceMode);
     setBaseRate(String(providerProfile.baseRate));
     setTravelFeeBase(String(providerProfile.travelFeeBase));
@@ -83,6 +85,7 @@ export function ProviderWorkspace({
       await api.updateProvider(providerProfile.id, {
         displayName,
         ownerName: providerProfile.entityKind === 'shop' ? ownerName.trim() : '',
+        phoneNumbers: [providerProfile.phoneNormalized, ...phoneNumbersText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5),
         bioBn,
         serviceMode,
         baseRate: Number(baseRate) || 0,
@@ -146,6 +149,13 @@ export function ProviderWorkspace({
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রতিষ্ঠান / দোকান মালিকের নাম</label>
           <input type="text" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="মালিকের পূর্ণ নাম" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
         </div>}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-[#C7DFD4]">প্রধান নম্বর (লগইন / প্রোফাইল নম্বর)</label>
+          <input type="tel" readOnly value={providerProfile.phoneNormalized} className="w-full px-3.5 py-2 text-sm bg-[#102D22] border border-[#235643] rounded-xl text-[#8BB3A3]" />
+          <label htmlFor="provider-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] pt-2">অতিরিক্ত যোগাযোগ নম্বর (প্রধান নম্বরসহ সর্বোচ্চ ৫টি)</label>
+          <textarea id="provider-extra-phones" rows={3} value={phoneNumbersText} onChange={(e) => setPhoneNumbersText(e.target.value)} placeholder="০১৮XXXXXXXX&#10;০১৯XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+          <p className="text-[11px] text-[#8BB3A3]">প্রতি লাইনে একটি নম্বর লিখুন অথবা কমা দিয়ে আলাদা করুন। একই নম্বর পুনরায় দেওয়া যাবে না।</p>
+        </div>
 
         <div>
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা প্রদানের ধরন (Service Location Type)</label>

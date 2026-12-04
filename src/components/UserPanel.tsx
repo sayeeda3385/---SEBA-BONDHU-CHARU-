@@ -157,7 +157,7 @@ export function UserPanel({
     setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
     setAltPhone(item.altPhone || '');
-    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(1).join('\n'));
+    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(2).join('\n'));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);

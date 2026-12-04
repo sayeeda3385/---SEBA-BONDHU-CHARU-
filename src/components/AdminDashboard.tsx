@@ -160,14 +160,14 @@ function HeroBannerImagePicker({
   return (
     <div className="border-t border-[#1E4A3A] pt-4 space-y-3">
       <div>
-        <div className="text-sm font-semibold text-[#F1F7F4]">হোমপেজের ব্যানার ছবি পরিবর্তন</div>
-        <p className="mt-1 text-[11px] text-[#9CC0B1]">মোবাইলের ফাইল ম্যানেজার / গ্যালারি থেকে ছবি নির্বাচন করুন অথবা সরাসরি ক্যামেরা দিয়ে নতুন ছবি তুলুন।</p>
+        <div className="text-sm font-semibold text-[#F1F7F4]">ল্যান্ডিং পেজ ও অ্যাপ হোমপেজের ছবি পরিবর্তন</div>
+        <p className="mt-1 text-[11px] text-[#9CC0B1]">এই একই ছবি পাবলিক ল্যান্ডিং পেজ ও লগইনের পরের হোমপেজে দেখানো হবে। মোবাইলের ফাইল ম্যানেজার / গ্যালারি থেকে ছবি নিন অথবা ক্যামেরা দিয়ে তুলুন; পরে প্রয়োজনমতো আবার পরিবর্তন করতে পারবেন।</p>
       </div>
       <div className="w-full max-w-xl overflow-hidden rounded-xl border border-[#235643] bg-[#081D16] aspect-[16/6]">
         {draft ? (
-          <img src={draft} alt="নতুন হোমপেজ ব্যানারের প্রিভিউ" className="h-full w-full object-contain" />
+          <img src={draft} alt="ল্যান্ডিং ও হোমপেজের নতুন ছবির প্রিভিউ" className="h-full w-full object-contain" />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-[#9CC0B1]">ডিফল্ট ব্যানার ছবি ব্যবহার হচ্ছে</div>
+          <div className="flex h-full items-center justify-center text-xs text-[#9CC0B1]">ডিফল্ট হোমপেজ ছবি ব্যবহার হচ্ছে</div>
         )}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -182,7 +182,7 @@ function HeroBannerImagePicker({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void saveImage()} disabled={busy || !draft || draft === value} className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#05241B] disabled:cursor-not-allowed disabled:opacity-40">
-          <Save className="h-4 w-4" /> {busy ? 'সংরক্ষণ হচ্ছে...' : 'ব্যানার ছবি সংরক্ষণ করুন'}
+          <Save className="h-4 w-4" /> {busy ? 'সংরক্ষণ হচ্ছে...' : 'হোমপেজের ছবি সংরক্ষণ করুন'}
         </button>
         <button type="button" onClick={() => void resetImage()} disabled={busy || !value} className="inline-flex items-center gap-2 rounded-lg border border-[#235643] px-3 py-2.5 text-xs text-[#9CC0B1] disabled:opacity-40">
           <RotateCcw className="h-4 w-4" /> ডিফল্ট ছবি ফিরিয়ে আনুন

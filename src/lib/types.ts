@@ -357,11 +357,26 @@ export interface AdminNotification {
   read: boolean;
 }
 
+export interface AiTrainingEntry {
+  id: string;
+  topic: string;
+  question: string;
+  answer: string;
+  keywords: string[];
+  status: 'draft' | 'published' | 'disabled';
+  createdAt: string;
+  updatedAt: string;
+  createdByUserId: string;
+  createdByName: string;
+}
+
 export interface SystemConfig {
   aiEnabled: boolean;
   aiDailyBudgetTokens: number;
   aiTokensUsedToday: number;
   aiUsageDate?: string;
+  /** Creator-managed knowledge entries used to ground Charu AI replies. */
+  aiTrainingEntries?: AiTrainingEntry[];
   contactSharingPolicy: 'after_acceptance' | 'always_masked' | 'public_provider';
   maxComplaintPerHour: number;
   cancellationPolicyNote: string;

@@ -212,6 +212,13 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    // Backfill session storage for Preview databases created before persistent login sessions were introduced.
+    if (!cachedState.sessions || typeof cachedState.sessions !== 'object' || Array.isArray(cachedState.sessions)) {
+      cachedState.sessions = {};
+      persistDb();
+      await flushPersistentStore();
+      console.log('Initialized persistent session storage for the existing database.');
+    }
     if (!Array.isArray(cachedState.systemConfig.aiTrainingEntries)) {
       const trainedAt = new Date().toISOString();
       const starterKnowledge = [
@@ -352,6 +359,7 @@ export function getDb(): DatabaseState {
       if (!Array.isArray(parsed.notices)) {
         parsed.notices = isProductionCleanMode() ? [] : structuredClone(SEED_NOTICES);
       }
+      if (!parsed.sessions || typeof parsed.sessions !== 'object' || Array.isArray(parsed.sessions)) parsed.sessions = {};
       cachedState = parsed;
       return cachedState;
     } catch (err) {

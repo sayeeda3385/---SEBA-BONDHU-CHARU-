@@ -51,8 +51,8 @@ import {
   flushPersistentStore,
   backupCurrentDatabaseState,
   replaceDatabaseState,
+  type DatabaseState,
 } from './src/server/store';
-import { validateDatabaseBackupEnvelope } from './src/server/backupValidation';
 
 dotenv.config();
 
@@ -63,19 +63,6 @@ interface AuthedRequest extends Request {
     sessionId: string;
     fullName: string;
   };
-}
-
-function normalizeContactPhones(primary: string, raw: unknown, legacyAlt?: unknown): string[] | null {
-  const extras = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,;\n]+/) : [];
-  const candidates = [primary, ...extras, ...(typeof legacyAlt === 'string' && legacyAlt.trim() ? [legacyAlt] : [])];
-  const normalized: string[] = [];
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string' || !candidate.trim()) continue;
-    const result = normalizeBdPhone(candidate);
-    if (!result.valid || !result.normalized) return null;
-    if (!normalized.includes(result.normalized)) normalized.push(result.normalized);
-  }
-  return normalized.length <= 5 ? normalized : null;
 }
 
 function getAuthContext(req: AuthedRequest) {
@@ -116,12 +103,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   }
   const db = getDb();
   const pathName = req.path;
-  const isReviewWorkflowPath =
-    pathName === '/api/admin/providers/pending-review' ||
-    (pathName.startsWith('/api/admin/workers/') &&
-      (pathName.endsWith('/reviewer') || pathName.endsWith('/verify')));
-  const moduleForPath = isReviewWorkflowPath ? 'reviewInbox'
-    : pathName.startsWith('/api/admin/analytics') ? 'analytics'
+  const moduleForPath = pathName.startsWith('/api/admin/analytics') ? 'analytics'
     : pathName.startsWith('/api/admin/branches') ? 'branches'
     : pathName.startsWith('/api/admin/providers') || pathName.startsWith('/api/admin/workers') ? 'providers'
     : pathName.startsWith('/api/admin/reviews') ? 'reviews'
@@ -134,7 +116,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
     : pathName.startsWith('/api/admin/backups') ? 'backup'
     : pathName.startsWith('/api/admin/ai') ? 'ai'
     : 'overview';
-  if (db.systemConfig.moduleEnabled?.[moduleForPath] === false && ctx.role !== 'super_admin') return res.status(403).json({ error: 'এই মডিউলটি বর্তমানে Super Admin দ্বারা বন্ধ রাখা হয়েছে।' });
+  if (db.systemConfig.moduleEnabled?.[moduleForPath] === false) return res.status(403).json({ error: 'এই মডিউলটি বর্তমানে Super Admin দ্বারা বন্ধ রাখা হয়েছে।' });
   const allowedModules = db.systemConfig.roleModulePermissions?.[ctx.role];
   if (Array.isArray(allowedModules) && !allowedModules.includes(moduleForPath) && ctx.role !== 'super_admin') {
     return res.status(403).json({ error: 'এই মডিউল ব্যবহারের অনুমতি আপনার নেই।' });
@@ -156,6 +138,7 @@ function createSessionForUser(userId: string, role: UserRole) {
     refreshTokenHash: hashToken(refreshToken),
     expiresAt: refreshExp,
   };
+  persistDb();
 
   const accessToken = signAccessToken({ sessionId, userId, role, exp: accessExp });
   return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
@@ -185,9 +168,49 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
   }
 }
 
+const requestBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function allowRequest(req: Request, key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucketKey = `${key}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+  const current = requestBuckets.get(bucketKey);
+  if (!current || current.resetAt <= now) {
+    requestBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  current.count += 1;
+  return current.count <= limit;
+}
+
+function requireRequestBudget(key: string, limit: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!allowRequest(req, key, limit, windowMs)) {
+      return res.status(429).json({ error: 'অনেকগুলো অনুরোধ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    }
+    next();
+  };
+}
+
+function publicOrigin(req: Request): string | null {
+  const configured = process.env.PUBLIC_ORIGIN?.trim().replace(/\/$/, '');
+  if (configured && /^https:\/\//i.test(configured)) return configured;
+  const host = String(req.get('host') || '').toLowerCase();
+  if (host === 'seba-bondhu-charu-preview.onrender.com') return 'https://seba-bondhu-charu-preview.onrender.com';
+  return null;
+}
+
 export function createApp() {
   const app = express();
-  app.use(express.json({ limit: '25mb' }));
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
+    next();
+  });
+  app.use(express.json({ limit: '5mb' }));
   app.use((_req, res, next) => {
     const sendJson = res.json.bind(res);
     res.json = ((body: unknown) => {
@@ -205,11 +228,29 @@ export function createApp() {
     res.json({ ok: true, service: 'seba-bondhu-charu' });
   });
 
+  // These must be declared before the SPA fallback so crawlers never receive index.html.
+  app.get('/robots.txt', (req, res) => {
+    const origin = publicOrigin(req);
+    res.type('text/plain').send([
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      ...(origin ? [`Sitemap: ${origin}/sitemap.xml`] : []),
+      '',
+    ].join('\n'));
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const origin = publicOrigin(req);
+    if (!origin) return res.status(503).type('text/plain').send('Sitemap origin is not configured.');
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url></urlset>`);
+  });
+
   // ---------------------------------------------------------------------------
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
-  app.post('/api/auth/register', async (req, res) => {
-    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+  app.post('/api/auth/register', (req, res) => {
+    const { fullName, shopName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -221,8 +262,6 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -253,7 +292,6 @@ export function createApp() {
       fullName: fullName.trim(),
       profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -289,7 +327,6 @@ export function createApp() {
       if (unclaimedMatch) {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
-        unclaimedMatch.phoneNumbers = userRecord.phoneNumbers;
         unclaimedMatch.displayName = requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName;
         if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
         if (requestedRole === 'shop_owner') {
@@ -340,7 +377,6 @@ export function createApp() {
         shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
         ownerName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
-        phoneNumbers: userRecord.phoneNumbers,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
         bioEn: 'Newly registered provider profile.',
         categoryIds: ['cat-other'],
@@ -381,7 +417,6 @@ export function createApp() {
 
     persistDb();
     const tokens = createSessionForUser(userRecord.id, userRecord.role);
-    await persistDb();
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
@@ -389,7 +424,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/login', async (req, res) => {
+  app.post('/api/auth/login', requireRequestBudget('auth-login', 12, 10 * 60 * 1000), (req, res) => {
     const { phone, password } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -420,7 +455,6 @@ export function createApp() {
 
     clearLoginFailures(phoneRes.normalized);
     const tokens = createSessionForUser(user.id, user.role);
-    await persistDb();
     setRefreshCookie(res, tokens);
     res.json({
       user: sanitizeUser(user),
@@ -428,7 +462,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/refresh', async (req, res) => {
+  app.post('/api/auth/refresh', (req, res) => {
     const cookieTokens = readRefreshCookie(req);
     const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
     const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
@@ -452,17 +486,16 @@ export function createApp() {
     // Rotate token
     existingSession.revokedAt = Date.now();
     const nextTokens = createSessionForUser(user.id, user.role);
-    await persistDb();
     setRefreshCookie(res, nextTokens);
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
 
-  app.post('/api/auth/logout', requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const session = req.authUser ? db.sessions[req.authUser.sessionId] : null;
     if (session) {
       session.revokedAt = Date.now();
-      await persistDb();
+      persistDb();
     }
     res.clearCookie('sb_refresh', {
       httpOnly: true,
@@ -476,7 +509,7 @@ export function createApp() {
   app.get('/api/auth/creator-setup-status', (_req, res) => {
     const db = getDb();
     const hasConfiguredSetupCode = Boolean(process.env.ADMIN_SETUP_CODE?.trim());
-    const canClaimInitialCreator = !hasConfiguredSetupCode && !db.creatorSetupClaimed;
+    const canClaimInitialCreator = process.env.NODE_ENV !== 'production' && !hasConfiguredSetupCode && !db.creatorSetupClaimed;
     res.json({
       canClaimInitialCreator,
       requiresSetupCode: hasConfiguredSetupCode,
@@ -485,8 +518,8 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/setup-creator', async (req, res) => {
-    const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
+  app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), (req, res) => {
+    const { fullName, phone, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -495,8 +528,6 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -505,6 +536,9 @@ export function createApp() {
     }
 
     const db = getDb();
+    if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_SETUP_CODE?.trim()) {
+      return res.status(503).json({ error: 'Production creator setup is disabled until ADMIN_SETUP_CODE is configured.' });
+    }
     const configuredCode = process.env.ADMIN_SETUP_CODE?.trim() || '';
 
     if (configuredCode) {
@@ -536,7 +570,6 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
       role: 'super_admin' as const,
@@ -564,7 +597,6 @@ export function createApp() {
     });
 
     const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
-    await persistDb();
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(creatorRecord),
@@ -580,24 +612,12 @@ export function createApp() {
     res.json({ user: sanitizeUser(user), providerProfile });
   });
 
-  app.put('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
+  app.put('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, phoneNumbers, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
-    if (phoneNumbers !== undefined) {
-      const normalized = normalizeContactPhones(user.phoneNormalized, phoneNumbers);
-      if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-      user.phoneNumbers = normalized;
-      // A provider editing their account profile must keep the linked public worker/shop profile in sync.
-      const linkedProvider = db.providers.find((provider) => provider.userId === user.id);
-      if (linkedProvider) {
-        linkedProvider.phoneNumbers = normalized;
-        linkedProvider.altPhone = normalized[1];
-        linkedProvider.updatedAt = new Date().toISOString();
-      }
-    }
+    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -617,7 +637,7 @@ export function createApp() {
       user.profileImageUrl = profileImageUrl || undefined;
     }
     user.updatedAt = new Date().toISOString();
-    await persistDb();
+    persistDb();
     res.json({ user: sanitizeUser(user) });
   });
 
@@ -640,7 +660,7 @@ export function createApp() {
   });
 
   // Admin-assisted password reset (NO OTP)
-  app.post('/api/auth/password-reset/request', (req, res) => {
+  app.post('/api/auth/password-reset/request', requireRequestBudget('auth-password-reset', 5, 10 * 60 * 1000), (req, res) => {
     const { phone, reason } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -689,59 +709,6 @@ export function createApp() {
     user.updatedAt = new Date().toISOString();
     persistDb();
     res.json({ ok: true });
-  });
-
-  // Public geocoding: use only broad locality names, never personal/unit/phone details.
-  const geocodeCache = new Map<string, { items: Array<{ lat: number; lng: number; displayName: string; importance: number }> ; cachedAt: number }>();
-  let lastNominatimRequestAt = 0;
-  app.get('/api/locations/geocode', async (req, res) => {
-    const rawQuery = String(req.query.q || '').trim();
-    if (rawQuery.length < 3 || rawQuery.length > 180) {
-      return res.status(400).json({ error: 'কমপক্ষে ৩ অক্ষরের সাধারণ এলাকার নাম লিখুন।' });
-    }
-    // Remove phone numbers, house/holding numbers and detailed personal address fragments.
-    const broadQuery = rawQuery
-      .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, ' ')
-      .replace(/\\b(?:house|holding|flat|floor|road|বাসা|বাড়ি|বাড়ি|হোল্ডিং|ফ্ল্যাট|রোড|ফোন|মোবাইল)\\b[^,;]*/gi, ' ')
-      .replace(/\\d+/g, ' ')
-      .replace(/[;,]+/g, ' ')
-      .replace(/\\s+/g, ' ')
-      .trim();
-    if (broadQuery.length < 3) {
-      return res.status(400).json({ error: 'শুধু গ্রাম, ইউনিয়ন, উপজেলা বা জেলার নাম দিয়ে খুঁজুন।' });
-    }
-    const cacheKey = normalizeSearchText(broadQuery);
-    const cached = geocodeCache.get(cacheKey);
-    if (cached && Date.now() - cached.cachedAt < 30 * 24 * 60 * 60 * 1000) {
-      return res.json({ items: cached.items, source: 'cache', attribution: '© OpenStreetMap contributors' });
-    }
-    try {
-      const waitMs = Math.max(0, 1100 - (Date.now() - lastNominatimRequestAt));
-      if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
-      lastNominatimRequestAt = Date.now();
-      const url = new URL('https://nominatim.openstreetmap.org/search');
-      url.searchParams.set('q', `${broadQuery}, Bangladesh`);
-      url.searchParams.set('format', 'jsonv2');
-      url.searchParams.set('limit', '5');
-      url.searchParams.set('countrycodes', 'bd');
-      url.searchParams.set('addressdetails', '1');
-      const response = await fetch(url, {
-        headers: { 'User-Agent': 'SebaBondhuCharu/1.0 (location lookup; contact: support@seba-bondhu-charu.com)', 'Accept-Language': 'bn,en' },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) return res.status(502).json({ error: 'লোকেশন সার্চ সার্ভিস সাময়িকভাবে পাওয়া যাচ্ছে না।' });
-      const data = await response.json() as Array<{ lat?: string; lon?: string; display_name?: string; importance?: number; address?: { country_code?: string } }>;
-      const items = data
-        .filter((item) => item.address?.country_code === 'bd')
-        .map((item) => ({ lat: Number(item.lat), lng: Number(item.lon), displayName: String(item.display_name || ''), importance: Number(item.importance || 0) }))
-        .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng) && item.lat >= 20.5 && item.lat <= 26.8 && item.lng >= 88 && item.lng <= 93);
-      geocodeCache.set(cacheKey, { items, cachedAt: Date.now() });
-      if (geocodeCache.size > 1000) geocodeCache.delete(geocodeCache.keys().next().value!);
-      res.json({ items, source: 'openstreetmap', attribution: '© OpenStreetMap contributors', requiresConfirmation: true });
-    } catch (error) {
-      console.warn('Geocoding lookup failed:', error);
-      res.status(503).json({ error: 'এই মুহূর্তে ঠিকানা থেকে লোকেশন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।' });
-    }
   });
 
   // ---------------------------------------------------------------------------
@@ -924,21 +891,12 @@ export function createApp() {
         if (maxPrice > 0 && p.baseRate > maxPrice) return false;
         if (areaLocation && !isProviderInLocationScope(p, areaLocation)) return false;
         if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
-        if (selectedLocation) {
-          // A selected upazila (or any child location carrying its upazilaId)
-          // is a hard administrative boundary. Nearby radius must never leak
-          // providers from another upazila into this result set.
-          const selectedUpazilaId = selectedLocation.type === 'upazila'
-            ? selectedLocation.id
-            : selectedLocation.upazilaId;
-          if (selectedUpazilaId && p.upazilaId !== selectedUpazilaId) return false;
-          if (!isProviderInLocationScope(p, selectedLocation)) {
-            if (refLat === null || refLng === null) return false;
-            const resolved = resolveProviderMapCoordinates(p, db.locations);
-            if (resolved.lat === null || resolved.lng === null) return false;
-            const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
-            if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
-          }
+        if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
+          if (refLat === null || refLng === null) return false;
+          const resolved = resolveProviderMapCoordinates(p, db.locations);
+          if (resolved.lat === null || resolved.lng === null) return false;
+          const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
+          if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
         }
         if (q) {
           const catNames = db.categories
@@ -1031,7 +989,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.post('/api/providers/community', requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/providers/community', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
       entityKind,
@@ -1039,7 +997,6 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
-      phoneNumbers,
       categoryIds,
       serviceMode,
       locationId,
@@ -1074,8 +1031,6 @@ export function createApp() {
       normalizedAltPhone = altPhoneRes.normalized;
     }
 
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     const db = getDb();
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
@@ -1120,8 +1075,7 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
-      altPhone: normalizedContactPhones[1],
+      altPhone: normalizedAltPhone,
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)
@@ -1157,7 +1111,7 @@ export function createApp() {
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
       travelFeePolicy: normalizedMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
-      baseRate: Math.max(0, Number(baseRate) || 0),
+      baseRate: Math.max(0, Number(baseRate) || 350),
       quotationPolicy: 'কাজের পূর্বে আলোচনা সাপেক্ষে কোটেশন',
       openingHours:
         typeof openingHours === 'string' && openingHours.trim()
@@ -1176,7 +1130,8 @@ export function createApp() {
     };
 
     db.providers.unshift(newProvider);
-    // Persist the submission and audit trail before confirming success to the client.
+    // Persist community submissions immediately so they survive restarts and appear in the admin review queue.
+    persistDb();
     appendAuditLog({
       actorId: auth.userId,
       actorName: auth.fullName,
@@ -1187,7 +1142,6 @@ export function createApp() {
       summary: `User (${auth.role}) added ${newProvider.entityKind}: ${newProvider.displayName}`,
     });
 
-    await persistDb();
     res.status(201).json({ provider: newProvider });
   });
 
@@ -1205,7 +1159,7 @@ export function createApp() {
     res.json({ provider: publicProvider, reviews, ratingDistribution: stats.distribution });
   });
 
-  app.put('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
+  app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
@@ -1223,7 +1177,6 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
-      phoneNumbers,
       bioBn,
       bioEn,
       profileImageUrl,
@@ -1245,31 +1198,6 @@ export function createApp() {
       mapLng,
     } = req.body || {};
 
-    // Keep a claimed provider profile and its login account on the same primary/contact numbers.
-    const linkedAccount = provider.userId ? db.users.find((user) => user.id === provider.userId) : undefined;
-    // Validate all contact numbers before changing any provider fields.
-    let validatedContactPhones:string[]|null=null;
-    let validatedPrimaryPhone:string|undefined;
-    if ((typeof phone==='string'&&phone.trim()) || phoneNumbers!==undefined || altPhone!==undefined) {
-      let nextPrimary=provider.phoneNormalized;
-      if(typeof phone==='string'&&phone.trim()){
-        const primaryResult=normalizeBdPhone(phone);
-        if(!primaryResult.valid||!primaryResult.normalized)return res.status(400).json({error:primaryResult.error||'প্রধান মোবাইল নম্বর সঠিক নয়।'});
-        nextPrimary=primaryResult.normalized;
-        if(db.users.some((user)=>user.phoneNormalized===nextPrimary&&user.id!==provider.userId))return res.status(409).json({error:'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।'});
-      }
-      let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(provider.phoneNumbers||[]).filter(value=>value!==provider.phoneNormalized);
-      if(altPhone!==undefined){
-        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\n]+/):[];
-        if(typeof altPhone==='string'&&altPhone.trim()){if(extras.length)extras[0]=altPhone;else extras.push(altPhone);}
-        else extras.splice(0,1);
-        nextExtras=extras;
-      }
-      validatedContactPhones=normalizeContactPhones(nextPrimary,nextExtras);
-      if(!validatedContactPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
-      validatedPrimaryPhone=nextPrimary;
-    }
-
     if (entityKind === 'worker' || entityKind === 'shop') {
       provider.entityKind = entityKind;
       provider.shopName = entityKind === 'shop' ? (displayName || provider.displayName) : undefined;
@@ -1279,11 +1207,30 @@ export function createApp() {
       if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
     }
     if (provider.entityKind === 'shop' && typeof ownerName === 'string') provider.ownerName = ownerName.trim().slice(0, 120) || undefined;
-    if(validatedContactPhones&&validatedPrimaryPhone){
-      provider.phoneNormalized=validatedPrimaryPhone;
-      provider.phoneNumbers=validatedContactPhones;
-      provider.altPhone=validatedContactPhones[1];
-      if(linkedAccount){linkedAccount.phoneNormalized=validatedPrimaryPhone;linkedAccount.phoneNumbers=validatedContactPhones;linkedAccount.updatedAt=new Date().toISOString();}
+    if (typeof phone === 'string' && phone.trim()) {
+      const phoneRes = normalizeBdPhone(phone);
+      if (!phoneRes.valid || !phoneRes.normalized) {
+        return res.status(400).json({ error: phoneRes.error });
+      }
+      provider.phoneNormalized = phoneRes.normalized;
+    }
+    if (altPhone !== undefined) {
+      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
+      else {
+        const altPhoneRes = normalizeBdPhone(altPhone);
+        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
+        provider.altPhone = altPhoneRes.normalized;
+      }
+    }
+    if (altPhone !== undefined) {
+      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
+      else {
+        const altPhoneRes = normalizeBdPhone(altPhone);
+        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
+        provider.altPhone = altPhoneRes.normalized;
+      }
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);
@@ -1358,18 +1305,6 @@ export function createApp() {
       }
     }
 
-    // Editing a rejected community submission by its owner/submitting user is a resubmission.
-    // Put it back into the review queue and clear the previous decision/assignment.
-    if (provider.verificationStatus === 'rejected' && !isAdminRole(auth.role)) {
-      provider.verificationStatus = 'pending_review';
-      delete provider.reviewAssignedToUserId;
-      delete provider.reviewAssignedToName;
-      delete provider.reviewAssignedAt;
-      delete provider.reviewedAt;
-      delete provider.reviewedByUserId;
-      delete provider.reviewedByName;
-      delete provider.reviewReason;
-    }
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({
       actorId: auth.userId,
@@ -1380,11 +1315,10 @@ export function createApp() {
       entityId: provider.id,
       summary: `Updated ${provider.entityKind} ${provider.displayName}`,
     });
-    await persistDb();
     res.json({ provider });
   });
 
-  app.delete('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
+  app.delete('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = db.providers.findIndex((p) => p.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Provider not found.' });
@@ -1412,7 +1346,6 @@ export function createApp() {
       entityId: provider.id,
       summary: `Removed ${provider.entityKind} ${provider.displayName}`,
     });
-    await persistDb();
     res.json({ ok: true, deletedId: provider.id });
   });
 
@@ -1434,62 +1367,6 @@ export function createApp() {
     res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
 
-  // Consent-based live location sharing for an active booking. Only the assigned provider can publish GPS.
-  app.get('/api/bookings/:id/location-sharing', requireAuth, (req: AuthedRequest, res) => {
-    const db = getDb();
-    const auth = req.authUser!;
-    const booking = db.bookings.find((item) => item.id === req.params.id);
-    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-    const provider = db.providers.find((item) => item.id === booking.providerId);
-    if (booking.customerId !== auth.userId && provider?.userId !== auth.userId && !isAdminRole(auth.role)) return res.status(403).json({ error: 'Access denied.' });
-    const share = booking.locationSharing;
-    if (!share?.enabled) return res.json({ locationSharing: { enabled: false, stoppedAt: share?.stoppedAt } });
-    const { enabled, consentAt, lat, lng, accuracy, updatedAt } = share;
-    res.json({ locationSharing: { enabled, consentAt, lat, lng, accuracy, updatedAt, stale: !updatedAt || Date.now() - Date.parse(updatedAt) > 120000 } });
-  });
-
-  app.post('/api/bookings/:id/location-sharing/start', requireAuth, (req: AuthedRequest, res) => {
-    const db = getDb();
-    const auth = req.authUser!;
-    const booking = db.bookings.find((item) => item.id === req.params.id);
-    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-    const provider = db.providers.find((item) => item.id === booking.providerId);
-    if (provider?.userId !== auth.userId) return res.status(403).json({ error: 'শুধু বুকিংয়ের নির্ধারিত সেবাদাতা নিজের সম্মতিতে লোকেশন শেয়ার শুরু করতে পারবেন।' });
-    if (!['accepted', 'confirmed', 'in_progress'].includes(booking.status)) return res.status(400).json({ error: 'কাজ গ্রহণ/নিশ্চিত হওয়ার পর লোকেশন শেয়ার শুরু করা যাবে।' });
-    booking.locationSharing = { enabled: true, consentAt: new Date().toISOString() };
-    booking.updatedAt = new Date().toISOString();
-    persistDb();
-    res.json({ booking });
-  });
-
-  app.post('/api/bookings/:id/location-sharing/point', requireAuth, (req: AuthedRequest, res) => {
-    const db = getDb();
-    const auth = req.authUser!;
-    const booking = db.bookings.find((item) => item.id === req.params.id);
-    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-    const provider = db.providers.find((item) => item.id === booking.providerId);
-    if (provider?.userId !== auth.userId) return res.status(403).json({ error: 'শুধু নির্ধারিত সেবাদাতা GPS পাঠাতে পারবেন।' });
-    if (!booking.locationSharing?.enabled || ['completed', 'cancelled', 'rejected'].includes(booking.status)) return res.status(409).json({ error: 'এই বুকিংয়ে লাইভ লোকেশন শেয়ার চালু নেই।' });
-    const lat = Number(req.body?.lat); const lng = Number(req.body?.lng); const accuracy = Number(req.body?.accuracy);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93 || (Number.isFinite(accuracy) && accuracy > 500)) return res.status(400).json({ error: 'GPS অবস্থান বৈধ নয় বা নির্ভুলতা খুব কম।' });
-    booking.locationSharing = { ...booking.locationSharing, enabled: true, lat, lng, accuracy: Number.isFinite(accuracy) ? accuracy : undefined, updatedAt: new Date().toISOString() };
-    persistDb();
-    res.json({ booking });
-  });
-
-  app.post('/api/bookings/:id/location-sharing/stop', requireAuth, (req: AuthedRequest, res) => {
-    const db = getDb();
-    const auth = req.authUser!;
-    const booking = db.bookings.find((item) => item.id === req.params.id);
-    if (!booking) return res.status(404).json({ error: 'Booking not found.' });
-    const provider = db.providers.find((item) => item.id === booking.providerId);
-    if (booking.customerId !== auth.userId && provider?.userId !== auth.userId && !isAdminRole(auth.role)) return res.status(403).json({ error: 'Access denied.' });
-    booking.locationSharing = { enabled: false, stoppedAt: new Date().toISOString() };
-    booking.updatedAt = new Date().toISOString();
-    persistDb();
-    res.json({ booking });
-  });
-
   app.post('/api/bookings', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const {
@@ -1498,8 +1375,6 @@ export function createApp() {
       serviceMode,
       requestedLocationId,
       requestedAddress,
-      requestedLat,
-      requestedLng,
       landmark,
       selectedBranchId,
       scheduledDate,
@@ -1546,8 +1421,6 @@ export function createApp() {
     if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) {
       return res.status(400).json({ error: 'ভবিষ্যতের বৈধ তারিখ ও সময় নির্বাচন করুন।' });
     }
-    if ((requestedLat !== undefined || requestedLng !== undefined) && (!Number.isFinite(Number(requestedLat)) || !Number.isFinite(Number(requestedLng)) || Number(requestedLat) < 20.5 || Number(requestedLat) > 26.8 || Number(requestedLng) < 88 || Number(requestedLng) > 93)) return res.status(400).json({ error: 'ম্যাপ থেকে বৈধ বাংলাদেশি GPS অবস্থান নির্বাচন করুন।' });
-
     if (!description || String(description).trim().length < 5) {
       return res.status(400).json({ error: 'কাজের সংক্ষিপ্ত বিবরণ লিখুন।' });
     }
@@ -1566,8 +1439,6 @@ export function createApp() {
         serviceMode === 'shop'
           ? provider.branches?.find((b) => b.id === selectedBranchId)?.address || provider.addressBn
           : String(requestedAddress).trim(),
-      requestedLat: serviceMode === 'home' && Number.isFinite(Number(requestedLat)) ? Number(requestedLat) : undefined,
-      requestedLng: serviceMode === 'home' && Number.isFinite(Number(requestedLng)) ? Number(requestedLng) : undefined,
       landmark: landmark ? String(landmark).trim() : undefined,
       selectedBranchId: selectedBranchId || undefined,
       scheduledDate: String(scheduledDate),
@@ -1686,7 +1557,6 @@ export function createApp() {
     const oldStatus = booking.status;
     const now = new Date().toISOString();
     booking.status = nextStatus;
-    if (['completed', 'cancelled', 'rejected'].includes(nextStatus) && booking.locationSharing?.enabled) booking.locationSharing = { enabled: false, stoppedAt: now };
     booking.updatedAt = now;
     booking.statusHistory.push({
       oldStatus,
@@ -1835,43 +1705,6 @@ export function createApp() {
       };
     };
     if (ctx && isAdminRole(ctx.role)) {
-      const activeReviewers = db.users.filter((user) => user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt);
-      const activeReviewerIds = new Set(activeReviewers.map((user) => user.id));
-      const reviewerLoads = new Map<string, number>();
-      for (const reviewer of activeReviewers) reviewerLoads.set(reviewer.id, 0);
-      for (const ticket of db.complaints) {
-        if (ticket.status !== 'resolved' && ticket.assignedTo && activeReviewerIds.has(ticket.assignedTo)) {
-          reviewerLoads.set(ticket.assignedTo, (reviewerLoads.get(ticket.assignedTo) || 0) + 1);
-        }
-      }
-      let assignmentsChanged = false;
-      for (const ticket of db.complaints) {
-        if (ticket.status === 'resolved') continue;
-        if (ticket.assignedTo && !activeReviewerIds.has(ticket.assignedTo)) {
-          delete ticket.assignedTo;
-          delete ticket.assignedToName;
-          assignmentsChanged = true;
-        }
-        if (!ticket.assignedTo) {
-          const reviewer = [...activeReviewers].sort((a, b) =>
-            (reviewerLoads.get(a.id) || 0) - (reviewerLoads.get(b.id) || 0) ||
-            String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
-          )[0];
-          if (reviewer) {
-            ticket.assignedTo = reviewer.id;
-            ticket.assignedToName = reviewer.fullName;
-            reviewerLoads.set(reviewer.id, (reviewerLoads.get(reviewer.id) || 0) + 1);
-            assignmentsChanged = true;
-          }
-        } else {
-          const reviewer = db.users.find((user) => user.id === ticket.assignedTo);
-          if (reviewer && ticket.assignedToName !== reviewer.fullName) {
-            ticket.assignedToName = reviewer.fullName;
-            assignmentsChanged = true;
-          }
-        }
-      }
-      if (assignmentsChanged) persistDb();
       return res.json({ items: db.complaints.map(decorateTicket) });
     }
     if (ticketNo) {
@@ -1899,7 +1732,7 @@ export function createApp() {
     res.json({ items: [] });
   });
 
-  app.post('/api/complaints', (req, res) => {
+  app.post('/api/complaints', requireRequestBudget('complaints-create', 10, 10 * 60 * 1000), (req, res) => {
     const { customerName, phone, bookingId, subject, message } = req.body || {};
     if (!customerName || String(customerName).trim().length < 2) {
       return res.status(400).json({ error: 'নাম লিখুন।' });
@@ -1917,18 +1750,6 @@ export function createApp() {
     const ctx = getAuthContext(req);
     const linkedBooking = bookingId ? db.bookings.find((b) => b.id === String(bookingId)) : undefined;
     const linkedProvider = linkedBooking ? db.providers.find((p) => p.id === linkedBooking.providerId) : undefined;
-    const activeReviewers = db.users.filter((user) => user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt);
-    const reviewerLoads = new Map<string, number>();
-    for (const reviewer of activeReviewers) reviewerLoads.set(reviewer.id, 0);
-    for (const existing of db.complaints) {
-      if (existing.status !== 'resolved' && existing.assignedTo && reviewerLoads.has(existing.assignedTo)) {
-        reviewerLoads.set(existing.assignedTo, (reviewerLoads.get(existing.assignedTo) || 0) + 1);
-      }
-    }
-    const assignedReviewer = [...activeReviewers].sort((a, b) =>
-      (reviewerLoads.get(a.id) || 0) - (reviewerLoads.get(b.id) || 0) ||
-      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
-    )[0];
     const ticket = {
       id: `cmp-${crypto.randomUUID().slice(0, 6)}`,
       ticketNo,
@@ -1941,8 +1762,6 @@ export function createApp() {
       subject: String(subject).trim(),
       message: String(message).trim(),
       status: 'open' as const,
-      assignedTo: assignedReviewer?.id,
-      assignedToName: assignedReviewer?.fullName,
       replies: [],
       createdAt: now,
       updatedAt: now,
@@ -1953,7 +1772,7 @@ export function createApp() {
   });
 
 
-  app.post('/api/complaints/:id/reply', requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/reply', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
@@ -1972,11 +1791,11 @@ export function createApp() {
     if (ticket.status === 'open' || ticket.status === 'resolved') ticket.status = 'in_review';
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_MESSAGE_SENT', entity: 'complaint', entityId: ticket.id, summary: 'Sent message on complaint ' + ticket.ticketNo });
-    await persistDb();
+    persistDb();
     res.json({ ticket });
   });
 
-  app.post('/api/complaints/:id/complete', requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/complaints/:id/complete', requireAuth, (req: AuthedRequest, res) => {
     const auth = req.authUser!; const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
@@ -1994,34 +1813,14 @@ export function createApp() {
     ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: allConfirmed ? 'সংশ্লিষ্ট উভয় পক্ষ কাজ সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন।' : 'আমি সিদ্ধান্ত অনুযায়ী কাজ সম্পন্ন হয়েছে বলে নিশ্চিত করছি। অপর পক্ষের নিশ্চিতকরণ অপেক্ষমাণ।', timestamp: now });
     ticket.updatedAt = now;
     appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_WORK_COMPLETION_CONFIRMED', entity: 'complaint', entityId: ticket.id, summary: 'Confirmed decision completion for ' + ticket.ticketNo + (allConfirmed ? ' by all parties' : '') });
-    await persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
+    persistDb(); res.json({ ticket: { ...ticket, customerUserId, providerUserId, providerName: ticket.providerName || linkedBooking?.providerName } });
   });
-  app.post('/api/admin/complaints/:id/assign', requireAdmin, async (req: AuthedRequest, res) => {
-    const auth = req.authUser!;
-    if (auth.role !== 'super_admin') return res.status(403).json({ error: 'শুধু Super Admin অভিযোগের রিভিউয়ার পুনর্বণ্টন করতে পারবেন।' });
-    const db = getDb();
-    const ticket = db.complaints.find((item) => item.id === req.params.id);
-    if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
-    const reviewerId = typeof req.body?.assignedTo === 'string' ? req.body.assignedTo.trim() : '';
-    const reviewer = reviewerId ? db.users.find((user) => user.id === reviewerId && user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt) : undefined;
-    if (!reviewer) return res.status(400).json({ error: 'সক্রিয় Admin রিভিউয়ার নির্বাচন করুন।' });
-    ticket.assignedTo = reviewer?.id;
-    ticket.assignedToName = reviewer?.fullName;
-    ticket.updatedAt = new Date().toISOString();
-    appendAuditLog({ actorId: auth.userId, actorName: auth.fullName, actorRole: auth.role, action: 'COMPLAINT_REVIEW_REASSIGNED', entity: 'complaint', entityId: ticket.id, summary: `Reassigned complaint ${ticket.ticketNo} to ${reviewer?.fullName || 'unassigned'}` });
-    await persistDb();
-    res.json({ ticket });
-  });
-
-  app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
     const auth = req.authUser!;
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((item) => item.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
-    if (ticket.assignedTo && ticket.assignedTo !== auth.userId && auth.role !== 'super_admin') {
-      return res.status(403).json({ error: 'এই অভিযোগটি অন্য Admin-এর দায়িত্বে বরাদ্দ। Super Admin-এর মাধ্যমে দায়িত্ব পরিবর্তন করুন।' });
-    }
     const allowedStatuses: ComplaintTicket['status'][] = ['open', 'in_review', 'resolved', 'escalated'];
     const nextStatus = allowedStatuses.includes(status) ? status : ticket.status;
     const replyText = typeof message === 'string' ? message.trim().slice(0, 2000) : '';
@@ -2039,10 +1838,7 @@ export function createApp() {
       ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: replyText, timestamp: now });
     }
     ticket.status = nextStatus;
-    if (!ticket.assignedTo && auth.role === 'admin') {
-      ticket.assignedTo = auth.userId;
-      ticket.assignedToName = auth.fullName;
-    }
+    ticket.assignedTo = auth.userId;
     ticket.updatedAt = now;
     appendAuditLog({
       actorId: auth.userId,
@@ -2053,7 +1849,7 @@ export function createApp() {
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} to ${nextStatus}`,
     });
-    await persistDb();
+    persistDb();
     res.json({ ticket });
   });
 
@@ -2070,94 +1866,18 @@ export function createApp() {
     for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.timestamp || ticket.createdAt, entityId:ticket.id, read:false });
     for (const review of db.reviews) items.push({ id:`review-${review.id}`, type:'review', title:'নতুন রিভিউ', body:`${review.customerName} · ${review.rating}/5`, createdAt:review.createdAt, entityId:review.id, read:false });
     items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-    const userId = req.authUser!.userId;
-    const readIds = new Set(db.systemConfig.adminNotificationReadIdsByUser?.[userId] || (!db.systemConfig.adminNotificationReadIdsByUser ? db.systemConfig.adminNotificationReadIds || [] : []));
+    const readIds = new Set(db.systemConfig.adminNotificationReadIds || []);
     const visible = items.slice(0,200).map(item=>({ ...item, read:readIds.has(item.id) }));
     res.json({ items:visible, unreadCount:visible.filter(item=>!item.read).length });
   });
 
-  app.post('/api/admin/notifications/read', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/notifications/read', requireAdmin, (req: AuthedRequest, res) => {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id: unknown)=>typeof id==='string').slice(0,200) : [];
     const db = getDb();
-    const userId = req.authUser!.userId;
-    const byUser = db.systemConfig.adminNotificationReadIdsByUser || {};
-    const current = new Set(byUser[userId] || (!db.systemConfig.adminNotificationReadIdsByUser ? db.systemConfig.adminNotificationReadIds || [] : []));
+    const current = new Set(db.systemConfig.adminNotificationReadIds || []);
     ids.forEach((id:string)=>current.add(id));
-    db.systemConfig.adminNotificationReadIdsByUser = { ...byUser, [userId]: [...current].slice(-1000) };
-    await persistDb();
-    res.json({ ok:true });
-  });
-
-  // Creator-managed AI knowledge base. Reading is admin-only; editing is Super Admin-only.
-  app.get('/api/admin/ai/training', requireAdmin, (_req, res) => {
-    const db = getDb();
-    const items = [...(db.systemConfig.aiTrainingEntries || [])].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
-    res.json({ items });
-  });
-
-  app.post('/api/admin/ai/training', requireAdmin, (req: AuthedRequest, res) => {
-    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
-    const { topic, question, answer, keywords, status } = req.body || {};
-    if (typeof topic !== 'string' || !topic.trim() || topic.length > 100 ||
-        typeof question !== 'string' || !question.trim() || question.length > 500 ||
-        typeof answer !== 'string' || !answer.trim() || answer.length > 5000) {
-      return res.status(400).json({ error:'বিষয়, নমুনা প্রশ্ন এবং নির্ভুল উত্তর দিন। সীমা: বিষয় ১০০, প্রশ্ন ৫০০, উত্তর ৫০০০ অক্ষর।' });
-    }
-    const db = getDb();
-    const now = new Date().toISOString();
-    const entry = {
-      id: `ait-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
-      topic: topic.trim(),
-      question: question.trim(),
-      answer: answer.trim(),
-      keywords: Array.isArray(keywords) ? keywords.filter((v: unknown) => typeof v === 'string').map((v: string) => v.trim()).filter(Boolean).slice(0,20) : [],
-      status: (status === 'published' ? 'published' : 'draft') as 'published' | 'draft',
-      createdAt: now,
-      updatedAt: now,
-      createdByUserId: req.authUser!.userId,
-      createdByName: req.authUser!.fullName,
-    };
-    db.systemConfig.aiTrainingEntries = [...(db.systemConfig.aiTrainingEntries || []), entry];
+    db.systemConfig.adminNotificationReadIds = [...current].slice(-1000);
     persistDb();
-    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_CREATED', entity:'ai_training', entityId:entry.id, summary:`Created AI training entry: ${entry.topic} (${entry.status}).` });
-    res.status(201).json({ entry });
-  });
-
-  app.put('/api/admin/ai/training/:id', requireAdmin, (req: AuthedRequest, res) => {
-    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
-    const db = getDb();
-    const entries = db.systemConfig.aiTrainingEntries || [];
-    const index = entries.findIndex((entry) => entry.id === req.params.id);
-    if (index < 0) return res.status(404).json({ error:'Training entry পাওয়া যায়নি।' });
-    const current = entries[index];
-    const topic = req.body?.topic === undefined ? current.topic : String(req.body.topic).trim();
-    const question = req.body?.question === undefined ? current.question : String(req.body.question).trim();
-    const answer = req.body?.answer === undefined ? current.answer : String(req.body.answer).trim();
-    if (!topic || topic.length > 100 || !question || question.length > 500 || !answer || answer.length > 5000) {
-      return res.status(400).json({ error:'বিষয়, প্রশ্ন ও উত্তর সঠিকভাবে পূরণ করুন।' });
-    }
-    const entry = {
-      ...current, topic, question, answer,
-      keywords: req.body?.keywords === undefined ? current.keywords : (Array.isArray(req.body.keywords) ? req.body.keywords.filter((v: unknown) => typeof v === 'string').map((v: string) => v.trim()).filter(Boolean).slice(0,20) : []),
-      status: ['draft','published','disabled'].includes(req.body?.status) ? req.body.status : current.status,
-      updatedAt: new Date().toISOString(),
-    };
-    entries[index] = entry;
-    db.systemConfig.aiTrainingEntries = entries;
-    persistDb();
-    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_UPDATED', entity:'ai_training', entityId:entry.id, summary:`Updated AI training entry: ${entry.topic} (${entry.status}).` });
-    res.json({ entry });
-  });
-
-  app.delete('/api/admin/ai/training/:id', requireAdmin, (req: AuthedRequest, res) => {
-    if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Training মুছতে Super Admin অনুমতি প্রয়োজন।' });
-    const db = getDb();
-    const entries = db.systemConfig.aiTrainingEntries || [];
-    const entry = entries.find((item) => item.id === req.params.id);
-    if (!entry) return res.status(404).json({ error:'Training entry পাওয়া যায়নি।' });
-    db.systemConfig.aiTrainingEntries = entries.filter((item) => item.id !== req.params.id);
-    persistDb();
-    appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'AI_TRAINING_DELETED', entity:'ai_training', entityId:entry.id, summary:`Deleted AI training entry: ${entry.topic}.` });
     res.json({ ok:true });
   });
 
@@ -2185,21 +1905,18 @@ export function createApp() {
   app.post('/api/admin/backups/restore', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'Backup restore কেবল Super Admin করতে পারবেন।' });
     if (req.body?.confirmation !== 'RESTORE SEBA PREVIEW') return res.status(400).json({ error:'নিরাপত্তার জন্য RESTORE SEBA PREVIEW লিখে নিশ্চিত করুন।' });
-    const backupPayload = req.body?.backup;
-    if (!validateDatabaseBackupEnvelope(backupPayload)) return res.status(400).json({ error:'Backup file-এর সংস্করণ, কাঠামো বা প্রয়োজনীয় তথ্য সঠিক নয়। সর্বশেষ Backup Download ফাইল ব্যবহার করুন।' });
-    const incoming = structuredClone(backupPayload.state);
+    const incoming = req.body?.backup?.state as DatabaseState | undefined;
+    if (!incoming || !Array.isArray(incoming.users) || !Array.isArray(incoming.locations) || !Array.isArray(incoming.providers) || !Array.isArray(incoming.bookings) || !Array.isArray(incoming.sessions) || !incoming.systemConfig) return res.status(400).json({ error:'Backup file-এর কাঠামো সঠিক নয়।' });
     if (incoming.users.length > 100000 || incoming.providers.length > 100000 || incoming.bookings.length > 500000 || incoming.locations.length > 100000) return res.status(413).json({ error:'Backup file-এর রেকর্ড সীমা অতিক্রম করেছে।' });
-    // Never revive refresh sessions from an older backup: every account must sign in again after restore.
-    incoming.sessions = {};
     await backupCurrentDatabaseState('pre-restore-automatic-safety-backup');
     replaceDatabaseState(incoming);
     await flushPersistentStore();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'DATABASE_RESTORED', entity:'database', entityId:'preview', summary:'Super Admin restored a validated SEBA Preview backup after an automatic safety backup.' });
     await flushPersistentStore();
-    res.json({ ok:true, message:'Backup restore সম্পন্ন হয়েছে। Restore-এর আগের ডেটার নিরাপত্তা ব্যাকআপ তৈরি হয়েছে এবং নিরাপত্তার জন্য সব পুরোনো লগইন সেশন বাতিল হয়েছে। আবার লগইন করুন।' });
+    res.json({ ok:true, message:'Backup restore সম্পন্ন হয়েছে। Restore-এর আগের ডেটার নিরাপত্তা ব্যাকআপও তৈরি হয়েছে।' });
   });
 
-  app.post('/api/ai/chat', async (req, res) => {
+  app.post('/api/ai/chat', requireRequestBudget('ai-chat', 30, 10 * 60 * 1000), async (req, res) => {
     try {
       const { message, history } = req.body || {};
       if (!message || typeof message !== 'string' || message.trim().length > 1000) {
@@ -2210,14 +1927,7 @@ export function createApp() {
       }
       const db = getDb();
       if (!db.systemConfig.aiEnabled) return res.status(503).json({ error:'AI সহকারী বর্তমানে বন্ধ আছে।' });
-      // Use the signed-in customer's saved locality for "আমার এলাকার" searches.
-      // No phone/GPS tracking is performed by this assistant search.
-      const authContext = getAuthContext(req as AuthedRequest);
-      const currentUser = authContext ? db.users.find((user) => user.id === authContext.userId) : null;
-      const userLocationIds = [currentUser?.locationId, currentUser?.wardId, currentUser?.unionOrAreaId, currentUser?.municipalityId, currentUser?.cityCorporationId, currentUser?.policeStationId, currentUser?.upazilaId, currentUser?.districtId, currentUser?.divisionId].filter((id): id is string => typeof id === 'string' && Boolean(id));
-      const savedLocationNames = userLocationIds.map((id) => db.locations.find((location) => location.id === id)).filter(Boolean).map((location) => location!.nameBn);
-      const userLocationQuery = [currentUser?.villageName, currentUser?.localAreaName, currentUser?.stationName, currentUser?.policeStationName, ...savedLocationNames].filter((value): value is string => typeof value === 'string' && Boolean(value.trim())).join(' ');
-      const result = await runGroundedAiAssistant({ message: message.trim(), history, userLocationQuery });
+      const result = await runGroundedAiAssistant({ message: message.trim(), history });
       res.json(result);
     } catch (err: unknown) {
       console.error('[ai] assistant request failed', err);
@@ -2287,54 +1997,25 @@ export function createApp() {
     if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, phoneNumbers, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, mapLat, mapLng } = req.body || {};
+    const { fullName, phone, email, villageName, postOfficeName, postOfficeCode, detailedAddress } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
     const phoneResult = normalizeBdPhone(String(phone || ''));
     if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
     if (db.users.some((u) => u.id !== target.id && u.phoneNormalized === phoneResult.normalized)) return res.status(409).json({ error: 'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।' });
-    const locationIds = [divisionId,districtId,upazilaId,policeStationId,municipalityId,cityCorporationId,unionOrAreaId,wardId].filter((id): id is string => typeof id === 'string' && !!id);
-    if (locationIds.some(id => !db.locations.some(location => location.id === id))) return res.status(400).json({ error: 'নির্বাচিত লোকেশন ডেটাবেসে পাওয়া যায়নি।' });
-    const hasLat = mapLat !== undefined && mapLat !== null && mapLat !== '';
-    const hasLng = mapLng !== undefined && mapLng !== null && mapLng !== '';
-    if (hasLat !== hasLng) return res.status(400).json({ error: 'Latitude ও Longitude দুটোই দিতে হবে।' });
-    if (hasLat && (!Number.isFinite(Number(mapLat)) || !Number.isFinite(Number(mapLng)) || Number(mapLat) < 20.5 || Number(mapLat) > 26.8 || Number(mapLng) < 88 || Number(mapLng) > 93)) return res.status(400).json({ error: 'বাংলাদেশের সঠিক GPS স্থানাঙ্ক দিন।' });
-    const contactInput = phoneNumbers !== undefined
-      ? phoneNumbers
-      : (target.phoneNumbers || [target.phoneNormalized]).filter((value) => value !== target.phoneNormalized);
-    const normalizedContactPhones = normalizeContactPhones(phoneResult.normalized, contactInput);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-    if (locationId && !db.locations.some(location => location.id === locationId)) return res.status(400).json({ error: 'প্রধান লোকেশনটি পাওয়া যায়নি।' });
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
-    target.phoneNumbers = normalizedContactPhones;
-    // Keep an attached worker/shop profile's contact numbers in sync when an Admin edits its account.
-    const linkedProvider = db.providers.find((provider) => provider.userId === target.id);
-    if (linkedProvider) {
-      linkedProvider.phoneNormalized = phoneResult.normalized;
-      linkedProvider.phoneNumbers = normalizedContactPhones;
-      linkedProvider.altPhone = normalizedContactPhones[1];
-      linkedProvider.updatedAt = new Date().toISOString();
-    }
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
-    target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
-    target.divisionId = divisionId || null; target.districtId = districtId || null; target.upazilaId = upazilaId || null;
-    target.policeStationId = policeStationId || null; target.policeStationName = typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '';
-    target.municipalityId = municipalityId || null; target.cityCorporationId = cityCorporationId || null; target.unionOrAreaId = unionOrAreaId || null;
-    target.wardId = wardId || null; target.wardName = typeof wardName === 'string' ? wardName.trim().slice(0,120) : '';
-    target.localAreaName = typeof localAreaName === 'string' ? localAreaName.trim().slice(0,160) : '';
     target.villageName = typeof villageName === 'string' ? villageName.trim().slice(0,160) : '';
-    target.stationName = typeof stationName === 'string' ? stationName.trim().slice(0,120) : '';
     target.postOfficeName = typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0,160) : '';
     target.postOfficeCode = typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0,20) : '';
     target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
-    target.mapLat = hasLat ? Number(mapLat) : null; target.mapLng = hasLng ? Number(mapLng) : null;
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'USER_PROFILE_UPDATED', entity:'user', entityId:target.id, summary:`Updated profile details for ${target.fullName}` });
     await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found.' });
@@ -2346,11 +2027,10 @@ export function createApp() {
     else delete target.archivedAt;
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:archived?'USER_ARCHIVED':'USER_RESTORED', entity:'user', entityId:target.id, summary:`${archived?'Archived':'Restored'} account ${target.fullName}` });
-    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
-  app.post('/api/admin/users/:id/status', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
     const { accountStatus } = req.body || {};
     const db = getDb();
     const target = db.users.find((u) => u.id === req.params.id);
@@ -2369,28 +2049,25 @@ export function createApp() {
       entityId: target.id,
       summary: `Set accountStatus=${target.accountStatus} for ${target.fullName}`,
     });
-    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{
-    const {fullName,phone,phoneNumbers,password,role}=req.body||{};
+  app.post('/api/admin/users', requireAdmin, (req:AuthedRequest,res)=>{
+    const {fullName,phone,password,role}=req.body||{};
     if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
     const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
     if(!password||String(password).length<6)return res.status(400).json({error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।'});
     const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
     const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
-    const normalizedContactPhones=normalizeContactPhones(pn.normalized,phoneNumbers);if(!normalizedContactPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
-    const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,phoneNumbers:normalizedContactPhones,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
-    res.status(201).json({user:sanitizeUser(user)});
+    const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
+    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});res.status(201).json({user:sanitizeUser(user)});
   });
-  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/admins', requireAdmin, (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, phoneNumbers, email, password, role } = req.body || {};
+    const { fullName, phone, email, password, role } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
@@ -2398,8 +2075,6 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || String(password).length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -2413,7 +2088,6 @@ export function createApp() {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
       fullName: String(fullName).trim(),
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(String(password)),
       role: assignedRole,
@@ -2434,11 +2108,10 @@ export function createApp() {
       entityId: newAdmin.id,
       summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
     });
-    await persistDb();
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
-  app.post('/api/admin/users/:id/role', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'ব্যবহারকারীর রোল পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -2465,7 +2138,6 @@ export function createApp() {
       entityId: target.id,
       summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
     });
-    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
@@ -2501,7 +2173,7 @@ export function createApp() {
 
   // Admin-only review queue. Backfill unassigned pending records to the least-loaded active Admin.
   // Super Admin always sees every pending record, including records assigned to another reviewer.
-  app.get('/api/admin/providers/pending-review', requireAdmin, async (req: AuthedRequest, res) => {
+  app.get('/api/admin/providers/pending-review', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const actor = req.authUser!;
     const activeAdmins = db.users.filter((user) =>
@@ -2515,25 +2187,6 @@ export function createApp() {
       }
     }
     let assignmentsChanged = false;
-    // Manual assignments may target an active Super Admin as well as an Admin.
-    // Keep those assignments intact when rebuilding the queue; auto-assignment below
-    // still distributes only to regular active Admins.
-    const activeReviewerIds = new Set(db.users
-      .filter((user) => user.accountStatus === 'active' && (user.role === 'admin' || user.role === 'super_admin') && !user.archivedAt)
-      .map((user) => user.id));
-    // Reclaim pending reviews assigned to admins who are now inactive, archived, or deleted.
-    for (const provider of db.providers) {
-      if (
-        provider.verificationStatus === 'pending_review' &&
-        provider.reviewAssignedToUserId &&
-        !activeReviewerIds.has(provider.reviewAssignedToUserId)
-      ) {
-        delete provider.reviewAssignedToUserId;
-        delete provider.reviewAssignedToName;
-        delete provider.reviewAssignedAt;
-        assignmentsChanged = true;
-      }
-    }
     const unassigned = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review' && !provider.reviewAssignedToUserId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -2558,10 +2211,10 @@ export function createApp() {
         summary: 'Automatically assigned pending provider review to ' + reviewer.fullName,
       });
     }
-    if (assignmentsChanged) await persistDb();
-    // Every Admin can see the full pending queue; assignment still controls who may approve/reject.
+    if (assignmentsChanged) persistDb();
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
+      .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });
@@ -2583,15 +2236,12 @@ export function createApp() {
       baseRate,
       travelFeeBase,
       openingHours,
-      phoneNumbers,
     } = req.body || {};
 
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!displayName || String(displayName).trim().length < 2) {
       return res.status(400).json({ error: 'নাম লিখুন।' });
     }
@@ -2600,11 +2250,6 @@ export function createApp() {
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     let deduplicated = false;
     const now = new Date().toISOString();
-    const kind = entityKind === 'shop' ? 'shop' : 'worker';
-    const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
-    if (existingProvider && existingProvider.userId && existingProvider.userId !== 'community-unclaimed' && existingProvider.userId !== user?.id) {
-      return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
-    }
 
     if (user) {
       deduplicated = true;
@@ -2614,7 +2259,6 @@ export function createApp() {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
         phoneNormalized: phoneRes.normalized,
-        phoneNumbers: normalizedContactPhones,
         passwordHash: hashPassword(pw),
         role: entityKind === 'shop' ? 'shop_owner' : 'provider',
         phoneVerificationStatus: 'admin_verified',
@@ -2627,11 +2271,13 @@ export function createApp() {
       db.users.push(user);
     }
 
+    const kind = entityKind === 'shop' ? 'shop' : 'worker';
+    const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
     if (existingProvider) {
-      user.phoneNumbers = normalizedContactPhones;
+      if (existingProvider.userId && existingProvider.userId !== 'community-unclaimed' && existingProvider.userId !== user.id) {
+        return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
+      }
       existingProvider.userId = user.id;
-      existingProvider.phoneNumbers = normalizedContactPhones;
-      existingProvider.altPhone = normalizedContactPhones[1];
       if (divisionId) existingProvider.divisionId = divisionId;
       if (districtId) existingProvider.districtId = districtId;
       if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;
@@ -2677,8 +2323,6 @@ export function createApp() {
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
       ownerName: entityKind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
-      altPhone: normalizedContactPhones[1],
       bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
       bioEn: 'Admin-created & verified local service profile.',
       categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
@@ -2788,47 +2432,12 @@ export function createApp() {
     return res.json({provider:target,mergedProviderId:source.id,transferredBookings,transferredReviews});
   });
 
-  app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
-    // Preflight every field that can reject the request before changing the provider or linked user.
-    if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc||loc.type==='post_office')return res.status(400).json({error:'সেবার এলাকার জন্য সঠিক লোকেশন নির্বাচন করুন; পোস্ট অফিস Map Location হিসেবে ব্যবহার করা যাবে না।'});}
-    if(mapLat!==undefined||mapLng!==undefined){
-      const latText=mapLat===null||mapLat===''?'':String(mapLat);const lngText=mapLng===null||mapLng===''?'':String(mapLng);
-      if((latText&&!lngText)||(!latText&&lngText))return res.status(400).json({error:'Latitude ও Longitude দুটোই দিতে হবে।'});
-      if(latText&&lngText){const lat=Number(latText),lng=Number(lngText);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<20.5||lat>26.8||lng<88||lng>93||lat===0||lng===0)return res.status(400).json({error:'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।'});}
-    }
-    // Validate the complete phone update before mutating either provider or linked account.
-    const linkedUser=db.users.find(u=>u.id===p.userId);
-    let validatedPhones:string[]|null=null;
-    let validatedPrimary:string|undefined;
-    if(phone!==undefined||phoneNumbers!==undefined||altPhone!==undefined){
-      let nextPrimary=p.phoneNormalized;
-      if(phone!==undefined){
-        const primaryResult=normalizeBdPhone(String(phone));
-        if(!primaryResult.valid||!primaryResult.normalized)return res.status(400).json({error:primaryResult.error||'প্রধান মোবাইল নম্বর সঠিক নয়।'});
-        if(db.users.some(u=>u.phoneNormalized===primaryResult.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});
-        nextPrimary=primaryResult.normalized;
-      }
-      let nextExtras:unknown=phoneNumbers!==undefined?phoneNumbers:(p.phoneNumbers||[]).filter(value=>value!==p.phoneNormalized);
-      if(altPhone!==undefined){
-        const extras=Array.isArray(nextExtras)?[...nextExtras]:typeof nextExtras==='string'?nextExtras.split(/[,;\n]+/):[];
-        if(typeof altPhone==='string'&&altPhone.trim()){if(extras.length)extras[0]=altPhone;else extras.push(altPhone);}
-        else extras.splice(0,1);
-        nextExtras=extras;
-      }
-      validatedPhones=normalizeContactPhones(nextPrimary,nextExtras);
-      if(!validatedPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
-      validatedPrimary=nextPrimary;
-    }
+    const {displayName,ownerName,phone,altPhone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
-    if(validatedPhones&&validatedPrimary){
-      p.phoneNormalized=validatedPrimary;
-      p.phoneNumbers=validatedPhones;
-      p.altPhone=validatedPhones[1];
-      if(linkedUser){linkedUser.phoneNormalized=validatedPrimary;linkedUser.phoneNumbers=validatedPhones;}
-    }
+    if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;if(serviceMode==='shop')p.maxTravelRadiusKm=0;else if(maxTravelRadiusKm===undefined&&p.maxTravelRadiusKm===undefined)p.maxTravelRadiusKm=12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc||loc.type==='post_office')return res.status(400).json({error:'সেবার এলাকার জন্য সঠিক লোকেশন নির্বাচন করুন; পোস্ট অফিস Map Location হিসেবে ব্যবহার করা যাবে না।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat;p.lng=loc.lng;p.mapLocationPrecision='area';}
@@ -2846,6 +2455,15 @@ export function createApp() {
          p.lat=lat;p.lng=lng;p.mapLocationPrecision='exact';
        }
      }
+    if(typeof altPhone==='string'){
+      if(!altPhone.trim())p.altPhone=undefined;
+      else{
+        const altPhoneRes=normalizeBdPhone(altPhone);
+        if(!altPhoneRes.valid||!altPhoneRes.normalized)return res.status(400).json({error:altPhoneRes.error||'বিকল্প মোবাইল নম্বর সঠিক নয়।'});
+        if(altPhoneRes.normalized===p.phoneNormalized)return res.status(400).json({error:'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।'});
+        p.altPhone=altPhoneRes.normalized;
+      }
+    }
     if(typeof profileImageUrl==='string'&&profileImageUrl.length<=950_000&&(profileImageUrl===''||/^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl)))p.profileImageUrl=profileImageUrl||undefined;
     if(bioEn!==undefined)p.bioEn=String(bioEn).slice(0,500);
     if(travelFeePolicy!==undefined)p.travelFeePolicy=String(travelFeePolicy).slice(0,300);
@@ -2859,11 +2477,10 @@ export function createApp() {
     if(openingHours!==undefined)p.openingHours=String(openingHours);if(bioBn!==undefined)p.bioBn=String(bioBn);if(experienceYears!==undefined)p.experienceYears=Math.max(0,Number(experienceYears)||0);if(Array.isArray(skills))p.skills=skills.map(String).slice(0,50);if(typeof availableNow==='boolean')p.availableNow=availableNow;if(maxTravelRadiusKm!==undefined)p.maxTravelRadiusKm=p.serviceMode==='shop'?0:Math.max(0,Number(maxTravelRadiusKm)||0);
     p.updatedAt=new Date().toISOString();
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_UPDATED',entity:'provider_profile',entityId:p.id,summary:`Updated provider/shop ${p.displayName}`});
-    await persistDb();
     res.json({provider:p});
   });
 
-  app.put('/api/admin/branches/:providerId', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/admin/branches/:providerId', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find(item=>item.id===req.params.providerId && item.entityKind==='shop');
     if (!provider) return res.status(404).json({ error:'প্রতিষ্ঠান পাওয়া যায়নি।' });
@@ -2881,7 +2498,6 @@ export function createApp() {
     if (Array.isArray(staffNames)) provider.staffNames = [...new Set(staffNames.filter((name:unknown)=>typeof name==='string').map((name:string)=>name.trim()).filter(Boolean).map((name:string)=>name.slice(0,120)))].slice(0,100);
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'PROVIDER_BRANCHES_UPDATED', entity:'provider_profile', entityId:provider.id, summary:`Updated ${cleanBranches.length} branch(es) and service team for ${provider.displayName}.` });
-    await persistDb();
     res.json({ provider });
   });
 
@@ -2921,20 +2537,7 @@ export function createApp() {
       return res.status(400).json({ error: 'Invalid verification status.' });
     }
     provider.verificationStatus = verificationStatus;
-    const reviewTime = new Date().toISOString();
-    provider.updatedAt = reviewTime;
-    if (verificationStatus === 'verified' || verificationStatus === 'rejected') {
-      provider.reviewedAt = reviewTime;
-      provider.reviewedByUserId = req.authUser!.userId;
-      provider.reviewedByName = req.authUser!.fullName;
-      if (verificationStatus === 'rejected') provider.reviewReason = reason || 'অনুমোদনের জন্য প্রয়োজনীয় তথ্য অসম্পূর্ণ বা যাচাইযোগ্য নয়।';
-      else delete provider.reviewReason;
-    } else {
-      delete provider.reviewedAt;
-      delete provider.reviewedByUserId;
-      delete provider.reviewedByName;
-      delete provider.reviewReason;
-    }
+    provider.updatedAt = new Date().toISOString();
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -2996,7 +2599,7 @@ export function createApp() {
   });
 
   // Dynamic Category Builder CRUD + Safe Archive
-  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories', requireAdmin, (req: AuthedRequest, res) => {
     const {
       nameBn,
       nameEn,
@@ -3051,11 +2654,10 @@ export function createApp() {
       entityId: cat.id,
       summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
     });
-    await persistDb();
     res.status(201).json({ category: cat });
   });
 
-  app.put('/api/admin/categories/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/admin/categories/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -3097,11 +2699,10 @@ export function createApp() {
       entityId: cat.id,
       summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
     });
-    await persistDb();
     res.json({ category: cat });
   });
 
-  app.post('/api/admin/categories/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -3116,7 +2717,6 @@ export function createApp() {
       entityId: cat.id,
       summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
     });
-    await persistDb();
     res.json({ category: cat });
   });
 
@@ -3128,7 +2728,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     while(cursor&&!seen.has(cursor.id)){seen.add(cursor.id);if(cursor.type==='division')divisionId=cursor.id;if(cursor.type==='district')districtId=cursor.id;if(cursor.type==='upazila')upazilaId=cursor.id;cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
     return {divisionId,districtId,upazilaId};
   };
-  app.post('/api/admin/locations',requireAdmin, async (req:AuthedRequest,res)=>{
+  app.post('/api/admin/locations',requireAdmin,(req:AuthedRequest,res)=>{
     const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
     const hasLat=lat!==undefined&&lat!==null&&lat!=='',hasLng=lng!==undefined&&lng!==null&&lng!=='';
     if(hasLat!==hasLng||(hasLat&&(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<20.5||Number(lat)>26.8||Number(lng)<88||Number(lng)>93)))return res.status(400).json({error:'সঠিক Latitude ও Longitude জোড়া হিসেবে দিন; অনুপস্থিত স্থানাঙ্ক অনুমান করা হবে না।'});
@@ -3140,10 +2740,9 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     const duplicate=db.locations.find(l=>l.type===type&&l.parentId===(parent?.id||null)&&normalizeSearchText(l.nameEn)===normalizeSearchText(String(nameEn)));
     if(duplicate)return res.status(409).json({error:'এই Parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।'});
     const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):null,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):null,coordinateStatus:hasLat&&hasLng?'source_provided':'missing',status:'active'};
-    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});await persistDb();
-    res.status(201).json({location:loc});
+    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});res.status(201).json({location:loc});
   });
-  app.put('/api/admin/locations/:id',requireAdmin, async (req:AuthedRequest,res)=>{
+  app.put('/api/admin/locations/:id',requireAdmin,(req:AuthedRequest,res)=>{
     const db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
     const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};const nextType=(type??loc.type) as LocationType;
     if(!validLocationTypes.includes(nextType))return res.status(400).json({error:'Invalid location type'});
@@ -3154,8 +2753,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     loc.type=nextType;if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();if(code!==undefined)loc.code=String(code).trim();loc.parentId=parent?.id||null;Object.assign(loc,resolveLocationAncestors(db,parent));
     if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined&&Number.isFinite(Number(lat)))loc.lat=Number(lat);if(lng!==undefined&&Number.isFinite(Number(lng)))loc.lng=Number(lng);
     const descendants=new Set<string>([loc.id]);let changed=true;while(changed){changed=false;for(const child of db.locations){if(child.parentId&&descendants.has(child.parentId)&&!descendants.has(child.id)){descendants.add(child.id);Object.assign(child,resolveLocationAncestors(db,db.locations.find(x=>x.id===child.parentId)||null));changed=true;}}}
-    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});await persistDb();
-    res.json({location:loc});
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});res.json({location:loc});
   });
 
     app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
@@ -3191,13 +2789,9 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items: db.auditLogs.slice(0, 100) });
   });
 
-  app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
-    if ([creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
-    const normalizedCreatorPhones = Array.isArray(creatorPhones) ? normalizeContactPhones('', creatorPhones) : undefined;
-    if (Array.isArray(creatorPhones) && normalizedCreatorPhones === null) return res.status(400).json({ error: 'ক্রিয়েটরের সর্বোচ্চ ৫টি সঠিক বাংলাদেশি মোবাইল নম্বর দিন।' });
-    if ((aiEnabled !== undefined || aiDailyBudgetTokens !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Management-এর কনফিগারেশন পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
       const budget = Number(aiDailyBudgetTokens);
@@ -3206,7 +2800,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     }
     if (moduleEnabled !== undefined || roleModulePermissions !== undefined) {
       if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Module access ও role permission পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
-      const allowedModuleIds = ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai','creator'];
+      const allowedModuleIds = ['overview','analytics','bookings','inbox','branches','notices','categories','providers','reviewInbox','reviews','locations','users','complaints','audit','publish','notifications','backup','ai'];
       if (moduleEnabled && typeof moduleEnabled === 'object' && !Array.isArray(moduleEnabled)) {
         const clean: Record<string, boolean> = {};
         for (const id of allowedModuleIds) if (typeof moduleEnabled[id] === 'boolean') clean[id] = moduleEnabled[id];
@@ -3234,13 +2828,6 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if (typeof heroImageUrl === 'string' && heroImageUrl.length <= 1900000) {
       db.systemConfig.heroImageUrl = heroImageUrl;
     }
-    for (const [key, value, max] of [['creatorName', creatorName, 120], ['creatorTitle', creatorTitle, 180], ['creatorPhone', creatorPhone, 40], ['creatorAddress', creatorAddress, 300], ['creatorPhotoUrl', creatorPhotoUrl, 1900000], ['appLogoUrl', appLogoUrl, 1900000]] as const) {
-      if (typeof value === 'string' && value.length <= max) (db.systemConfig as any)[key] = value;
-    }
-    if (Array.isArray(creatorPhones) && normalizedCreatorPhones) {
-      db.systemConfig.creatorPhones = normalizedCreatorPhones;
-      db.systemConfig.creatorPhone = normalizedCreatorPhones[0] || '';
-    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -3250,13 +2837,12 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: 'global',
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
-    await persistDb();
     res.json({ systemConfig: db.systemConfig });
   });
 
   app.get('/api/public/site-config', (_req, res) => {
     const db = getDb();
-    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '', creatorName: db.systemConfig.creatorName || 'এস এম মফিজুর রহমান', creatorTitle: db.systemConfig.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর', creatorPhone: db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫', creatorPhones: db.systemConfig.creatorPhones?.length ? db.systemConfig.creatorPhones : [db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫'], creatorAddress: db.systemConfig.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম', creatorPhotoUrl: db.systemConfig.creatorPhotoUrl || '', appLogoUrl: db.systemConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg' });
+    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '' });
   });
 
   // ---------------------------------------------------------------------------
@@ -3275,7 +2861,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ items });
   });
 
-  app.post('/api/notices', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/notices', requireAdmin, (req: AuthedRequest, res) => {
     const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
     if (!titleBn || typeof titleBn !== 'string' || titleBn.trim().length < 3) {
       return res.status(400).json({ error: 'নোটিশের বাংলা শিরোনাম লিখুন (কমপক্ষে ৩ অক্ষর)।' });
@@ -3312,11 +2898,10 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Created scrollable notice: ${item.titleBn}`,
     });
-    await persistDb();
     res.status(201).json({ notice: item });
   });
 
-  app.put('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const item = (db.notices || []).find((n) => n.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'Notice not found.' });
@@ -3349,11 +2934,10 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
     });
-    await persistDb();
     res.json({ notice: item });
   });
 
-  app.delete('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });

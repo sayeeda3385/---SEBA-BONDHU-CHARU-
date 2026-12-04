@@ -288,6 +288,17 @@ export async function runGroundedAiAssistant(params: {
       return { reply: directReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
     }
   }
+  // Deterministic account-help answers must run before fuzzy creator FAQ
+  // matching. This prevents overlapping training keywords from replacing a
+  // direct login question with an unrelated answer.
+  const normalizedAccountQuestion = normalizeSearchText(message);
+  if (/(লগইন|লগ ইন|সাইন ইন|login|log in|sign in)/u.test(normalizedAccountQuestion)) {
+    const loginReply = language === 'bn'
+      ? 'লগইন করতে অ্যাপের লগইন পেজে যান। আপনার নিবন্ধিত মোবাইল নম্বর ও পাসওয়ার্ড লিখে “লগইন” বাটনে চাপ দিন। অ্যাকাউন্ট না থাকলে “নিবন্ধন করুন” নির্বাচন করে নতুন অ্যাকাউন্ট খুলুন। এই অ্যাপে OTP ছাড়াই মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করতে হয়।'
+      : 'Open the Login page, enter your registered mobile number and password, then tap “Log in”. If you do not have an account, choose “Register” to create one. This app uses mobile number and password login without OTP.';
+    return { reply: loginReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
+  }
+
   // For other platform FAQs, use only published creator knowledge when it is
   // a meaningful match; then fall back to the assistant's general reasoning.
   const creatorKnowledgeReply = findCreatorTrainingReply(message, db);

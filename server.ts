@@ -250,7 +250,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', async (req, res) => {
-    const { fullName, shopName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -299,6 +299,7 @@ export function createApp() {
       fullName: fullName.trim(),
       profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedPhoneNumbers,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -334,6 +335,8 @@ export function createApp() {
       if (unclaimedMatch) {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
+        unclaimedMatch.phoneNumbers = [...normalizedPhoneNumbers];
+        unclaimedMatch.altPhone = normalizedPhoneNumbers[1];
         unclaimedMatch.displayName = requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName;
         if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
         if (requestedRole === 'shop_owner') {
@@ -384,6 +387,7 @@ export function createApp() {
         shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
         ownerName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
+        phoneNumbers: userRecord.phoneNumbers,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
         bioEn: 'Newly registered provider profile.',
         categoryIds: ['cat-other'],
@@ -2315,6 +2319,13 @@ export function createApp() {
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
+    }
+    const normalizedPhoneNumbers: string[] = [];
+    for (const raw of [phoneRes.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : [])]) {
+      const parsed = normalizeBdPhone(String(raw || ''));
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(parsed.normalized)) normalizedPhoneNumbers.push(parsed.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
     }
     if (!displayName || String(displayName).trim().length < 2) {
       return res.status(400).json({ error: 'নাম লিখুন।' });

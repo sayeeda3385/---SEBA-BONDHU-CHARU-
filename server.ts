@@ -577,7 +577,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(user), providerProfile });
   });
 
-  app.put('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  app.put('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });

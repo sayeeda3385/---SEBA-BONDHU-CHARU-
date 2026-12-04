@@ -1076,6 +1076,7 @@ export function createApp() {
       });
     }
 
+    user.phoneNumbers = normalizedContactPhones;
     const loc = [
       locationId, wardId, unionOrAreaId, municipalityId, cityCorporationId,
       policeStationId, upazilaId, districtId, divisionId,
@@ -2484,10 +2485,14 @@ export function createApp() {
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     let deduplicated = false;
     const now = new Date().toISOString();
+    const kind = entityKind === 'shop' ? 'shop' : 'worker';
+    const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
+    if (existingProvider && existingProvider.userId && existingProvider.userId !== 'community-unclaimed' && existingProvider.userId !== user?.id) {
+      return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
+    }
 
     if (user) {
       deduplicated = true;
-      user.phoneNumbers = normalizedContactPhones;
     } else {
       const pw = String(initialPassword || 'Charu@2026');
       user = {
@@ -2507,12 +2512,8 @@ export function createApp() {
       db.users.push(user);
     }
 
-    const kind = entityKind === 'shop' ? 'shop' : 'worker';
-    const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
     if (existingProvider) {
-      if (existingProvider.userId && existingProvider.userId !== 'community-unclaimed' && existingProvider.userId !== user.id) {
-        return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
-      }
+      user.phoneNumbers = normalizedContactPhones;
       existingProvider.userId = user.id;
       existingProvider.phoneNumbers = normalizedContactPhones;
       existingProvider.altPhone = normalizedContactPhones[1];

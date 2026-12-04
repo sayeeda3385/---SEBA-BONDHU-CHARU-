@@ -2309,6 +2309,7 @@ export function createApp() {
       linkedProvider.phoneNormalized = phoneResult.normalized;
       linkedProvider.phoneNumbers = normalizedContactPhones;
       linkedProvider.altPhone = normalizedContactPhones[1];
+      linkedProvider.updatedAt = new Date().toISOString();
     }
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
     target.locationId = typeof locationId === 'string' && locationId ? locationId : null;

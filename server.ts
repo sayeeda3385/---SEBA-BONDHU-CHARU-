@@ -262,6 +262,13 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const normalizedPhoneNumbers: string[] = [];
+    for (const raw of [phoneRes.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : [])]) {
+      const parsed = normalizeBdPhone(String(raw || ''));
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(parsed.normalized)) normalizedPhoneNumbers.push(parsed.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
+    }
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -2278,12 +2285,13 @@ export function createApp() {
   });
 
   // Admin Worker / Shop Creation (with phone deduplication)
-  app.post('/api/admin/workers', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/workers', requireAdmin, async (req: AuthedRequest, res) => {
     const {
       entityKind,
       displayName,
       ownerName,
       phone,
+      phoneNumbers,
       initialPassword,
       categoryIds,
       skills,
@@ -2328,6 +2336,7 @@ export function createApp() {
       };
       db.users.push(user);
     }
+    user.phoneNumbers = [...normalizedPhoneNumbers];
 
     const kind = entityKind === 'shop' ? 'shop' : 'worker';
     const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);
@@ -2336,6 +2345,8 @@ export function createApp() {
         return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
       }
       existingProvider.userId = user.id;
+      existingProvider.phoneNumbers = [...normalizedPhoneNumbers];
+      existingProvider.altPhone = normalizedPhoneNumbers[1];
       if (divisionId) existingProvider.divisionId = divisionId;
       if (districtId) existingProvider.districtId = districtId;
       if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;
@@ -2363,7 +2374,7 @@ export function createApp() {
         entityId: existingProvider.id,
         summary: `Reused existing ${kind} profile for phone-matched account; preserved original Provider ID and history.`,
       });
-      persistDb();
+      await persistDb();
       return res.status(200).json({ provider: existingProvider, deduplicated: true });
     }
 
@@ -2381,6 +2392,8 @@ export function createApp() {
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
       ownerName: entityKind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedPhoneNumbers,
+      altPhone: normalizedPhoneNumbers[1],
       bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
       bioEn: 'Admin-created & verified local service profile.',
       categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
@@ -2435,6 +2448,7 @@ export function createApp() {
       summary: `Created ${newProvider.entityKind} ${newProvider.displayName} (deduplicated=${deduplicated})`,
     });
 
+    await persistDb();
     res.status(201).json({ provider: newProvider, deduplicated });
   });
 

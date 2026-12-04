@@ -387,6 +387,46 @@ export async function initializePersistentStore(): Promise<void> {
       console.log(`Added ${newDirectoryEntries.length} researched Dhaka Cantonment directory profiles to Pending Review; no phone numbers or GPS coordinates were invented.`);
     }
 
+
+    // Keep all 78 researched Dhaka directory entries categorized and grouped.
+    // Reuse existing category IDs; preserve every other provider and all review states.
+    const dhakaCategoryFixes: Record<string, string[]> = {
+      'prv-dhk-al-madina-tailors':['cat-taolors-b243'],
+      'prv-dhk-bishal-tailors':['cat-taolors-b243'],
+      'prv-dhk-ecbeye':['cat-eye-hospital-3924'],
+      'prv-dhk-healthpoint':['cat-pet-service-4a83'],
+      'prv-dhk-rezas-dental':['cat-pet-service-4a83'],
+      'prv-dhk-zannat-dental':['cat-pet-service-4a83'],
+      'prv-dhk-nexgenpet':['cat-pet-service-8338'],
+      'prv-dhk-petparadise':['cat-pet-service-8338'],
+      'prv-dhk-sundarbankachukhet':['cat-courier-service-b73e'],
+    };
+    let dhakaCategoryUpdates = 0;
+    for (const provider of cachedState.providers) {
+      const corrected = dhakaCategoryFixes[provider.id];
+      if (provider.id.startsWith('prv-dhk-') && corrected && JSON.stringify(provider.categoryIds) !== JSON.stringify(corrected)) {
+        provider.categoryIds = corrected;
+        provider.updatedAt = new Date().toISOString();
+        dhakaCategoryUpdates += 1;
+      }
+    }
+    const categoryOrder = new Map(cachedState.categories.map((category, index) => [category.id, index]));
+    const dhakaEntries = cachedState.providers.filter((provider) => provider.id.startsWith('prv-dhk-'));
+    const otherProviders = cachedState.providers.filter((provider) => !provider.id.startsWith('prv-dhk-'));
+    dhakaEntries.sort((a, b) => {
+      const aOrder = Math.min(...a.categoryIds.map((id) => categoryOrder.get(id) ?? Number.MAX_SAFE_INTEGER));
+      const bOrder = Math.min(...b.categoryIds.map((id) => categoryOrder.get(id) ?? Number.MAX_SAFE_INTEGER));
+      return aOrder - bOrder || a.displayName.localeCompare(b.displayName);
+    });
+    const orderedProviders = [...otherProviders, ...dhakaEntries];
+    const orderChanged = cachedState.providers.some((provider, index) => provider.id !== orderedProviders[index]?.id);
+    if (orderChanged || dhakaCategoryUpdates > 0) {
+      cachedState.providers = orderedProviders;
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Grouped ${dhakaEntries.length} Dhaka directory profiles by category; corrected ${dhakaCategoryUpdates} category assignments.`);
+    }
+
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 
     // Restore the known disputed booking ticket if it is missing from the canonical Preview state.

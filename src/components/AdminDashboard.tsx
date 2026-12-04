@@ -72,8 +72,10 @@ function HeroBannerImagePicker({
   saveLabel = 'ছবি সংরক্ষণ করুন',
   resetLabel = 'ডিফল্ট ছবি ফিরিয়ে আনুন',
   previewAlt = 'নতুন ছবির প্রিভিউ',
+  preserveTransparency = false,
 }: {
   value: string;
+  preserveTransparency?: boolean;
   onSave: (image: string) => Promise<void>;
   onReset: () => Promise<void>;
   title?: string;
@@ -95,8 +97,10 @@ function HeroBannerImagePicker({
   async function prepareImage(file?: File) {
     setError('');
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setError('শুধু ছবি নির্বাচন করুন।');
+    const imageMime = file.type.startsWith('image/');
+    const imageExtension = /\\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+    if (!imageMime && !imageExtension) {
+      setError('শুধু JPG, PNG, WEBP অথবা HEIC ছবি নির্বাচন করুন।');
       return;
     }
     if (file.size > 12 * 1024 * 1024) {
@@ -124,10 +128,14 @@ function HeroBannerImagePicker({
         canvas.height = Math.max(1, Math.round(image.height * scale));
         const context = canvas.getContext('2d');
         if (!context) throw new Error('ছবি প্রস্তুত করা যায়নি।');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
+        if (!preserveTransparency) {
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        compressed = canvas.toDataURL('image/jpeg', Math.max(0.58, 0.86 - attempt * 0.055));
+        compressed = preserveTransparency
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', Math.max(0.58, 0.86 - attempt * 0.055));
         if (compressed.length <= 1_750_000) break;
         scale *= 0.82;
       }
@@ -949,7 +957,7 @@ export function AdminDashboard({
             <HeroBannerImagePicker title="ক্রিয়েটরের ছবি" description="যোগাযোগ ও সহায়তা পেজে প্রদর্শিত ক্রিয়েটরের ছবি পরিবর্তন করুন।" saveLabel="ক্রিয়েটরের ছবি সংরক্ষণ করুন" resetLabel="ক্রিয়েটরের ডিফল্ট ছবি ফিরিয়ে আনুন" previewAlt="ক্রিয়েটরের ছবির প্রিভিউ" value={sysConfig?.creatorPhotoUrl || ''} onSave={async (creatorPhotoUrl) => { const r=await api.adminUpdateSettings({creatorPhotoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({creatorPhotoUrl:''}); setSysConfig(r.systemConfig); }} />
             <div className="border-t border-emerald-900 pt-4">
               <p className="mb-2 text-sm font-bold text-emerald-200">৩. অ্যাপের ব্র্যান্ড লোগো নিয়ন্ত্রণ — Edit / Save / Delete</p>
-              <HeroBannerImagePicker title="অ্যাপের ব্র্যান্ড লোগো" description="অ্যাপের হেডার ও ব্র্যান্ড পরিচিতিতে ব্যবহৃত লোগো পরিবর্তন করুন।" saveLabel="অ্যাপ লোগো সংরক্ষণ করুন" resetLabel="ডিফল্ট অ্যাপ লোগো ফিরিয়ে আনুন" previewAlt="অ্যাপ ব্র্যান্ড লোগোর প্রিভিউ" value={sysConfig?.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} onSave={async (appLogoUrl) => { const r=await api.adminUpdateSettings({appLogoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({appLogoUrl:''}); setSysConfig(r.systemConfig); }} />
+              <HeroBannerImagePicker preserveTransparency title="অ্যাপের ব্র্যান্ড লোগো" description="অ্যাপের হেডার ও ব্র্যান্ড পরিচিতিতে ব্যবহৃত লোগো পরিবর্তন করুন। স্বচ্ছ PNG ব্যাকগ্রাউন্ড অক্ষত থাকবে।" saveLabel="অ্যাপ লোগো সংরক্ষণ করুন" resetLabel="ডিফল্ট অ্যাপ লোগো ফিরিয়ে আনুন" previewAlt="অ্যাপ ব্র্যান্ড লোগোর প্রিভিউ" value={sysConfig?.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg'} onSave={async (appLogoUrl) => { const r=await api.adminUpdateSettings({appLogoUrl}); setSysConfig(r.systemConfig); }} onReset={async () => { const r=await api.adminUpdateSettings({appLogoUrl:''}); setSysConfig(r.systemConfig); }} />
             </div>
           </>}
         </section>

@@ -2238,6 +2238,7 @@ export function createApp() {
     else delete target.archivedAt;
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:archived?'USER_ARCHIVED':'USER_RESTORED', entity:'user', entityId:target.id, summary:`${archived?'Archived':'Restored'} account ${target.fullName}` });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
@@ -2260,12 +2261,12 @@ export function createApp() {
       entityId: target.id,
       summary: `Set accountStatus=${target.accountStatus} for ${target.fullName}`,
     });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, (req:AuthedRequest,res)=>{
-    const {fullName,phone,phoneNumbers,password,role}=req.body||{};
+  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{onst {fullName,phone,phoneNumbers,password,role}=req.body||{};
     if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
     const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
     if(!password||String(password).length<6)return res.status(400).json({error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।'});
@@ -2273,10 +2274,10 @@ export function createApp() {
     const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
     const normalizedContactPhones=normalizeContactPhones(pn.normalized,phoneNumbers);if(!normalizedContactPhones)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});
     const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,phoneNumbers:normalizedContactPhones,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});res.status(201).json({user:sanitizeUser(user)});
+    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
+    res.status(201).json({user:sanitizeUser(user)});
   });
-  app.post('/api/admin/admins', requireAdmin, (req: AuthedRequest, res) => {
-    if (req.authUser?.role !== 'super_admin') {
+  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {f (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
     const { fullName, phone, phoneNumbers, email, password, role } = req.body || {};
@@ -2323,6 +2324,7 @@ export function createApp() {
       entityId: newAdmin.id,
       summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
     });
+    await persistDb();
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
@@ -2353,6 +2355,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
     });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
@@ -2742,6 +2745,7 @@ export function createApp() {
     if (Array.isArray(staffNames)) provider.staffNames = [...new Set(staffNames.filter((name:unknown)=>typeof name==='string').map((name:string)=>name.trim()).filter(Boolean).map((name:string)=>name.slice(0,120)))].slice(0,100);
     provider.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'PROVIDER_BRANCHES_UPDATED', entity:'provider_profile', entityId:provider.id, summary:`Updated ${cleanBranches.length} branch(es) and service team for ${provider.displayName}.` });
+    await persistDb();
     res.json({ provider });
   });
 
@@ -2843,8 +2847,7 @@ export function createApp() {
   });
 
   // Dynamic Category Builder CRUD + Safe Archive
-  app.post('/api/admin/categories', requireAdmin, (req: AuthedRequest, res) => {
-    const {
+  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {onst {
       nameBn,
       nameEn,
       descriptionBn,
@@ -2898,6 +2901,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
     });
+    await persistDb();
     res.status(201).json({ category: cat });
   });
 
@@ -2943,6 +2947,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
@@ -2961,6 +2966,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
@@ -2972,8 +2978,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     while(cursor&&!seen.has(cursor.id)){seen.add(cursor.id);if(cursor.type==='division')divisionId=cursor.id;if(cursor.type==='district')districtId=cursor.id;if(cursor.type==='upazila')upazilaId=cursor.id;cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
     return {divisionId,districtId,upazilaId};
   };
-  app.post('/api/admin/locations',requireAdmin,(req:AuthedRequest,res)=>{
-    const {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
+  app.post('/api/admin/locations',requireAdmin, async (req:AuthedRequest,res)=>{nst {type,nameBn,nameEn,parentId,aliases,lat,lng,code}=req.body||{};
     const hasLat=lat!==undefined&&lat!==null&&lat!=='',hasLng=lng!==undefined&&lng!==null&&lng!=='';
     if(hasLat!==hasLng||(hasLat&&(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<20.5||Number(lat)>26.8||Number(lng)<88||Number(lng)>93)))return res.status(400).json({error:'সঠিক Latitude ও Longitude জোড়া হিসেবে দিন; অনুপস্থিত স্থানাঙ্ক অনুমান করা হবে না।'});
     if(!validLocationTypes.includes(type))return res.status(400).json({error:'সঠিক লোকেশন Entity নির্বাচন করুন।'});
@@ -2984,10 +2989,10 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     const duplicate=db.locations.find(l=>l.type===type&&l.parentId===(parent?.id||null)&&normalizeSearchText(l.nameEn)===normalizeSearchText(String(nameEn)));
     if(duplicate)return res.status(409).json({error:'এই Parent-এর অধীনে একই নামে লোকেশন আগে থেকেই আছে।'});
     const loc:BangladeshLocation={id:`loc-${crypto.randomUUID().slice(0,8)}`,type:type as LocationType,nameBn:String(nameBn).trim(),nameEn:String(nameEn).trim(),parentId:parent?.id||null,...resolveLocationAncestors(db,parent),aliases:Array.isArray(aliases)?aliases.map(String):String(aliases||'').split(',').map(x=>x.trim()).filter(Boolean),code:String(code||`BD-${crypto.randomUUID().slice(0,8).toUpperCase()}`).trim(),lat:lat!==undefined&&Number.isFinite(Number(lat))?Number(lat):null,lng:lng!==undefined&&Number.isFinite(Number(lng))?Number(lng):null,coordinateStatus:hasLat&&hasLng?'source_provided':'missing',status:'active'};
-    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});res.status(201).json({location:loc});
+    db.locations.push(loc);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_ADDED',entity:'location',entityId:loc.id,summary:`Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`});await persistDb();
+    res.status(201).json({location:loc});
   });
-  app.put('/api/admin/locations/:id',requireAdmin,(req:AuthedRequest,res)=>{
-    const db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
+  app.put('/api/admin/locations/:id',requireAdmin, async (req:AuthedRequest,res)=>{nst db=getDb(),loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
     const {nameBn,nameEn,parentId,aliases,status,lat,lng,type,code}=req.body||{};const nextType=(type??loc.type) as LocationType;
     if(!validLocationTypes.includes(nextType))return res.status(400).json({error:'Invalid location type'});
     const nextParentId=parentId===undefined?loc.parentId:(parentId||null),parent=nextParentId?db.locations.find(x=>x.id===nextParentId)||null:null,expected=locationParentTypes[nextType],hierarchyChanged=nextType!==loc.type||nextParentId!==loc.parentId;
@@ -2997,7 +3002,8 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     loc.type=nextType;if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();if(code!==undefined)loc.code=String(code).trim();loc.parentId=parent?.id||null;Object.assign(loc,resolveLocationAncestors(db,parent));
     if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined&&Number.isFinite(Number(lat)))loc.lat=Number(lat);if(lng!==undefined&&Number.isFinite(Number(lng)))loc.lng=Number(lng);
     const descendants=new Set<string>([loc.id]);let changed=true;while(changed){changed=false;for(const child of db.locations){if(child.parentId&&descendants.has(child.parentId)&&!descendants.has(child.id)){descendants.add(child.id);Object.assign(child,resolveLocationAncestors(db,db.locations.find(x=>x.id===child.parentId)||null));changed=true;}}}
-    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});res.json({location:loc});
+    appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});await persistDb();
+    res.json({location:loc});
   });
 
     app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
@@ -3115,6 +3121,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
+    await persistDb();
     res.json({ items });
   });
 
@@ -3155,6 +3162,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Created scrollable notice: ${item.titleBn}`,
     });
+    await persistDb();
     res.status(201).json({ notice: item });
   });
 
@@ -3191,6 +3199,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: item.id,
       summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
     });
+    await persistDb();
     res.json({ notice: item });
   });
 

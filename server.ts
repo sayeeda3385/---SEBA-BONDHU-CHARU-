@@ -1159,7 +1159,7 @@ export function createApp() {
     res.json({ provider: publicProvider, reviews, ratingDistribution: stats.distribution });
   });
 
-  app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.put('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
@@ -1177,6 +1177,7 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
+      phoneNumbers,
       bioBn,
       bioEn,
       profileImageUrl,
@@ -1315,6 +1316,7 @@ export function createApp() {
       entityId: provider.id,
       summary: `Updated ${provider.entityKind} ${provider.displayName}`,
     });
+    await persistDb();
     res.json({ provider });
   });
 

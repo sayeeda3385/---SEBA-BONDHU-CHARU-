@@ -49,6 +49,7 @@ export function getAccessToken(): string | null {
 export async function restoreAuthSession(): Promise<{ user: UserAccount } | null> {
   const response = await fetch('/api/auth/refresh', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
   });
   if (!response.ok) return null;
@@ -71,11 +72,12 @@ async function requestJson<T>(url: string, options: RequestInit = {}, allowRetry
     headers.set('Authorization', `Bearer ${accessTokenMemory}`);
   }
 
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { ...options, headers, credentials: options.credentials || 'same-origin' });
 
   if (res.status === 401 && allowRetry && refreshTokenMemory && sessionIdMemory) {
     const refreshRes = await fetch('/api/auth/refresh', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId: sessionIdMemory, refreshToken: refreshTokenMemory }),
     });

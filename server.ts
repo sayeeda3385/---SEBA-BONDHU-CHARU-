@@ -3129,7 +3129,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     }
   });
 
-  app.post('/api/private-notes', (req: AuthedRequest, res) => {
+  app.post('/api/private-notes', async (req: AuthedRequest, res) => {
     if (!requirePrivateNoteOwner(req, res)) return;
     try {
       const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
@@ -3150,7 +3150,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     }
   });
 
-  app.put('/api/private-notes/:id', (req: AuthedRequest, res) => {
+  app.put('/api/private-notes/:id', async (req: AuthedRequest, res) => {
     if (!requirePrivateNoteOwner(req, res)) return;
     try {
       const db = getDb();

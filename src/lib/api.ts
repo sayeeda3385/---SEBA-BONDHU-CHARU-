@@ -1,5 +1,6 @@
 import type {
   AdminAnalyticsData,
+  AiTrainingEntry,
   AdminNotification,
   AuditLogEntry,
   BangladeshLocation,
@@ -549,6 +550,10 @@ export const api = {
   adminNotifications: () => requestJson<{ items: AdminNotification[]; unreadCount: number }>('/api/admin/notifications'),
   adminMarkNotificationsRead: (ids: string[]) => requestJson<{ok:boolean}>('/api/admin/notifications/read',{method:'POST',body:JSON.stringify({ids})}),
   adminAiStatus: () => requestJson<{keyConfigured:boolean;model:string;fallbackModel:string;enabled:boolean;dailyBudgetTokens:number;tokensUsedToday:number}>('/api/admin/ai/status'),
+  adminAiTrainingEntries: () => requestJson<{items:AiTrainingEntry[]}>('/api/admin/ai/training'),
+  adminCreateAiTrainingEntry: (body:Partial<AiTrainingEntry>) => requestJson<{entry:AiTrainingEntry}>('/api/admin/ai/training',{method:'POST',body:JSON.stringify(body)}),
+  adminUpdateAiTrainingEntry: (id:string,body:Partial<AiTrainingEntry>) => requestJson<{entry:AiTrainingEntry}>(`/api/admin/ai/training/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(body)}),
+  adminDeleteAiTrainingEntry: (id:string) => requestJson<{ok:boolean}>('/api/admin/ai/training/'+encodeURIComponent(id),{method:'DELETE'}),
   adminCreateBackup: () => requestJson<{ok:boolean;backup:{revision:number;createdAt:string}}>('/api/admin/backups/create',{method:'POST'}),
   adminExportBackup: async () => {
     const headers = new Headers();

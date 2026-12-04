@@ -20,6 +20,7 @@ export function ProviderWorkspace({
 }: ProviderWorkspaceProps) {
   const [displayName, setDisplayName] = useState('');
   const [bioBn, setBioBn] = useState('');
+  const [additionalPhones, setAdditionalPhones] = useState<string[]>(['', '', '', '']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [baseRate, setBaseRate] = useState('400');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
@@ -34,6 +35,7 @@ export function ProviderWorkspace({
     if (!providerProfile) return;
     setDisplayName(providerProfile.displayName);
     setBioBn(providerProfile.bioBn);
+    setAdditionalPhones([...(providerProfile.additionalPhones || []), '', '', '', ''].slice(0, 4));
     setServiceMode(providerProfile.serviceMode);
     setBaseRate(String(providerProfile.baseRate));
     setTravelFeeBase(String(providerProfile.travelFeeBase));
@@ -81,6 +83,7 @@ export function ProviderWorkspace({
       await api.updateProvider(providerProfile.id, {
         displayName,
         bioBn,
+        additionalPhones: additionalPhones.map((value) => value.trim()).filter(Boolean),
         serviceMode,
         baseRate: Number(baseRate) || 0,
         travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
@@ -139,6 +142,16 @@ export function ProviderWorkspace({
           />
         </div>
 
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত যোগাযোগ নম্বর (সর্বোচ্চ ৪টি; মূল নম্বরসহ ৫টি)</div>
+          {additionalPhones.map((value, index) => (
+            <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+              onChange={(e) => setAdditionalPhones((old) => old.map((v, i) => i === index ? e.target.value : v))}
+              placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`}
+              className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+          ))}
+          <p className="text-[11px] text-[#8BB3A3]">একই নম্বর পুনরায় দেওয়া যাবে না।</p>
+        </div>
         <div>
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবা প্রদানের ধরন (Service Location Type)</label>
           <div className="grid grid-cols-3 gap-2">

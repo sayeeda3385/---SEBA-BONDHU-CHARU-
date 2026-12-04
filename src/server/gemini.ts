@@ -118,6 +118,24 @@ function getTrainingReply(intent: AssistantIntent, language: 'bn' | 'en'): strin
   return null;
 }
 
+function findCreatorTrainingReply(message: string, db: ReturnType<typeof getDb>): string | null {
+  const normalize = (value: string) => normalizeSearchText(value).replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').replace(/\\s+/g, ' ').trim();
+  const query = normalize(message);
+  const entries = (db.systemConfig.aiTrainingEntries || []).filter((entry) => entry.status === 'published');
+  let best: { answer: string; score: number } | null = null;
+  for (const entry of entries) {
+    const phrases = [entry.question, entry.topic, ...(entry.keywords || [])].filter(Boolean).map(normalize);
+    let score = 0;
+    for (const phrase of phrases) {
+      if (!phrase) continue;
+      if (query.includes(phrase) || phrase.includes(query)) score += phrase.length >= 8 ? 5 : 2;
+      score += phrase.split(' ').filter((word) => word.length >= 2 && query.includes(word)).length;
+    }
+    if (!best || score > best.score) best = { answer: entry.answer, score };
+  }
+  return best && best.score >= 3 ? best.answer : null;
+}
+
 function inferLanguage(message: string): 'bn' | 'en' {
   return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
 }
@@ -244,6 +262,11 @@ export async function runGroundedAiAssistant(params: {
   }
 
   const language = inferLanguage(message);
+  // Platform FAQ answers must be resolved before service-search classification.
+  const creatorKnowledgeReply = findCreatorTrainingReply(message, db);
+  if (creatorKnowledgeReply) {
+    return { reply: creatorKnowledgeReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
+  }
   const assistantIntent = classifyAssistantIntent(message);
   const trainingReply = getTrainingReply(assistantIntent, language);
   if (trainingReply) {

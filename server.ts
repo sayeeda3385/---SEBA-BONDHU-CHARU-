@@ -2775,6 +2775,7 @@ export function createApp() {
       nameBn,
       nameEn,
       descriptionBn,
+      descriptionEn,
       allowedServiceModes,
       mandatoryServiceMode,
       status,
@@ -2788,6 +2789,7 @@ export function createApp() {
     if (nameBn) cat.nameBn = String(nameBn).trim();
     if (nameEn) cat.nameEn = String(nameEn).trim();
     if (descriptionBn !== undefined) cat.descriptionBn = String(descriptionBn);
+    if (descriptionEn !== undefined) cat.descriptionEn = String(descriptionEn);
     if (Array.isArray(allowedServiceModes) && allowedServiceModes.length > 0) {
       cat.allowedServiceModes = allowedServiceModes;
     }

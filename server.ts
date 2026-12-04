@@ -65,6 +65,19 @@ interface AuthedRequest extends Request {
   };
 }
 
+function normalizeContactPhones(primary: string, raw: unknown, legacyAlt?: unknown): string[] | null {
+  const extras = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,;\n]+/) : [];
+  const candidates = [primary, ...extras, ...(typeof legacyAlt === 'string' && legacyAlt.trim() ? [legacyAlt] : [])];
+  const normalized: string[] = [];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    const result = normalizeBdPhone(candidate);
+    if (!result.valid || !result.normalized) return null;
+    if (!normalized.includes(result.normalized)) normalized.push(result.normalized);
+  }
+  return normalized.length <= 5 ? normalized : null;
+}
+
 function getAuthContext(req: AuthedRequest) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) return null;
@@ -197,7 +210,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, shopName, profileImageUrl, phone, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -209,6 +222,8 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -239,6 +254,7 @@ export function createApp() {
       fullName: fullName.trim(),
       profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedContactPhones,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -561,7 +577,12 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
+    const { fullName, email, phoneNumbers, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
+    if (phoneNumbers !== undefined) {
+      const normalized = normalizeContactPhones(user.phoneNormalized, phoneNumbers);
+      if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
+      user.phoneNumbers = normalized;
+    }
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -1003,6 +1024,7 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
+      phoneNumbers,
       categoryIds,
       serviceMode,
       locationId,
@@ -1037,6 +1059,8 @@ export function createApp() {
       normalizedAltPhone = altPhoneRes.normalized;
     }
 
+    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     const db = getDb();
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
@@ -1081,7 +1105,8 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
-      altPhone: normalizedAltPhone,
+      phoneNumbers: normalizedContactPhones,
+      altPhone: normalizedContactPhones[1],
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)
@@ -1183,6 +1208,7 @@ export function createApp() {
       ownerName,
       phone,
       altPhone,
+      phoneNumbers,
       bioBn,
       bioEn,
       profileImageUrl,
@@ -1237,6 +1263,12 @@ export function createApp() {
         if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
         provider.altPhone = altPhoneRes.normalized;
       }
+    }
+    if (phoneNumbers !== undefined || altPhone !== undefined || phone !== undefined) {
+      const normalized = normalizeContactPhones(provider.phoneNormalized, phoneNumbers, altPhone);
+      if (!normalized) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
+      provider.phoneNumbers = normalized;
+      provider.altPhone = normalized[1];
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);

@@ -18,6 +18,8 @@ interface AuthModalProps {
 export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState('');
+  const [extraPhonesText, setExtraPhonesText] = useState('');
+  const collectPhoneNumbers = () => [phone.trim(), ...extraPhonesText.split(/[,;\\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -110,6 +112,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         shopName: role === 'shop_owner' ? shopName.trim() : undefined,
         profileImageUrl: profileImageUrl || undefined,
         phone,
+        phoneNumbers: collectPhoneNumbers(),
         password,
         confirmPassword,
         role,
@@ -153,6 +156,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       const res = await api.setupCreator({
         fullName,
         phone,
+        phoneNumbers: collectPhoneNumbers(),
         email: email.trim() || undefined,
         password,
         confirmPassword,
@@ -425,6 +429,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
+            <div><label htmlFor="reg-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত মোবাইল নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="reg-extra-phones" rows={2} value={extraPhonesText} onChange={(e)=>setExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/><p className="text-[11px] text-[#8BB3A3]">কমা বা নতুন লাইনে আলাদা করুন।</p></div>
             <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
               <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
               <RegistrationLocationSelector
@@ -549,6 +554,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                     />
                   </div>
                 </div>
+                <div><label htmlFor="cr-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত যোগাযোগ নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="cr-extra-phones" rows={2} value={extraPhonesText} onChange={(e)=>setExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"/></div>
                 {creatorStatus?.requiresSetupCode && (
                   <div>
                     <label htmlFor="cr-code" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

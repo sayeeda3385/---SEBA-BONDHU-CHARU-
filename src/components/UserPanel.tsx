@@ -897,6 +897,7 @@ export function UserPanel({
                 className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"
               />
             </div>
+            <div><label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রধান মোবাইল নম্বর (লগইন নম্বর)</label><input type="tel" readOnly value={currentUser.phoneNormalized} className="w-full px-3.5 py-2 text-sm bg-[#102D22] border border-[#235643] rounded-xl text-[#8BB3A3]"/><p className="text-[11px] text-[#8BB3A3]">নিরাপত্তার জন্য লগইন নম্বর এখানে পরিবর্তন করা যাবে না; অতিরিক্ত যোগাযোগ নম্বর নিচে সম্পাদনা করুন।</p></div>
             <div><label htmlFor="prof-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত মোবাইল নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="prof-extra-phones" rows={2} value={profileExtraPhonesText} onChange={(e)=>setProfileExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/><p className="text-[11px] text-[#8BB3A3]">কমা বা নতুন লাইনে আলাদা করুন।</p></div>
             <div>
               <label htmlFor="prof-email" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

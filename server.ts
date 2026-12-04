@@ -1997,18 +1997,49 @@ export function createApp() {
     if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, email, villageName, postOfficeName, postOfficeCode, detailedAddress } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, villageName, postOfficeName, postOfficeCode, detailedAddress, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, stationName, mapLat, mapLng } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
     const phoneResult = normalizeBdPhone(String(phone || ''));
     if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
     if (db.users.some((u) => u.id !== target.id && u.phoneNormalized === phoneResult.normalized)) return res.status(409).json({ error: 'এই মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।' });
+    const submittedPhones = Array.isArray(phoneNumbers) ? phoneNumbers : [phoneResult.normalized];
+    const normalizedPhones: string[] = [];
+    for (const rawPhone of [phoneResult.normalized, ...submittedPhones].filter(Boolean)) {
+      const normalized = normalizeBdPhone(String(rawPhone));
+      if (!normalized.valid || !normalized.normalized) return res.status(400).json({ error: normalized.error || 'অতিরিক্ত মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhones.includes(normalized.normalized)) normalizedPhones.push(normalized.normalized);
+      if (normalizedPhones.length >= 5) break;
+    }
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
+    target.phoneNumbers = normalizedPhones;
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
     target.villageName = typeof villageName === 'string' ? villageName.trim().slice(0,160) : '';
     target.postOfficeName = typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0,160) : '';
     target.postOfficeCode = typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0,20) : '';
     target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
+    if (locationId !== undefined) target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
+    for (const [key, value] of Object.entries({ divisionId, districtId, upazilaId, policeStationId, municipalityId, cityCorporationId, unionOrAreaId, wardId })) {
+      if (value !== undefined) (target as any)[key] = value || null;
+    }
+    for (const [key, value] of Object.entries({ policeStationName, wardName, localAreaName, stationName })) {
+      if (typeof value === 'string') (target as any)[key] = value.trim().slice(0,160);
+    }
+    if (mapLat !== undefined || mapLng !== undefined) {
+      const lat = mapLat === null || mapLat === '' ? null : Number(mapLat);
+      const lng = mapLng === null || mapLng === '' ? null : Number(mapLng);
+      if (lat === null && lng === null) { target.mapLat = null; target.mapLng = null; }
+      else if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93) {
+        return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+      } else { target.mapLat = lat; target.mapLng = lng; }
+    }
+    const linkedProvider = db.providers.find((provider) => provider.userId === target.id);
+    if (linkedProvider) {
+      linkedProvider.phoneNormalized = target.phoneNormalized;
+      linkedProvider.phoneNumbers = [...normalizedPhones];
+      linkedProvider.altPhone = normalizedPhones[1];
+      linkedProvider.updatedAt = new Date().toISOString();
+    }
     target.updatedAt = new Date().toISOString();
     appendAuditLog({ actorId:req.authUser!.userId, actorName:req.authUser!.fullName, actorRole:req.authUser!.role, action:'USER_PROFILE_UPDATED', entity:'user', entityId:target.id, summary:`Updated profile details for ${target.fullName}` });
     await persistDb();

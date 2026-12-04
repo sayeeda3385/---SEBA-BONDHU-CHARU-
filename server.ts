@@ -51,7 +51,6 @@ import {
   flushPersistentStore,
   backupCurrentDatabaseState,
   replaceDatabaseState,
-  type DatabaseState,
 } from './src/server/store';
 import { validateDatabaseBackupEnvelope } from './src/server/backupValidation';
 
@@ -2956,6 +2955,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     const db = getDb();
     const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, creatorName, creatorTitle, creatorPhone, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if ([creatorName, creatorTitle, creatorPhone, creatorAddress, creatorPhotoUrl, appLogoUrl].some((value) => value !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error: 'Creator Access পরিবর্তনের জন্য Super Admin অনুমতি প্রয়োজন।' });
+    if ((aiEnabled !== undefined || aiDailyBudgetTokens !== undefined) && req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'AI Management-এর কনফিগারেশন পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
       const budget = Number(aiDailyBudgetTokens);

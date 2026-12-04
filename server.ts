@@ -1979,7 +1979,7 @@ export function createApp() {
     if (!ticket) return res.status(404).json({ error: 'অভিযোগ / বিরোধের টিকেট পাওয়া যায়নি।' });
     const reviewerId = typeof req.body?.assignedTo === 'string' ? req.body.assignedTo.trim() : '';
     const reviewer = reviewerId ? db.users.find((user) => user.id === reviewerId && user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt) : undefined;
-    if (reviewerId && !reviewer) return res.status(400).json({ error: 'সক্রিয় Admin রিভিউয়ার নির্বাচন করুন।' });
+    if (!reviewer) return res.status(400).json({ error: 'সক্রিয় Admin রিভিউয়ার নির্বাচন করুন।' });
     ticket.assignedTo = reviewer?.id;
     ticket.assignedToName = reviewer?.fullName;
     ticket.updatedAt = new Date().toISOString();

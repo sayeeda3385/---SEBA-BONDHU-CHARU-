@@ -3089,6 +3089,102 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({ ok: true, deletedId: removed.id });
   });
 
+  // Creator-only Private Notes. Content is authenticated-encrypted before persistence.
+  function privateNotesKey(): Buffer {
+    const secret = process.env.PRIVATE_NOTES_ENCRYPTION_KEY || process.env.SESSION_SECRET;
+    if (!secret || secret.trim().length < 32) throw new Error('A stable 32+ character server-side notes encryption secret is required.');
+    return crypto.createHash('sha256').update(`seba-private-notes:v1:${secret}`).digest();
+  }
+  function encryptPrivateNote(value: { title: string; content: string }) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', privateNotesKey(), iv);
+    const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+    return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
+  }
+  function decryptPrivateNote(note: { iv: string; tag: string; ciphertext: string }): { title: string; content: string } {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', privateNotesKey(), Buffer.from(note.iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(note.tag, 'base64'));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(note.ciphertext, 'base64')), decipher.final()]).toString('utf8')) as { title: string; content: string };
+  }
+  function requirePrivateNoteOwner(req: AuthedRequest, res: Response): boolean {
+    const ctx = getAuthContext(req);
+    if (!ctx) { res.status(401).json({ error: 'Authentication required.' }); return false; }
+    if (ctx.role !== 'super_admin') { res.status(403).json({ error: 'Creator account access required.' }); return false; }
+    req.authUser = ctx;
+    return true;
+  }
+
+  app.get('/api/private-notes', (req: AuthedRequest, res) => {
+    if (!requirePrivateNoteOwner(req, res)) return;
+    try {
+      const db = getDb();
+      if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      const items = db.privateNotes.filter((note) => note.ownerUserId === req.authUser!.userId)
+        .map((note) => ({ id: note.id, ...decryptPrivateNote(note), createdAt: note.createdAt, updatedAt: note.updatedAt }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      res.json({ items });
+    } catch (error) {
+      console.error('Private notes read failed:', error instanceof Error ? error.message : 'unknown');
+      res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে খোলা যাচ্ছে না। Server Secret যাচাই করুন।' });
+    }
+  });
+
+  app.post('/api/private-notes', (req: AuthedRequest, res) => {
+    if (!requirePrivateNoteOwner(req, res)) return;
+    try {
+      const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
+      const content = typeof req.body?.content === 'string' ? req.body.content.slice(0, 100000) : '';
+      if (!title) return res.status(400).json({ error: 'নোটের শিরোনাম লিখুন।' });
+      const db = getDb();
+      if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      const now = new Date().toISOString();
+      const encrypted = encryptPrivateNote({ title, content });
+      const note = { id: `pnote-${crypto.randomUUID()}`, ownerUserId: req.authUser!.userId, ...encrypted, createdAt: now, updatedAt: now };
+      db.privateNotes.push(note);
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_CREATED', entity: 'private_note', entityId: note.id, summary: 'Created an owner-private note.' });
+      await persistDb();
+      res.status(201).json({ item: { id: note.id, title, content, createdAt: now, updatedAt: now } });
+    } catch (error) {
+      console.error('Private note save failed:', error instanceof Error ? error.message : 'unknown');
+      res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে সংরক্ষণ করা যায়নি। Server Secret যাচাই করুন।' });
+    }
+  });
+
+  app.put('/api/private-notes/:id', (req: AuthedRequest, res) => {
+    if (!requirePrivateNoteOwner(req, res)) return;
+    try {
+      const db = getDb();
+      if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      const note = db.privateNotes.find((item) => item.id === req.params.id && item.ownerUserId === req.authUser!.userId);
+      if (!note) return res.status(404).json({ error: 'নোট পাওয়া যায়নি।' });
+      const current = decryptPrivateNote(note);
+      const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : current.title;
+      const content = typeof req.body?.content === 'string' ? req.body.content.slice(0, 100000) : current.content;
+      if (!title) return res.status(400).json({ error: 'নোটের শিরোনাম লিখুন।' });
+      const encrypted = encryptPrivateNote({ title, content });
+      note.iv = encrypted.iv; note.tag = encrypted.tag; note.ciphertext = encrypted.ciphertext;
+      note.updatedAt = new Date().toISOString();
+      appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_UPDATED', entity: 'private_note', entityId: note.id, summary: 'Updated an owner-private note.' });
+      await persistDb();
+      res.json({ item: { id: note.id, title, content, createdAt: note.createdAt, updatedAt: note.updatedAt } });
+    } catch (error) {
+      console.error('Private note update failed:', error instanceof Error ? error.message : 'unknown');
+      res.status(503).json({ error: 'ব্যক্তিগত নোট নিরাপদভাবে আপডেট করা যায়নি।' });
+    }
+  });
+
+  app.delete('/api/private-notes/:id', (req: AuthedRequest, res) => {
+    if (!requirePrivateNoteOwner(req, res)) return;
+    const db = getDb();
+    if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+    const index = db.privateNotes.findIndex((item) => item.id === req.params.id && item.ownerUserId === req.authUser!.userId);
+    if (index < 0) return res.status(404).json({ error: 'নোট পাওয়া যায়নি।' });
+    const [removed] = db.privateNotes.splice(index, 1);
+    appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_DELETED', entity: 'private_note', entityId: removed.id, summary: 'Deleted an owner-private note.' });
+    await persistDb();
+    res.json({ ok: true });
+  });
+
   return app;
 }
 

@@ -2501,7 +2501,7 @@ export function createApp() {
 
   // Admin-only review queue. Backfill unassigned pending records to the least-loaded active Admin.
   // Super Admin always sees every pending record, including records assigned to another reviewer.
-  app.get('/api/admin/providers/pending-review', requireAdmin, (req: AuthedRequest, res) => {
+  app.get('/api/admin/providers/pending-review', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const actor = req.authUser!;
     const activeAdmins = db.users.filter((user) =>
@@ -2558,7 +2558,7 @@ export function createApp() {
         summary: 'Automatically assigned pending provider review to ' + reviewer.fullName,
       });
     }
-    if (assignmentsChanged) persistDb();
+    if (assignmentsChanged) await persistDb();
     // Every Admin can see the full pending queue; assignment still controls who may approve/reject.
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')

@@ -103,7 +103,12 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   }
   const db = getDb();
   const pathName = req.path;
-  const moduleForPath = pathName.startsWith('/api/admin/analytics') ? 'analytics'
+  const isReviewWorkflowPath =
+    pathName === '/api/admin/providers/pending-review' ||
+    (pathName.startsWith('/api/admin/workers/') &&
+      (pathName.endsWith('/reviewer') || pathName.endsWith('/verify')));
+  const moduleForPath = isReviewWorkflowPath ? 'reviewInbox'
+    : pathName.startsWith('/api/admin/analytics') ? 'analytics'
     : pathName.startsWith('/api/admin/branches') ? 'branches'
     : pathName.startsWith('/api/admin/providers') || pathName.startsWith('/api/admin/workers') ? 'providers'
     : pathName.startsWith('/api/admin/reviews') ? 'reviews'

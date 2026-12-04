@@ -243,6 +243,7 @@ export function AdminDashboard({
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
+  const [pendingReviewTotal, setPendingReviewTotal] = useState(0);
   const [pendingReviewLoading, setPendingReviewLoading] = useState(false);
   const [pendingReviewError, setPendingReviewError] = useState('');
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
@@ -416,6 +417,7 @@ export function AdminDashboard({
     try {
       const pending = await api.adminPendingProviders();
       setPendingReviewProviders(pending.items || []);
+      setPendingReviewTotal(Number.isFinite(pending.totalPending) ? pending.totalPending : (pending.items || []).length);
     } catch (err: unknown) {
       setPendingReviewError(err instanceof Error ? err.message : 'অপেক্ষমাণ তালিকা লোড করা যায়নি।');
     } finally {
@@ -1874,9 +1876,9 @@ export function AdminDashboard({
 
       {section === 'reviewInbox' && (
         <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length})</h3><p className="text-xs text-[#9CC0B1] mt-1">Super Admin সব অপেক্ষমাণ দোকান/কর্মী দেখতে পাবেন। তালিকা আলাদাভাবে সার্ভার থেকে লোড হয়।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#6EE7B7] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length} / {pendingReviewTotal})</h3><p className="text-xs text-[#9CC0B1] mt-1">দেখানো সংখ্যা / সার্ভারে মোট অপেক্ষমাণ দোকান ও কর্মী। Super Admin সবগুলো দেখতে পাবেন।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#6EE7B7] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
           {pendingReviewError && <p className="text-sm text-rose-300">তালিকা লোড হয়নি: {pendingReviewError}</p>}
-          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।</p> : pendingReviewProviders.map(p=>(
+          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">{pendingReviewTotal > 0 ? `সার্ভারে মোট ${pendingReviewTotal}টি অপেক্ষমাণ প্রোফাইল আছে, তবে সেগুলো অন্য Admin-এর রিভিউ দায়িত্বে বরাদ্দ। Super Admin সবগুলো দেখতে পারবেন; প্রয়োজনে Super Admin-এর মাধ্যমে দায়িত্ব পুনর্বণ্টন করুন।` : 'সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।'}</p> : pendingReviewProviders.map(p=>(
             <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
               <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-emerald-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-emerald-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
               <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>

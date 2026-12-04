@@ -105,6 +105,11 @@ export function BookingWorkspace({
   useEffect(() => {
     if (!selected || !currentUser) return;
     setTravelFee(selected.serviceMode === 'shop' ? '0' : String(selected.travelFeeEstimate || 100));
+    setLabour('500');
+    setMaterials('0');
+    setDiscount('0');
+    setTerms('কাজ শেষে মান যাচাই করে পেমেন্ট');
+    setExtraQuoteLines([]);
     setRescheduleDate(selected.scheduledDate);
     setRescheduleTime(selected.scheduledTime);
     Promise.all([api.getMessages(selected.id), api.getComplaints()])
@@ -158,6 +163,7 @@ export function BookingWorkspace({
         terms: [terms, ...extraQuoteLines.filter(line=>line.label.trim()).map(line=>`${line.label.trim()}: ৳${Number(line.amount)||0}`)].filter(Boolean).join(' | '),
       });
       setFeedbackMsg('কোটেশন সফলভাবে পাঠানো হয়েছে।');
+      setExtraQuoteLines([]);
       onRefresh();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'কোটেশন পাঠানো যায়নি।');

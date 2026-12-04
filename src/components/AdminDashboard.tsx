@@ -1853,6 +1853,8 @@ export function AdminDashboard({
                 </span>
                 <span className={`font-semibold ${t.status === 'resolved' ? 'text-emerald-300' : 'text-emerald-300'}`}>{t.status}</span>
               </div>
+              <div className="text-xs text-amber-200">রিভিউ দায়িত্ব: {t.assignedToName || users.find(u=>u.id===t.assignedTo)?.fullName || 'এখনো কোনো Admin বরাদ্দ হয়নি'}</div>
+              {currentUser.role === 'super_admin' && <label className="block text-xs text-[#9CC0B1]">রিভিউয়ার পরিবর্তন<select value={t.assignedTo || ''} onChange={async e=>{try{await api.adminAssignComplaint(t.id,e.target.value);setNotice('অভিযোগের রিভিউ দায়িত্ব পরিবর্তন হয়েছে।');await loadAdminData();}catch(err){setError(err instanceof Error?err.message:'রিভিউয়ার বরাদ্দ ব্যর্থ হয়েছে।');}}} className="mt-1 w-full px-3 py-2 bg-[#081D16] border border-[#235643] rounded-lg text-white">{users.filter(u=>u.accountStatus==='active'&&u.role==='admin'&&!u.archivedAt).map(u=><option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>}
               {t.bookingId && <div className="text-xs text-sky-300">সংশ্লিষ্ট বুকিং: {t.bookingId}</div>}
               {t.providerName && <div className="text-xs text-[#9CC0B1]">সংশ্লিষ্ট সেবাদাতা: {t.providerName}</div>}
               {t.workCompletedAt && <div className="text-xs text-emerald-300">কাজ সম্পন্ন: {new Date(t.workCompletedAt).toLocaleString('bn-BD')}</div>}

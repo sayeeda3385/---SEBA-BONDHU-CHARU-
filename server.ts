@@ -2482,13 +2482,18 @@ export function createApp() {
       }
     }
     let assignmentsChanged = false;
-    const activeAdminIds = new Set(activeAdmins.map((admin) => admin.id));
+    // Manual assignments may target an active Super Admin as well as an Admin.
+    // Keep those assignments intact when rebuilding the queue; auto-assignment below
+    // still distributes only to regular active Admins.
+    const activeReviewerIds = new Set(db.users
+      .filter((user) => user.accountStatus === 'active' && (user.role === 'admin' || user.role === 'super_admin') && !user.archivedAt)
+      .map((user) => user.id));
     // Reclaim pending reviews assigned to admins who are now inactive, archived, or deleted.
     for (const provider of db.providers) {
       if (
         provider.verificationStatus === 'pending_review' &&
         provider.reviewAssignedToUserId &&
-        !activeAdminIds.has(provider.reviewAssignedToUserId)
+        !activeReviewerIds.has(provider.reviewAssignedToUserId)
       ) {
         delete provider.reviewAssignedToUserId;
         delete provider.reviewAssignedToName;

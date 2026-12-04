@@ -275,12 +275,22 @@ export async function runGroundedAiAssistant(params: {
   }
 
   const language = inferLanguage(message);
-  // Platform FAQ answers must be resolved before service-search classification.
+  // Resolve identity and capability questions before knowledge retrieval.
+  // Otherwise a generic keyword such as "নাম" can incorrectly match an unrelated
+  // profile-editing FAQ and override the user's actual question.
+  const assistantIntent = classifyAssistantIntent(message);
+  if (assistantIntent === 'identity' || assistantIntent === 'capabilities') {
+    const directReply = getTrainingReply(assistantIntent, language);
+    if (directReply) {
+      return { reply: directReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
+    }
+  }
+  // For other platform FAQs, use only published creator knowledge when it is
+  // a meaningful match; then fall back to the assistant's general reasoning.
   const creatorKnowledgeReply = findCreatorTrainingReply(message, db);
   if (creatorKnowledgeReply) {
     return { reply: creatorKnowledgeReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };
   }
-  const assistantIntent = classifyAssistantIntent(message);
   const trainingReply = getTrainingReply(assistantIntent, language);
   if (trainingReply) {
     return { reply: trainingReply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: false, clarifyingQuestions: [], detectedServiceMode: 'all' };

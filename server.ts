@@ -2517,10 +2517,6 @@ export function createApp() {
       existingProvider.userId = user.id;
       existingProvider.phoneNumbers = normalizedContactPhones;
       existingProvider.altPhone = normalizedContactPhones[1];
-      user.phoneNumbers = normalizedContactPhones;
-      existingProvider.phoneNumbers = normalizedContactPhones;
-      existingProvider.altPhone = normalizedContactPhones[1];
-      user.phoneNumbers = normalizedContactPhones;
       if (divisionId) existingProvider.divisionId = divisionId;
       if (districtId) existingProvider.districtId = districtId;
       if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;

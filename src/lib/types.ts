@@ -182,6 +182,11 @@ export interface ProviderProfile {
   lat: number | null;
   lng: number | null;
   mapLocationPrecision?: 'exact' | 'area';
+  /** Provenance and display label for reviewed OSM-geocoded approximate map positions. */
+  mapLocationSource?: 'OpenStreetMap Nominatim' | string;
+  mapLocationLabel?: string;
+  mapGeocodeDetail?: string;
+  mapGeocodedAt?: string;
   serviceAreaIds: string[];
   maxTravelRadiusKm: number;
   travelFeeBase: number;

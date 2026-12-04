@@ -199,6 +199,8 @@ export interface ProviderProfile {
   reviewedByUserId?: string;
   reviewedByName?: string;
   reviewedAt?: string;
+  /** Human-readable reason shown to the original submitter when a review is rejected. */
+  reviewReason?: string;
   source: WorkerSource;
   ratingAvg: number;
   reviewCount: number;

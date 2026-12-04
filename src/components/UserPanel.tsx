@@ -158,8 +158,10 @@ export function UserPanel({
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
-    setAltPhone(item.altPhone || '');
-    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(2).join('\n'));
+    const savedPhones = item.phoneNumbers?.length ? item.phoneNumbers : [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])];
+    const savedAltPhone = item.altPhone || savedPhones[1] || '';
+    setAltPhone(savedAltPhone);
+    setProviderExtraPhonesText(savedPhones.filter((value, index) => index > 0 && value !== savedAltPhone).join('\n'));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);

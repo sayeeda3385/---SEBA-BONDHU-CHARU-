@@ -106,7 +106,7 @@ export function UserPanel({
       return;
     }
     setProfileName(currentUser.fullName);
-    setProfileExtraPhonesText((currentUser.phoneNumbers || [currentUser.phoneNormalized]).slice(2).join('\n'));
+    setProfileExtraPhonesText((currentUser.phoneNumbers || [currentUser.phoneNormalized]).slice(1).join('\n'));
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
     setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
@@ -157,7 +157,7 @@ export function UserPanel({
     setOwnerName(item.ownerName || '');
     setPhone(item.phoneNormalized);
     setAltPhone(item.altPhone || '');
-    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(1).join('\n'));
+    setProviderExtraPhonesText((item.phoneNumbers || [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])]).slice(2).join('\n'));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);

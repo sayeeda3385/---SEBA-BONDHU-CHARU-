@@ -3119,6 +3119,22 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     try {
       const db = getDb();
       if (!Array.isArray(db.privateNotes)) db.privateNotes = [];
+      const seedTitle = 'প্রস্তাবিত Registration & Profile Linking Workflow ও বিশেষ নিয়ম';
+      const alreadySeeded = db.privateNotes.some((note) => note.ownerUserId === req.authUser!.userId && note.seedKey === 'registration-profile-linking-v1');
+      if (!alreadySeeded) {
+        const now = new Date().toISOString();
+        const encrypted = encryptPrivateNote({ title: seedTitle, content: "প্রস্তাবিত Registration & Profile Linking Workflow ও বিশেষ নিয়ম\n\n১. নিবন্ধন (Registration)\n• ব্যবহারকারী মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলবেন।\n• OTP ব্যবহার করা হবে না।\n• মোবাইল নম্বর স্বাভাবিকীকরণ (যেমন +880/880/01 ফরম্যাট) করে ইউনিক রাখতে হবে; একই নম্বর দিয়ে একাধিক লগইন অ্যাকাউন্ট তৈরি করা যাবে না।\n• প্রোফাইলে নম্বরটি “যাচাই হয়নি” হিসেবে দেখাতে হবে, যতক্ষণ না Admin/Creator যাচাই করেন।\n\n২. পুরোনো Provider Profile খুঁজে পাওয়া ও Claim\n• নিবন্ধনের পর নতুন অ্যাকাউন্টের মোবাইল নম্বরের সঙ্গে আগে থেকে থাকা unclaimed Provider Profile-এর নম্বর মিলিয়ে সম্ভাব্য প্রোফাইল দেখাতে হবে।\n• শুধু ফোন নম্বর মিলে গেলেই স্বয়ংক্রিয়ভাবে প্রোফাইল যুক্ত করা যাবে না; নম্বর যাচাই না থাকায় এটি নিরাপদ নয়।\n• ব্যবহারকারী Claim Request পাঠাবেন; Admin/Creator যাচাই করে অনুমোদন বা বাতিল করবেন।\n• অনুমোদিত হলে পুরোনো Provider Profile-টি নতুন User ID-এর সঙ্গে লিংক হবে। পুরোনো Provider ID অপরিবর্তিত থাকবে এবং প্রোফাইলের নাম, ছবি, ঠিকানা, ক্যাটাগরি, রেটিং, বুকিং, কোটেশন ও অন্যান্য সম্পর্কিত তথ্য অক্ষত থাকবে।\n\n৩. যাচাই ও অনুমোদন\n• Claim Request Admin/Creator-এর Review Queue-তে দেখাতে হবে।\n• যাচাইয়ের সময় প্রোফাইলের মালিকানা, যোগাযোগের তথ্য এবং প্রয়োজনীয় প্রমাণ পরীক্ষা করতে হবে।\n• একই নম্বরে একাধিক প্রোফাইল পাওয়া গেলে বা নম্বর একাধিক ব্যক্তি ব্যবহার করলে স্বয়ংক্রিয় লিংক নয়—ম্যানুয়াল যাচাই বাধ্যতামূলক।\n• অনুমোদন/বাতিলের সিদ্ধান্ত, দায়িত্বপ্রাপ্ত Admin/Creator, সময় ও কারণ Audit Log-এ রাখতে হবে।\n• প্রত্যাখ্যাত Claim-এ কোনো Provider ID, User ID বা পুরোনো ডেটা মুছে ফেলা যাবে না।\n\n৪. বিশেষ নিয়ম\n• Provider ID হলো ব্যক্তি/দোকান/সেবা-প্রোফাইলের স্থায়ী পরিচয়; User ID হলো লগইন অ্যাকাউন্টের পরিচয়। দুটি আলাদা রাখতে হবে।\n• একজন User একাধিক পৃথক Provider Profile পরিচালনা করতে পারবেন; প্রতিটি প্রোফাইলের নিজস্ব স্থায়ী Provider ID থাকবে।\n• একই Provider Profile একাধিক User-এর সঙ্গে অনুমতি ছাড়া যুক্ত করা যাবে না। প্রয়োজনে Creator-এর নিয়ন্ত্রিত প্রতিনিধি/ম্যানেজার অনুমতি ব্যবস্থা ব্যবহার করতে হবে।\n• একই ফোন নম্বর একাধিক প্রোফাইলে থাকলে সেগুলো একত্র বা merge করা যাবে না; মালিকানা যাচাই করে আলাদা সিদ্ধান্ত নিতে হবে।\n• Profile Claim-এর সময় নতুন Provider Profile তৈরি করে পুরোনোটি বাদ দেওয়া যাবে না; বিদ্যমান রেকর্ডেই User ID সংযুক্ত করতে হবে।\n• নম্বর পরিবর্তন, মালিকানা পরিবর্তন, অ্যাকাউন্ট পুনরুদ্ধার ও unlink করার কাজ Audit Log-সহ Admin/Creator নিয়ন্ত্রিত হতে হবে।\n• কোনো অবস্থায় Provider ID পুনর্ব্যবহার বা পরিবর্তন করা যাবে না।\n• এই workflow Preview-তে পরীক্ষা করে অনুমোদনের পরই Production-এ নেওয়ার প্রস্তাব; Production বা PRINT CHARU-তে এই পরিবর্তন স্বয়ংক্রিয়ভাবে প্রয়োগ করা যাবে না।\n\n৫. বাস্তবায়ন যাচাই তালিকা\n• Duplicate mobile registration প্রতিরোধ।\n• OTP ছাড়া mobile + password registration।\n• Unclaimed profile matching এবং নিরাপদ Claim Request।\n• Admin/Creator review, approve/reject এবং audit trail।\n• পুরোনো Provider ID ও সংশ্লিষ্ট সব ডেটা অক্ষত রাখা।\n• এক User-এর একাধিক Provider Profile পরিচালনা।\n• Shared phone / multiple matches-এর manual review।\n• Unauthorized account/profile linking প্রতিরোধ।" });
+        db.privateNotes.push({
+          id: `pnote-${crypto.randomUUID()}`,
+          ownerUserId: req.authUser!.userId,
+          ...encrypted,
+          seedKey: 'registration-profile-linking-v1',
+          createdAt: now,
+          updatedAt: now,
+        });
+        appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_CREATED', entity: 'private_note', summary: 'Added the registration and profile-linking workflow to the Creator private notes.' });
+        await persistDb();
+      }
       const items = db.privateNotes.filter((note) => note.ownerUserId === req.authUser!.userId)
         .map((note) => ({ id: note.id, ...decryptPrivateNote(note), createdAt: note.createdAt, updatedAt: note.updatedAt }))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

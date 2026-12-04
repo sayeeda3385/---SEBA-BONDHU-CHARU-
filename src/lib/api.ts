@@ -170,6 +170,16 @@ export const api = {
       { method: 'POST', body: JSON.stringify(body) }
     ),
 
+  // Creator-only encrypted private notes
+  getPrivateNotes: () =>
+    requestJson<{ items: { id: string; title: string; content: string; createdAt: string; updatedAt: string }[] }>('/api/private-notes'),
+  createPrivateNote: (body: { title: string; content: string }) =>
+    requestJson<{ item: { id: string; title: string; content: string; createdAt: string; updatedAt: string } }>('/api/private-notes', { method: 'POST', body: JSON.stringify(body) }),
+  updatePrivateNote: (id: string, body: { title: string; content: string }) =>
+    requestJson<{ item: { id: string; title: string; content: string; createdAt: string; updatedAt: string } }>(`/api/private-notes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deletePrivateNote: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/private-notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   // Locations
   searchLocations: (q: string, type?: string, filters?: { types?: string[]; districtId?: string; upazilaId?: string; parentId?: string }) => {
     const params = new URLSearchParams({ q });

@@ -2491,8 +2491,6 @@ export function createApp() {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
         phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
-      altPhone: normalizedContactPhones[1],
         phoneNumbers: normalizedContactPhones,
         passwordHash: hashPassword(pw),
         role: entityKind === 'shop' ? 'shop_owner' : 'provider',
@@ -2513,6 +2511,9 @@ export function createApp() {
         return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
       }
       existingProvider.userId = user.id;
+      existingProvider.phoneNumbers = normalizedContactPhones;
+      existingProvider.altPhone = normalizedContactPhones[1];
+      user.phoneNumbers = normalizedContactPhones;
       existingProvider.phoneNumbers = normalizedContactPhones;
       existingProvider.altPhone = normalizedContactPhones[1];
       user.phoneNumbers = normalizedContactPhones;
@@ -2561,6 +2562,8 @@ export function createApp() {
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
       ownerName: entityKind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedContactPhones,
+      altPhone: normalizedContactPhones[1],
       bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
       bioEn: 'Admin-created & verified local service profile.',
       categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],

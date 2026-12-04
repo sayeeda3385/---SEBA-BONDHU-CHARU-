@@ -2483,6 +2483,7 @@ export function createApp() {
 
     if (user) {
       deduplicated = true;
+      user.phoneNumbers = normalizedContactPhones;
     } else {
       const pw = String(initialPassword || 'Charu@2026');
       user = {

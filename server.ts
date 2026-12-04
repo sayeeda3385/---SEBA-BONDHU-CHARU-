@@ -1065,6 +1065,8 @@ export function createApp() {
 
     const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
     if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
+    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers, altPhone);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     const db = getDb();
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
@@ -1109,6 +1111,7 @@ export function createApp() {
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedContactPhones,
       phoneNumbers: normalizedContactPhones,
       altPhone: normalizedContactPhones[1],
       bioBn:
@@ -2462,12 +2465,15 @@ export function createApp() {
       baseRate,
       travelFeeBase,
       openingHours,
+      phoneNumbers,
     } = req.body || {};
 
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!displayName || String(displayName).trim().length < 2) {
       return res.status(400).json({ error: 'নাম লিখুন।' });
     }
@@ -2485,6 +2491,9 @@ export function createApp() {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
         phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedContactPhones,
+      altPhone: normalizedContactPhones[1],
+        phoneNumbers: normalizedContactPhones,
         passwordHash: hashPassword(pw),
         role: entityKind === 'shop' ? 'shop_owner' : 'provider',
         phoneVerificationStatus: 'admin_verified',
@@ -2504,6 +2513,9 @@ export function createApp() {
         return res.status(409).json({ error: 'এই মোবাইল নম্বরের সেবা-প্রোফাইল অন্য অ্যাকাউন্টের সঙ্গে যুক্ত। অ্যাডমিন যাচাই ছাড়া নতুন আইডি তৈরি করা যাবে না।' });
       }
       existingProvider.userId = user.id;
+      existingProvider.phoneNumbers = normalizedContactPhones;
+      existingProvider.altPhone = normalizedContactPhones[1];
+      user.phoneNumbers = normalizedContactPhones;
       if (divisionId) existingProvider.divisionId = divisionId;
       if (districtId) existingProvider.districtId = districtId;
       if (upazilaId !== undefined) existingProvider.upazilaId = upazilaId || null;
@@ -2660,10 +2672,11 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,ownerName,phone,altPhone,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
+    const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
+    if(phoneNumbers!==undefined||altPhone!==undefined||phone!==undefined){const normalized=normalizeContactPhones(p.phoneNormalized,phoneNumbers,altPhone);if(!normalized)return res.status(400).json({error:'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।'});p.phoneNumbers=normalized;p.altPhone=normalized[1];const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNumbers=normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;if(serviceMode==='shop')p.maxTravelRadiusKm=0;else if(maxTravelRadiusKm===undefined&&p.maxTravelRadiusKm===undefined)p.maxTravelRadiusKm=12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc||loc.type==='post_office')return res.status(400).json({error:'সেবার এলাকার জন্য সঠিক লোকেশন নির্বাচন করুন; পোস্ট অফিস Map Location হিসেবে ব্যবহার করা যাবে না।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat;p.lng=loc.lng;p.mapLocationPrecision='area';}

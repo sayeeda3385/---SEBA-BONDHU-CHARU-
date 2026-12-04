@@ -1878,7 +1878,10 @@ export function createApp() {
       ticket.replies.push({ actorName: auth.fullName, actorId: auth.userId, actorRole: auth.role, message: replyText, timestamp: now });
     }
     ticket.status = nextStatus;
-    ticket.assignedTo = auth.userId;
+    if (!ticket.assignedTo && auth.role === 'admin') {
+      ticket.assignedTo = auth.userId;
+      ticket.assignedToName = auth.fullName;
+    }
     ticket.updatedAt = now;
     appendAuditLog({
       actorId: auth.userId,

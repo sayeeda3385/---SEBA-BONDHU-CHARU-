@@ -3173,7 +3173,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     }
   });
 
-  app.delete('/api/private-notes/:id', (req: AuthedRequest, res) => {
+  app.delete('/api/private-notes/:id', async (req: AuthedRequest, res) => {
     if (!requirePrivateNoteOwner(req, res)) return;
     const db = getDb();
     if (!Array.isArray(db.privateNotes)) db.privateNotes = [];

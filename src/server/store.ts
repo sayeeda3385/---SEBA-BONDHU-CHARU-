@@ -196,6 +196,30 @@ const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
 let neonSql: ReturnType<typeof neon> | null = null;
 let persistenceQueue: Promise<void> = Promise.resolve();
 let persistenceRevision = 0;
+// Coalesce rapid mutations into the latest durable snapshot. This prevents a queue
+// of large serialized database copies from exhausting the small Preview instance heap.
+let persistenceFlushScheduled = false;
+let persistenceDirty = false;
+
+function schedulePersistentFlush(): void {
+  if (persistenceFlushScheduled) return;
+  persistenceFlushScheduled = true;
+  persistenceQueue = persistenceQueue.then(async () => {
+    try {
+      while (persistenceDirty) {
+        persistenceDirty = false;
+        const snapshot = JSON.stringify(cachedState);
+        const nextRevision = persistenceRevision + 1;
+        const sql = getNeonSql();
+        await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
+        persistenceRevision = nextRevision;
+      }
+    } finally {
+      persistenceFlushScheduled = false;
+      if (persistenceDirty) schedulePersistentFlush();
+    }
+  });
+}
 
 function getNeonSql() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required for persistent Preview storage.');
@@ -399,22 +423,18 @@ export function replaceDatabaseState(nextState: DatabaseState): void {
 
 export function persistDb(): void {
   if (!cachedState) return;
+  if (databaseUrl) {
+    // PostgreSQL is the source of truth in Preview; avoid an additional large local
+    // JSON serialization and coalesce rapid updates into one latest-state write.
+    persistenceDirty = true;
+    schedulePersistentFlush();
+    return;
+  }
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmpPath = `${DB_PATH}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(cachedState, null, 2), 'utf8');
     fs.renameSync(tmpPath, DB_PATH);
-    if (databaseUrl) {
-      const snapshot = JSON.stringify(cachedState);
-      persistenceQueue = persistenceQueue.then(async () => {
-        const sql = getNeonSql();
-        const nextRevision = persistenceRevision + 1;
-        await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
-        persistenceRevision = nextRevision;
-      });
-    }
   } catch (err) {
     console.error('CRITICAL: Failed to persist DB file:', err);
     throw new Error('Database write failed. The operation was not safely persisted.');

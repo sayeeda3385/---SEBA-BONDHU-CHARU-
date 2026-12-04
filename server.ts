@@ -2905,7 +2905,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, publicLandingImageUrl, appHomeImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
       const budget = Number(aiDailyBudgetTokens);
@@ -2939,8 +2939,16 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if (typeof cancellationPolicyNote === 'string') {
       db.systemConfig.cancellationPolicyNote = cancellationPolicyNote;
     }
+    // Keep the legacy shared field readable for older clients, while new clients
+    // save the public landing and authenticated app home images independently.
     if (typeof heroImageUrl === 'string' && heroImageUrl.length <= 1900000) {
       db.systemConfig.heroImageUrl = heroImageUrl;
+    }
+    if (typeof publicLandingImageUrl === 'string' && publicLandingImageUrl.length <= 1900000) {
+      db.systemConfig.publicLandingImageUrl = publicLandingImageUrl;
+    }
+    if (typeof appHomeImageUrl === 'string' && appHomeImageUrl.length <= 1900000) {
+      db.systemConfig.appHomeImageUrl = appHomeImageUrl;
     }
     appendAuditLog({
       actorId: req.authUser!.userId,
@@ -2957,7 +2965,14 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.get('/api/public/site-config', (_req, res) => {
     const db = getDb();
-    res.json({ heroImageUrl: db.systemConfig.heroImageUrl || '' });
+    const legacyImage = db.systemConfig.heroImageUrl || '';
+    res.json({
+      // Existing installations inherit the previous shared image until each
+      // new independent setting is changed for the first time.
+      heroImageUrl: legacyImage,
+      publicLandingImageUrl: db.systemConfig.publicLandingImageUrl ?? legacyImage,
+      appHomeImageUrl: db.systemConfig.appHomeImageUrl ?? legacyImage,
+    });
   });
 
   // ---------------------------------------------------------------------------

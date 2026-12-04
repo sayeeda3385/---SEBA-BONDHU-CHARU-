@@ -318,6 +318,7 @@ export interface ComplaintTicket {
   message: string;
   status: 'open' | 'in_review' | 'resolved' | 'escalated';
   assignedTo?: string;
+  assignedToName?: string;
   replies: {
     actorName: string;
     actorId?: string;

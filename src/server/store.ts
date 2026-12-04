@@ -400,6 +400,23 @@ export async function initializePersistentStore(): Promise<void> {
       'prv-dhk-nexgenpet':['cat-pet-service-8338'],
       'prv-dhk-petparadise':['cat-pet-service-8338'],
       'prv-dhk-sundarbankachukhet':['cat-courier-service-b73e'],
+      // Move the 16 general-directory listings into their matching existing categories.
+      'prv-dhk-afia-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-ahana-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-arab-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-badhua-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-famous-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-gazi-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-gold-garden':['cat-jewlers-aa57'],
+      'prv-dhk-ma-jewellers':['cat-jewlers-aa57'],
+      'prv-dhk-five-star-food':['cat-resturent-8fec'],
+      'prv-dhk-tribeni':['cat-resturent-8fec'],
+      'prv-dhk-kids-corner':['cat-super-shop-423d'],
+      'prv-dhk-mamas-collection':['cat-germent-shop-7124'],
+      'prv-dhk-ohi-fashion':['cat-germent-shop-7124'],
+      'prv-dhk-park-view':['cat-germent-shop-7124'],
+      'prv-dhk-poshak-bari':['cat-germent-shop-7124'],
+      'prv-dhk-raisa-time':['cat-watch-repair-331d'],
     };
     let dhakaCategoryUpdates = 0;
     for (const provider of cachedState.providers) {

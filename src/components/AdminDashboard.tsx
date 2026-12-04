@@ -1411,8 +1411,8 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
-            <table className="w-full min-w-[720px] text-left text-xs">
+          <div className="lg:col-span-2 min-w-0 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও ধরন</th>

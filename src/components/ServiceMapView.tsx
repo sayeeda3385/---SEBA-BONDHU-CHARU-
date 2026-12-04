@@ -74,18 +74,16 @@ export function ServiceMapView({
   const mapRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
-  const providerHasCoordinates = hasExactProviderCoordinates(focused);
-  const exactProviders = providers.filter((provider) => hasExactProviderCoordinates(provider));
+  const providerHasCoordinates = hasMappableProviderCoordinates(focused);
+  const mappedProviders = providers.filter((provider) => hasMappableProviderCoordinates(provider));
   const coordinateCounts = new Map<string, number>();
   mappedProviders.forEach((provider) => {
     const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
     coordinateCounts.set(key, (coordinateCounts.get(key) || 0) + 1);
   });
-  // If multiple member records share the exact same saved coordinate, do not
-  // stack them into one apparently-correct pin. Hide the ambiguous pin until verified.
-  const duplicateCoordinateIds = new Set(mappedProviders.filter((provider) =>
-    (coordinateCounts.get(`${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`) || 0) > 1
-  ).map((provider) => provider.id));
+  // Shared approximate area coordinates are valid: keep every provider in the
+  // result list and on the map rather than hiding all records at a common area point.
+  const duplicateCoordinateIds = new Set<string>();
   const validProviders = mappedProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
   const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
   const externalPoint = focused && !duplicateCoordinateIds.has(focused.id)
@@ -152,8 +150,8 @@ export function ServiceMapView({
     tileLayer.on('tileload', () => setTileError(false));
     tileLayer.addTo(map);
 
-    providers.forEach((provider) => {
-      if (!hasExactProviderCoordinates(provider) || duplicateCoordinateIds.has(provider.id)) return;
+    mappedProviders.forEach((provider) => {
+      if (!hasMappableProviderCoordinates(provider) || duplicateCoordinateIds.has(provider.id)) return;
       // Keep the pin on the provider's actual resolved coordinates. Never move pins apart
       // to make overlapping records look distinct: even a small offset is a false location.
       const marker = leaflet.marker([provider.lat, provider.lng]).addTo(map);
@@ -250,7 +248,7 @@ export function ServiceMapView({
           )}
           {leafletReady && providers.length > 0 && validProviders.length === 0 && (
             <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-[#081D16]/95 border border-amber-500/50 p-3 text-xs text-amber-200">
-              এই ফলাফলে নির্ভরযোগ্য ও স্বতন্ত্র GPS পিন নেই। একাধিক ঠিকানার একই স্থানাঙ্ক পাওয়া গেছে বা সঠিক GPS অনুপস্থিত; Admin-কে ঠিকানা যাচাই করতে হবে।
+              একাধিক প্রতিষ্ঠান একই এলাকার আনুমানিক স্থানাঙ্কে থাকতে পারে। তালিকা থেকে প্রতিষ্ঠান নির্বাচন করে বিস্তারিত দেখুন।
             </div>
           )}
           {leafletReady && providers.length === 0 && !hasValidCoordinates(userCoords) && (
@@ -262,7 +260,7 @@ export function ServiceMapView({
         <aside className="max-h-[440px] overflow-y-auto p-3 space-y-2">
           {providers.length ? providers.map((provider) => {
             const category = categories.find((item) => provider.categoryIds.includes(item.id));
-            const hasCoordinates = hasExactProviderCoordinates(provider) && !duplicateCoordinateIds.has(provider.id);
+            const hasCoordinates = hasMappableProviderCoordinates(provider) && !duplicateCoordinateIds.has(provider.id);
             return (
               <button
                 key={provider.id}
@@ -275,8 +273,7 @@ export function ServiceMapView({
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 <div className={`text-[11px] mt-1 ${hasCoordinates ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {hasCoordinates
-                    ? 'সংরক্ষিত GPS Coordinate পাওয়া গেছে' : duplicateCoordinateIds.has(provider.id) ? 'একই স্থানাঙ্কে একাধিক ঠিকানা — পিন যাচাই প্রয়োজন'
-                    : 'নির্ভুল GPS পিন নেই — শুধু প্রশাসনিক এলাকার তথ্য আছে'}
+                    ? 'ম্যাপে আনুমানিক/সংরক্ষিত অবস্থান দেখানো হচ্ছে' : 'নির্ভরযোগ্য Map Coordinate নেই'}
                 </div>
               </button>
             );

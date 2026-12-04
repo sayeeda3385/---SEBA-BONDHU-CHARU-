@@ -49,9 +49,9 @@ export function NoticeTicker({ notices, lang, isAdmin, onAddNoticeClick }: Notic
               </div>
             ) : (
               <div className="notice-marquee-track items-center gap-8 py-1">
-                {[...notices, ...notices].map((item, idx) => (
+                {notices.map((item) => (
                   <button
-                    key={`${item.id}-${idx}`}
+                    key={item.id}
                     type="button"
                     onClick={() => setModalOpen(true)}
                     className="inline-flex items-center gap-2 text-sm text-[#F1F7F4] hover:text-[#6EE7B7] whitespace-nowrap shrink-0 py-2"

@@ -224,8 +224,6 @@ export function createApp() {
     }
     const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
     if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
-    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
-    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -493,6 +491,8 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const normalizedContactPhones = normalizeContactPhones(phoneRes.normalized, phoneNumbers);
+    if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
@@ -532,6 +532,7 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedContactPhones,
       phoneNumbers: normalizedContactPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),

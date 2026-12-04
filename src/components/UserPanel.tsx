@@ -224,7 +224,7 @@ export function UserPanel({
           bioBn,
           profileImageUrl: providerImageUrl,
         });
-        setNotice('প্রতিষ্ঠান / কর্মীর তথ্য সফলভাবে এডিট ও সংরক্ষণ হয়েছে।');
+        setNotice(myContributions.some(item => item.id === editingId && item.verificationStatus === 'rejected') ? 'সংশোধিত তথ্য পুনরায় রিভিউয়ের জন্য জমা হয়েছে।' : 'প্রতিষ্ঠান / কর্মীর তথ্য সফলভাবে এডিট ও সংরক্ষণ হয়েছে।');
       } else {
         await api.createCommunityProvider({
           entityKind,

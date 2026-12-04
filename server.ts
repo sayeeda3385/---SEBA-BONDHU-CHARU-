@@ -389,7 +389,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const { phone, password } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -420,6 +420,7 @@ export function createApp() {
 
     clearLoginFailures(phoneRes.normalized);
     const tokens = createSessionForUser(user.id, user.role);
+    await persistDb();
     setRefreshCookie(res, tokens);
     res.json({
       user: sanitizeUser(user),
@@ -427,7 +428,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/refresh', (req, res) => {
+  app.post('/api/auth/refresh', async (req, res) => {
     const cookieTokens = readRefreshCookie(req);
     const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
     const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
@@ -451,16 +452,17 @@ export function createApp() {
     // Rotate token
     existingSession.revokedAt = Date.now();
     const nextTokens = createSessionForUser(user.id, user.role);
+    await persistDb();
     setRefreshCookie(res, nextTokens);
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
 
-  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/logout', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const session = req.authUser ? db.sessions[req.authUser.sessionId] : null;
     if (session) {
       session.revokedAt = Date.now();
-      persistDb();
+      await persistDb();
     }
     res.clearCookie('sb_refresh', {
       httpOnly: true,
@@ -592,6 +594,7 @@ export function createApp() {
       if (linkedProvider) {
         linkedProvider.phoneNumbers = normalized;
         linkedProvider.altPhone = normalized[1];
+        linkedProvider.updatedAt = new Date().toISOString();
       }
     }
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {

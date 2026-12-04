@@ -2204,11 +2204,11 @@ export function createApp() {
       : (target.phoneNumbers || [target.phoneNormalized]).filter((value) => value !== target.phoneNormalized);
     const normalizedContactPhones = normalizeContactPhones(phoneResult.normalized, contactInput);
     if (!normalizedContactPhones) return res.status(400).json({ error: 'প্রধান নম্বরসহ সর্বোচ্চ ৫টি সঠিক মোবাইল নম্বর দিন।' });
+    if (locationId && !db.locations.some(location => location.id === locationId)) return res.status(400).json({ error: 'প্রধান লোকেশনটি পাওয়া যায়নি।' });
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
     target.phoneNumbers = normalizedContactPhones;
     target.email = typeof email === 'string' && email.trim() ? email.trim().slice(0,120) : undefined;
-    if (locationId && !db.locations.some(location => location.id === locationId)) return res.status(400).json({ error: 'প্রধান লোকেশনটি পাওয়া যায়নি।' });
     target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
     target.divisionId = divisionId || null; target.districtId = districtId || null; target.upazilaId = upazilaId || null;
     target.policeStationId = policeStationId || null; target.policeStationName = typeof policeStationName === 'string' ? policeStationName.trim().slice(0,120) : '';

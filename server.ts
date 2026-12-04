@@ -290,6 +290,7 @@ export function createApp() {
       if (unclaimedMatch) {
         // Preserve the original Provider ID and all contributed history; attach the new account.
         unclaimedMatch.userId = newUserId;
+        unclaimedMatch.phoneNumbers = userRecord.phoneNumbers;
         unclaimedMatch.displayName = requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName;
         if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
         if (requestedRole === 'shop_owner') {
@@ -340,6 +341,7 @@ export function createApp() {
         shopName: requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : undefined,
         ownerName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
+        phoneNumbers: userRecord.phoneNumbers,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
         bioEn: 'Newly registered provider profile.',
         categoryIds: ['cat-other'],
@@ -532,7 +534,6 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
-      phoneNumbers: normalizedContactPhones,
       phoneNumbers: normalizedContactPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),

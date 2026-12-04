@@ -50,21 +50,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes notice-marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
 .notice-marquee-track {
   display: flex;
   width: max-content;
   min-width: max-content;
-  animation: notice-marquee 32s linear infinite;
-  will-change: transform;
 }
 
 .notice-marquee-container {
@@ -75,25 +64,13 @@
   touch-action: pan-x;
 }
 
-.notice-marquee-container:active .notice-marquee-track {
-  animation-play-state: paused;
-}
-
-.notice-marquee-container:hover .notice-marquee-track,
-.notice-marquee-container:focus-within .notice-marquee-track {
-  animation-play-state: paused;
-}
-
 @media (max-width: 640px) {
   html { font-size: 17px; }
-  /* Keep the ticker moving on mobile; swipe is still enabled to inspect notices. */
-  .notice-marquee-track { animation: notice-marquee 32s linear infinite; }
   .notice-marquee-container { overflow-x: auto; touch-action: pan-x; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .notice-marquee-track { animation: none; }
 }
 
 /* Keep wide admin data tables inside the phone viewport. */

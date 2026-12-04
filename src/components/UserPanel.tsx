@@ -106,7 +106,7 @@ export function UserPanel({
       return;
     }
     setProfileName(currentUser.fullName);
-    setProfileExtraPhonesText((currentUser.phoneNumbers || [currentUser.phoneNormalized]).slice(1).join('\n'));
+    setProfileExtraPhonesText((currentUser.phoneNumbers || [currentUser.phoneNormalized]).slice(2).join('\n'));
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
     setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});

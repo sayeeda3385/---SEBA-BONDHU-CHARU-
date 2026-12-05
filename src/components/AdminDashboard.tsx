@@ -1604,6 +1604,11 @@ export function AdminDashboard({
           provider={profileToView.provider}
           categories={categories}
           onClose={() => setProfileToView(null)}
+          onUserUpdated={(updatedUser) => {
+            setUsers((current) => current.map((item) => item.id === updatedUser.id ? updatedUser : item));
+            setProfileToView((current) => current ? { ...current, user: updatedUser } : current);
+            setNotice('ব্যবহারকারীর প্রোফাইল সফলভাবে আপডেট হয়েছে।');
+          }}
         />
       )}
     </div>

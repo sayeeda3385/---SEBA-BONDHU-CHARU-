@@ -351,7 +351,7 @@ export function isProviderInLocationScope(
   provider: ProviderProfile,
   location: BangladeshLocation
 ): boolean {
-  if (provider.serviceAreaIds.includes(location.id)) return true;
+  if (Array.isArray(provider.serviceAreaIds) && provider.serviceAreaIds.includes(location.id)) return true;
   if (provider.unionOrAreaId === location.id) return true;
   if (provider.policeStationId === location.id) return true;
   if (provider.cityCorporationId === location.id) return true;

@@ -534,7 +534,7 @@ export function createApp() {
   });
 
   app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), (req, res) => {
-    const { fullName, phone, email, password, confirmPassword, setupCode } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -548,6 +548,13 @@ export function createApp() {
     }
     if (password !== confirmPassword) {
       return res.status(400).json({ error: 'পাসওয়ার্ড এবং নিশ্চিত পাসওয়ার্ড মেলেনি।' });
+    }
+    const normalizedPhoneNumbers: string[] = [];
+    for (const rawPhone of [phoneRes.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : [])]) {
+      const normalized = normalizeBdPhone(String(rawPhone || ''));
+      if (!normalized.valid || !normalized.normalized) return res.status(400).json({ error: normalized.error || 'অতিরিক্ত মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(normalized.normalized)) normalizedPhoneNumbers.push(normalized.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
     }
 
     const db = getDb();
@@ -2277,6 +2284,7 @@ export function createApp() {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
       fullName: String(fullName).trim(),
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(String(password)),
       role: assignedRole,

@@ -185,12 +185,11 @@ export function formatLocationResult(
     parentContextEn = `${district.nameEn} District`;
   }
 
-  const displayBn = parentContextBn
-    ? `${loc.nameBn} — ${typeLabel.bn} · ${parentContextBn}`
-    : `${loc.nameBn} — ${typeLabel.bn}`;
-  const displayEn = parentContextEn
-    ? `${loc.nameEn} — ${typeLabel.en} · ${parentContextEn}`
-    : `${loc.nameEn} — ${typeLabel.en}`;
+  // Keep each location option focused on the selected administrative level.
+  // Parent context remains available separately for filtering and hierarchy logic,
+  // but must not be appended to the visible label in legacy lists/autocomplete.
+  const displayBn = `${loc.nameBn} — ${typeLabel.bn}`;
+  const displayEn = `${loc.nameEn} — ${typeLabel.en}`;
 
   return {
     // Keep malformed legacy data out of map clients; missing coordinates are

@@ -152,10 +152,13 @@ function MarketplaceApp() {
         try {
           const response = await api.getLocationsHierarchy();
           const found = ids.map((id) => response.items.find((item) => item.location.id === id))
-            .find((item) => item && validPoint(item.location.lat, item.location.lng));
+            .find((item) => Boolean(item));
           if (!cancelled && found) {
             setSelectedLocation(found);
-            setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলের সংরক্ষিত এলাকা অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
+            if (validPoint(found.location.lat, found.location.lng)) {
+              setUserCoords({ lat: found.location.lat as number, lng: found.location.lng as number });
+            }
+            setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত এলাকা অনুযায়ী সেবা দেখানো হচ্ছে।');
             return;
           }
         } catch {
@@ -256,7 +259,7 @@ function MarketplaceApp() {
       const referenceLng = userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined);
       // Do not fetch every provider nationwide when no location or explicit search exists.
       // Customers see local results first; a location/name search can still discover other areas.
-      if (referenceLat === undefined && referenceLng === undefined && !searchQuery.trim()) {
+      if (referenceLat === undefined && referenceLng === undefined && !selectedPoint?.id && !searchQuery.trim()) {
         setProviders([]);
         return;
       }

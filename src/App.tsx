@@ -300,55 +300,28 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     setNearbyAreasLoading(true);
     try {
-      const res = await api.getLocationsHierarchy();
-      // Post offices are postal references, not service-area locations.
-      const eligibleTypes = new Set(['upazila', 'police_station', 'city_corporation', 'municipality', 'union', 'ward', 'village']);
+      const res = await api.getNearbyLocations(lat, lng);
       const distance = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
         const dLat = rad(aLat - lat);
         const dLng = rad(aLng - lng);
-        const value =
-          Math.sin(dLat / 2) ** 2 +
+        const value = Math.sin(dLat / 2) ** 2 +
           Math.cos(rad(lat)) * Math.cos(rad(aLat)) * Math.sin(dLng / 2) ** 2;
         return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
       };
-      // Several administrative levels can share one representative coordinate.
-      // Keep the most local label for each point so the nearest-area list does not
-      // show the same physical place repeatedly (e.g. village, ward, post office).
-      const typePriority: Record<string, number> = {
-        village: 7,
-        ward: 6,
-        union: 5,
-        municipality: 4,
-        city_corporation: 4,
-        police_station: 3,
-        upazila: 2,
-      };
-      const uniqueByPoint = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
-      for (const item of res.items) {
-        const location = item.location;
-        if (!eligibleTypes.has(location.type) ||
-          typeof location.lat !== 'number' || typeof location.lng !== 'number' ||
-          !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
-          location.lat < 20.5 || location.lat > 26.8 ||
-          location.lng < 88 || location.lng > 93) continue;
-        const pointKey = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
-        const candidate = { item, distanceKm: distance(location.lat, location.lng) };
-        const existing = uniqueByPoint.get(pointKey);
-        if (!existing || (typePriority[location.type] || 0) >
-          (typePriority[existing.item.location.type] || 0)) {
-          uniqueByPoint.set(pointKey, candidate);
-        }
-      }
-      const ranked = [...uniqueByPoint.values()]
-        .sort((a, b) => a.distanceKm - b.distanceKm)
-        .slice(0, 5);
+      const ranked = res.items
+        .filter((item) => typeof item.location.lat === 'number' && typeof item.location.lng === 'number')
+        .map((item) => ({
+          item,
+          distanceKm: distance(item.location.lat as number, item.location.lng as number),
+        }));
       setNearbyAreas(ranked);
-      // Use the closest known administrative area as the default local scope.
-      // This lets nearby providers without exact GPS remain visible by their area IDs.
       if (ranked[0]) {
         setSelectedLocation((current) => current ?? ranked[0].item);
       }
+      setGpsStatus(ranked.length
+        ? 'আপনার GPS অবস্থানের কাছের এলাকাগুলো পাওয়া গেছে।'
+        : 'এই GPS অবস্থানের আশেপাশে নির্ধারিত সেবা-এলাকা পাওয়া যায়নি; এলাকা হাতে নির্বাচন করুন।');
     } catch {
       setNearbyAreas([]);
       setGpsStatus('কাছের এলাকার তালিকা আনতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
@@ -382,8 +355,6 @@ function MarketplaceApp() {
         const point = { lat: latitude, lng: longitude };
         setUserCoords(point);
         setGpsStatus(`GPS পাওয়া গেছে (প্রায় ${Math.round(accuracy)} মিটার নির্ভুলতা)। কাছের সেবা খোঁজা হচ্ছে…`);
-        void loadNearbyAreas(latitude, longitude);
-        void loadProviders();
       },
       () => {
         setGpsStatus('GPS অবস্থান পাওয়া যায়নি। আপনার প্রোফাইলের এলাকা বা হাতে নির্বাচিত এলাকা দিয়ে সেবা দেখুন।');

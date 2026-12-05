@@ -124,7 +124,11 @@ function MarketplaceApp() {
     }).catch(() => {});
     restoreAuthSession()
       .then((session) => {
-        if (session?.user) setCurrentUser(session.user);
+        if (session?.user) {
+          setCurrentUser(session.user);
+          // Keep an authenticated user inside the app after a page refresh.
+          setShowPublicHome(false);
+        }
       })
       .catch(() => {});
   }, []);
@@ -388,6 +392,16 @@ function MarketplaceApp() {
     setAuthModalOpen(true);
   }
 
+  // The public landing page is accessible without an account, but entering
+  // the application itself always requires an authenticated session.
+  function enterApp() {
+    if (!currentUser) {
+      openAuth('login');
+      return;
+    }
+    setShowPublicHome(false);
+  }
+
   async function handleToggleFavorite(providerId: string) {
     if (!currentUser) {
       openAuth('login');
@@ -459,7 +473,7 @@ function MarketplaceApp() {
                 <h1 className="max-w-3xl text-3xl font-black leading-tight text-white sm:text-5xl">আপনার প্রয়োজনীয় সেবা, <span className="text-emerald-300">এখন হাতের মুঠোয়</span></h1>
                 <p className="mt-5 max-w-2xl text-base leading-8 text-emerald-50/80 sm:text-lg">সেবা খুঁজুন, কর্মী বা প্রতিষ্ঠানের সঙ্গে যোগাযোগ করুন, বুকিং ও কোটেশন পরিচালনা করুন এবং কাজের অগ্রগতি অনুসরণ করুন—একটি ডিজিটাল প্ল্যাটফর্মে।</p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <button onClick={() => setShowPublicHome(false)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-emerald-950/30 hover:bg-emerald-300">সফটওয়্যারে প্রবেশ করুন <span>→</span></button>
+                  <button onClick={enterApp} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-emerald-950/30 hover:bg-emerald-300">সফটওয়্যারে প্রবেশ করুন <span>→</span></button>
                   <button onClick={() => openAuth('login')} className="rounded-xl border border-emerald-300/50 bg-white/5 px-6 py-3.5 text-base font-bold text-white hover:bg-white/10">অ্যাকাউন্ট লগইন</button>
                   <button onClick={() => openAuth('register')} className="rounded-xl border border-emerald-300/30 px-6 py-3.5 text-base font-bold text-emerald-100 hover:bg-emerald-950/60">নতুন অ্যাকাউন্ট খুলুন</button>
                 </div>
@@ -500,8 +514,18 @@ function MarketplaceApp() {
         <GeminiAssistant
           open={aiOpen}
           onOpenChange={setAiOpen}
-          onSelectProvider={(p) => { setShowPublicHome(false); setActiveTab('discover'); setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]); setViewMode('map'); }}
-          onGoToSupport={() => { setShowPublicHome(false); setActiveTab('support'); }}
+          onSelectProvider={(p) => {
+            if (!currentUser) { openAuth('login'); return; }
+            setShowPublicHome(false);
+            setActiveTab('discover');
+            setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]);
+            setViewMode('map');
+          }}
+          onGoToSupport={() => {
+            if (!currentUser) { openAuth('login'); return; }
+            setShowPublicHome(false);
+            setActiveTab('support');
+          }}
         />
         <AuthModal open={authModalOpen} initialMode={authInitialMode} onClose={() => setAuthModalOpen(false)} onSuccess={(user) => { setCurrentUser(user); setShowPublicHome(false); if (user.role === 'admin' || user.role === 'super_admin') loadCategories(); }} />
       </div>

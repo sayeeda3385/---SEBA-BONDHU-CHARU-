@@ -1562,7 +1562,7 @@ export function createApp() {
       return res.status(409).json({ error: 'এই মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
     }
     const cleanEmail = typeof email === 'string' ? email.trim() : '';
-    if (cleanEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'সঠিক ইমেইল ঠিকানা লিখুন।' });
     }
     const phoneChanged = target.phoneNormalized !== normalizedPhone.normalized;

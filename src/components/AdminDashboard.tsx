@@ -295,6 +295,9 @@ export function AdminDashboard({
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
+  const [wrkProfileImage, setWrkProfileImage] = useState('');
+  const [newUserProfileImage, setNewUserProfileImage] = useState('');
+  const [admProfileImage, setAdmProfileImage] = useState('');
 
   // New Location Form
   const [locType, setLocType] = useState('police_station');
@@ -787,6 +790,7 @@ export function AdminDashboard({
         ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
         phoneNumbers: [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
+        profileImageUrl: wrkProfileImage || undefined,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkSelectedLocation.location.id,
@@ -801,6 +805,7 @@ export function AdminDashboard({
       setWrkOwnerName('');
       setWrkPhone('');
       setWrkExtraPhonesText('');
+      setWrkProfileImage('');
       setWrkAddr('');
       setWrkSelectedLocation(null);
       setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
@@ -1497,6 +1502,7 @@ export function AdminDashboard({
                 দোকান / ওয়ার্কশপ
               </button>
             </div>
+            <ProfileImagePicker value={wrkProfileImage} onChange={setWrkProfileImage} label={wrkKind === 'shop' ? 'দোকান / প্রতিষ্ঠানের প্রোফাইল ছবি' : 'কর্মীর প্রোফাইল ছবি'} />
             <PhonebookContactButton
               onSelectContact={({ name, phone: pickedPhone }) => {
                 if (name) setWrkName(name);
@@ -1781,8 +1787,9 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
+            <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} />
             <div className="grid sm:grid-cols-4 gap-2">
               <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
               <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX" className={inputClass}/>
@@ -1849,6 +1856,7 @@ export function AdminDashboard({
                     fullName: admName,
                     phone: admPhone,
                     phoneNumbers: [admPhone.trim(), ...admExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
+                    profileImageUrl: admProfileImage || undefined,
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
@@ -1856,6 +1864,7 @@ export function AdminDashboard({
                   setAdmName('');
                   setAdmPhone('');
                   setAdmExtraPhonesText('');
+                  setAdmProfileImage('');
                   setAdmEmail('');
                   setAdmPassword('');
                   setNotice('নতুন অ্যাডমিন / ক্রিয়েটর অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।');
@@ -1870,6 +1879,7 @@ export function AdminDashboard({
                 <Shield className="w-4 h-4 text-amber-400" />
                 <span>নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন (Super Admin)</span>
               </h3>
+              <ProfileImagePicker value={admProfileImage} onChange={setAdmProfileImage} label="অ্যাডমিন / ক্রিয়েটরের প্রোফাইল ছবি" />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 <input
                   type="text"

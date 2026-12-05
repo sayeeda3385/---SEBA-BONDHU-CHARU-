@@ -127,6 +127,65 @@ function MarketplaceApp() {
       })
       .catch(() => {});
   }, []);
+  // After customer login, prefer saved profile coordinates; otherwise request device GPS.
+  // If GPS is unavailable, resolve the customer's saved administrative area instead of
+  // loading the entire national provider directory.
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'customer') return;
+    const validPoint = (lat: unknown, lng: unknown) =>
+      typeof lat === 'number' && typeof lng === 'number' &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93;
+    if (validPoint(currentUser.mapLat, currentUser.mapLng)) {
+      setUserCoords({ lat: currentUser.mapLat as number, lng: currentUser.mapLng as number });
+      setGpsStatus('আপনার প্রোফাইলে সংরক্ষিত অবস্থান অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
+      return;
+    }
+    let cancelled = false;
+    const useSavedArea = async () => {
+      const ids = [
+        currentUser.wardId, currentUser.unionOrAreaId, currentUser.municipalityId,
+        currentUser.cityCorporationId, currentUser.policeStationId, currentUser.upazilaId,
+        currentUser.locationId, currentUser.districtId, currentUser.divisionId,
+      ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+      if (ids.length) {
+        try {
+          const response = await api.getLocationsHierarchy();
+          const found = ids.map((id) => response.items.find((item) => item.location.id === id))
+            .find((item) => item && validPoint(item.location.lat, item.location.lng));
+          if (!cancelled && found) {
+            setSelectedLocation(found);
+            setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলের সংরক্ষিত এলাকা অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
+            return;
+          }
+        } catch {
+          // Keep discovery empty until the customer chooses a location manually.
+        }
+      }
+      if (!cancelled) setGpsStatus('আপনার কাছাকাছি সেবা দেখতে GPS চালু করুন অথবা নিজের এলাকা নির্বাচন করুন।');
+    };
+    if (!navigator.geolocation) {
+      void useSavedArea();
+    } else {
+      setGpsStatus('আপনার কাছাকাছি সেবা খুঁজতে ডিভাইসের লোকেশন অনুমতি চাওয়া হচ্ছে...');
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (cancelled) return;
+          const { latitude, longitude, accuracy } = position.coords;
+          if (validPoint(latitude, longitude) && Number.isFinite(accuracy) && accuracy <= 1000) {
+            setUserCoords({ lat: latitude, lng: longitude });
+            setGpsStatus(`বর্তমান অবস্থান থেকে কাছাকাছি সেবা দেখানো হচ্ছে (GPS নির্ভুলতা প্রায় ${Math.round(accuracy)} মিটার)।`);
+          } else {
+            void useSavedArea();
+          }
+        },
+        () => { void useSavedArea(); },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+      );
+    }
+    return () => { cancelled = true; };
+  }, [currentUser?.id]);
+
 
   useEffect(() => {
     loadProviders();
@@ -195,6 +254,12 @@ function MarketplaceApp() {
         selectedPoint.lng >= 88 && selectedPoint.lng <= 93);
       const referenceLat = userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined);
       const referenceLng = userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined);
+      // Do not fetch every provider nationwide when no location or explicit search exists.
+      // Customers see local results first; a location/name search can still discover other areas.
+      if (referenceLat === undefined && referenceLng === undefined && !searchQuery.trim()) {
+        setProviders([]);
+        return;
+      }
       const res = await api.searchProviders({
         q: searchQuery,
         categoryId: selectedCategoryId,
@@ -206,7 +271,7 @@ function MarketplaceApp() {
         // approximate coverage; normal card/list discovery keeps the existing filter.
         verifiedOnly: viewMode === 'map' ? false : verifiedOnly,
         availableNow,
-        radiusKm,
+        radiusKm: radiusKm ?? (referenceLat !== undefined && referenceLng !== undefined ? 25 : undefined),
         lat: referenceLat,
         lng: referenceLng,
       });

@@ -439,6 +439,9 @@ export const api = {
       passwordResetRequests: PasswordResetRequest[];
     }>('/api/admin/users'),
 
+  adminProviderCatalog: () =>
+    requestJson<{ items: ProviderProfile[]; total: number; workers: number; shops: number }>('/api/admin/providers/catalog'),
+
   adminProviderCandidates: () =>
     requestJson<{ items: ProviderCandidate[] }>('/api/admin/provider-candidates'),
 

@@ -638,7 +638,9 @@ export async function initializePersistentStore(): Promise<void> {
       const district = cachedState.locations.find((location) =>
         location.id === correction.districtId && location.type === 'district' && location.status === 'active'
       );
-      if (!district || !Number.isFinite(district.lat) || !Number.isFinite(district.lng) ||
+      if (!district || typeof district.divisionId !== 'string' ||
+          typeof district.lat !== 'number' || typeof district.lng !== 'number' ||
+          !Number.isFinite(district.lat) || !Number.isFinite(district.lng) ||
           district.lat < 20.5 || district.lat > 26.8 || district.lng < 88 || district.lng > 93) continue;
       provider.divisionId = district.divisionId;
       provider.districtId = district.id;

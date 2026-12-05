@@ -688,15 +688,24 @@ function MarketplaceApp() {
             {/* Nearby Providers Header + Filter Toolbar */}
             <section id="discovery-results-section" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-[#F1F7F4]">
-                    {lang === 'bn'
-                      ? `কাছাকাছি প্রোভাইডার ও দোকান (${providers.length})`
-                      : `Nearby Providers (${providers.length})`}
-                  </h2>
-                  <p className="text-xs text-[#9CC0B1] mt-1">সর্বমোট তালিকাভুক্ত: প্রোভাইডার {directoryTotals.providers} · দোকান {directoryTotals.shops} · মোট {directoryTotals.providers + directoryTotals.shops}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <h2 className="text-base sm:text-lg font-bold text-[#F1F7F4]">
+                      {lang === 'bn'
+                        ? `কাছাকাছি প্রোভাইডার ও দোকান (${providers.length})`
+                        : `Nearby Providers (${providers.length})`}
+                    </h2>
+                    <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#26785F] bg-[#0D261D] px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-[#B7F2DD]" aria-label="সর্বমোট প্রোভাইডার ও দোকানের সংখ্যা">
+                      <span>সর্বমোট</span>
+                      <span>প্রোভাইডার {directoryTotals.providers}</span>
+                      <span className="text-[#6B9B87]">·</span>
+                      <span>দোকান {directoryTotals.shops}</span>
+                      <span className="text-[#6B9B87]">·</span>
+                      <span>মোট {directoryTotals.providers + directoryTotals.shops}</span>
+                    </div>
+                  </div>
                   {selectedLocation && (
-                    <div className="text-xs text-[#6EE7B7] mt-0.5">{selectedLocation.displayBn}</div>
+                    <div className="text-xs text-[#6EE7B7] mt-1">{selectedLocation.displayBn}</div>
                   )}
                 </div>
 

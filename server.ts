@@ -50,6 +50,7 @@ import {
   verifyPassword,
   initializePersistentStore,
   flushPersistentStore,
+  getPersistenceStatus,
   backupCurrentDatabaseState,
   replaceDatabaseState,
   type DatabaseState,
@@ -226,7 +227,8 @@ export function createApp() {
 
   // Health
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'seba-bondhu-charu' });
+    const persistence = getPersistenceStatus();
+    res.json({ ok: !persistence.lastError, service: 'seba-bondhu-charu', persistence: { backend: persistence.backend, revision: persistence.revision, healthy: !persistence.lastError } });
   });
 
   // These must be declared before the SPA fallback so crawlers never receive index.html.
@@ -1517,28 +1519,65 @@ export function createApp() {
     if (!provider || (provider.userId !== auth.userId && !isAdminRole(auth.role))) {
       return res.status(403).json({ error: 'শুধুমাত্র সংশ্লিষ্ট প্রোভাইডার কোটেশন পাঠাতে পারবেন।' });
     }
-    if (!canTransitionBookingStatus(booking.status, 'quotation_sent', auth.role)) {
+    const isProviderRevision = booking.status === 'quotation_sent' && booking.quotation && provider.userId === auth.userId;
+    if (!canTransitionBookingStatus(booking.status, 'quotation_sent', auth.role) && !isProviderRevision && !isAdminRole(auth.role)) {
       return res.status(400).json({ error: 'বর্তমান অবস্থায় কোটেশন পাঠানো সম্ভব নয়।' });
     }
 
     const { labour, materials, travelFee, discount, validityHours, terms, items } = req.body || {};
-    if (items !== undefined && (!Array.isArray(items) || items.length > 50 || items.some((item: any) => !item || typeof item.label !== 'string' || !item.label.trim() || !Number.isFinite(Number(item.amount)) || Number(item.amount) < 0 || Number(item.amount) > 10000000))) return res.status(400).json({ error:'কোটেশনের আইটেমের নাম ও মূল্য সঠিকভাবে দিন (সর্বোচ্চ ৫০টি)।' });
-    const cleanItems = (Array.isArray(items) ? items : []).map((item: any, index: number) => ({ id:String(item.id || `qti-${index+1}`).slice(0,80), label:item.label.trim().slice(0,160), amount:Math.round(Number(item.amount)*100)/100 }));
+    const money = (value: unknown, field: string) => {
+      const number = Number(value ?? 0);
+      if (!Number.isFinite(number) || number < 0 || number > 10000000) throw new Error(`${field} সঠিকভাবে দিন।`);
+      return Math.round(number * 100) / 100;
+    };
+    let labourAmount: number;
+    let materialAmount: number;
+    let travelAmount: number;
+    let discountAmount: number;
+    try {
+      labourAmount = money(labour, 'মজুরি');
+      materialAmount = money(materials, 'মালামাল');
+      travelAmount = booking.serviceMode === 'shop' ? 0 : money(travelFee, 'যাতায়াত ফি');
+      discountAmount = money(discount, 'ছাড়');
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof Error ? error.message : 'কোটেশনের টাকা সঠিকভাবে দিন।' });
+    }
+    if (discountAmount > labourAmount + materialAmount + travelAmount) return res.status(400).json({ error: 'ছাড় মোট মূল্যের চেয়ে বেশি হতে পারবে না।' });
+    if (items !== undefined && (!Array.isArray(items) || items.length > 50)) return res.status(400).json({ error:'কোটেশনে সর্বোচ্চ ৫০টি আইটেম দেওয়া যাবে।' });
+    let cleanItems: { id: string; description: string; quantity: number; unit: string; unitPrice: number; lineTotal: number; label: string; amount: number }[] = [];
+    try {
+      cleanItems = (Array.isArray(items) ? items : []).map((item: any, index: number) => {
+        const description = String(item?.description ?? item?.label ?? '').trim().slice(0, 160);
+        const quantity = Number(item?.quantity ?? 1);
+        const unitPrice = Number(item?.unitPrice ?? item?.amount);
+        const unit = String(item?.unit ?? 'টি').trim().slice(0, 30) || 'টি';
+        if (!description || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000 || !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 10000000) throw new Error('প্রতিটি আইটেমে বিবরণ, ধনাত্মক পরিমাণ ও সঠিক একক মূল্য দিন।');
+        const lineTotal = Math.round(quantity * unitPrice * 100) / 100;
+        return { id: String(item?.id || `qti-${index + 1}`).slice(0, 80), description, quantity: Math.round(quantity * 100) / 100, unit, unitPrice: Math.round(unitPrice * 100) / 100, lineTotal, label: description, amount: lineTotal };
+      });
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof Error ? error.message : 'কোটেশনের আইটেম সঠিকভাবে দিন।' });
+    }
     const itemTotal = cleanItems.reduce((sum: number, item: {amount:number})=>sum+item.amount,0);
-    const total = calculateQuotationTotal({ labour, materials:Number(materials||0)+itemTotal, travelFee, discount });
+    const total = calculateQuotationTotal({ labour: labourAmount, materials: materialAmount + itemTotal, travelFee: travelAmount, discount: discountAmount });
     const now = new Date().toISOString();
+
+    if (booking.quotation) {
+      booking.quotation.status = 'superseded';
+      booking.quotationHistory = [booking.quotation, ...(booking.quotationHistory || [])].slice(0, 20);
+    }
 
     booking.quotation = {
       id: `qt-${crypto.randomUUID().slice(0, 6)}`,
       bookingId: booking.id,
-      labour: Math.max(0, Number(labour) || 0),
-      materials: Math.max(0, Number(materials) || 0),
+      labour: labourAmount,
+      materials: materialAmount,
       items: cleanItems,
-      travelFee: booking.serviceMode === 'shop' ? 0 : Math.max(0, Number(travelFee) || 0),
-      discount: Math.max(0, Number(discount) || 0),
+      travelFee: travelAmount,
+      discount: discountAmount,
       total,
-      validityHours: Math.max(1, Number(validityHours) || 24),
-      terms: String(terms || 'স্ট্যান্ডার্ড সার্ভিস শর্তাবলী প্রযোজ্য'),
+      validityHours: Math.min(720, Math.max(1, Number(validityHours) || 24)),
+      terms: String(terms || 'স্ট্যান্ডার্ড সার্ভিস শর্তাবলী প্রযোজ্য').trim().slice(0, 2000),
       status: 'sent',
       createdAt: now,
     };
@@ -1550,7 +1589,7 @@ export function createApp() {
       newStatus: 'quotation_sent',
       actorId: auth.userId,
       actorName: auth.fullName,
-      note: `মোট ${total} টাকা কোটেশন পাঠানো হয়েছে`,
+      note: `${booking.quotationHistory?.length ? 'কোটেশন revision ' : ''}মোট ${total} টাকা কোটেশন পাঠানো হয়েছে`,
       timestamp: now,
     });
     await persistDb();

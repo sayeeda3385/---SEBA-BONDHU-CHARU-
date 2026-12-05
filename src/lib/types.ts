@@ -255,7 +255,7 @@ export type BookingStatus =
 
 export interface Quotation {
   id: string;
-  items?: { id: string; label: string; amount: number }[];
+  items?: QuotationLineItem[];
   bookingId: string;
   labour: number;
   materials: number;
@@ -266,6 +266,19 @@ export interface Quotation {
   terms: string;
   status: 'sent' | 'accepted' | 'rejected' | 'superseded';
   createdAt: string;
+}
+
+export interface QuotationLineItem {
+  id: string;
+  /** New structured fields are present on newly issued quotations. */
+  description?: string;
+  quantity?: number;
+  unit?: string;
+  unitPrice?: number;
+  lineTotal?: number;
+  /** Legacy display fields remain required for backward-compatible persisted data. */
+  label: string;
+  amount: number;
 }
 
 export interface BookingStatusHistoryEntry {
@@ -298,6 +311,8 @@ export interface Booking {
   travelFeeEstimate: number;
   status: BookingStatus;
   quotation: Quotation | null;
+  /** Immutable previous revisions, newest first. */
+  quotationHistory?: Quotation[];
   statusHistory: BookingStatusHistoryEntry[];
   reviewSubmitted?: boolean;
   locationSharing?: { enabled: boolean; consentAt?: string; stoppedAt?: string; lat?: number; lng?: number; accuracy?: number; updatedAt?: string; stale?: boolean };
@@ -490,5 +505,3 @@ export interface AdminAnalyticsData {
   topCategories: TopCategoryStat[];
   userGrowth: UserGrowthPoint[];
 }
-
-

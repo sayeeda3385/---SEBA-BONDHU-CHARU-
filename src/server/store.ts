@@ -322,6 +322,7 @@ function schedulePersistentFlush(): void {
         const sql = getNeonSql();
         await sql`INSERT INTO public.app_state (id, state, revision, updated_at) VALUES (1, ${snapshot}::jsonb, ${nextRevision}, NOW()) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, revision = EXCLUDED.revision, updated_at = NOW()`;
         persistenceRevision = nextRevision;
+        lastPersistenceError = null;
       }
     } finally {
       persistenceFlushScheduled = false;
@@ -329,6 +330,7 @@ function schedulePersistentFlush(): void {
     }
   });
 }
+let lastPersistenceError: string | null = null;
 
 function getNeonSql() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required for persistent Preview storage.');
@@ -630,7 +632,14 @@ export async function initializePersistentStore(): Promise<void> {
   console.log(`Neon PostgreSQL initialized (revision ${persistenceRevision}).`);
 }
 
-export async function flushPersistentStore(): Promise<void> { await persistenceQueue; }
+export async function flushPersistentStore(): Promise<void> {
+  await persistenceQueue;
+  if (lastPersistenceError) throw new Error(lastPersistenceError);
+}
+
+export function getPersistenceStatus(): { backend: 'neon' | 'file'; revision: number; lastError: string | null } {
+  return { backend: databaseUrl ? 'neon' : 'file', revision: persistenceRevision, lastError: lastPersistenceError };
+}
 
 export function getDb(): DatabaseState {
   if (cachedState) return cachedState;

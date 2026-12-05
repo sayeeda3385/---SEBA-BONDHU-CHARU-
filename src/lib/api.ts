@@ -343,7 +343,7 @@ export const api = {
 
   sendQuotation: (
     bookingId: string,
-    body: { labour: number; materials: number; travelFee: number; discount: number; terms: string; items?: {id:string;label:string;amount:number}[] }
+    body: { labour: number; materials: number; travelFee: number; discount: number; validityHours?: number; terms: string; items?: {id:string;description?:string;label?:string;quantity?:number;unit?:string;unitPrice?:number;amount?:number}[] }
   ) =>
     requestJson<{ booking: Booking }>(`/api/bookings/${bookingId}/quotation`, {
       method: 'POST',

@@ -1,0 +1,6 @@
+store_id,store_name,division,district,upazila,police_station,union_or_area,village_name,ward_name,lat,lng,map_precision,hierarchy_status,coordinate_status,findings
+prv-a8b95cb0,MAA STORE,চট্টগ্রাম,চট্টগ্রাম,পটিয়া,পটিয়া,হাবিলাসদ্বীপ,হুলাইন,2,22.2415,91.9845,area,valid,village-level-area,"Ward name exists without wardId; exact building GPS not available"
+prv-54273470,খাজা গরীবিয়া ইলেকট্রিক এন্ড ইলেকট্রনিক্স,চট্টগ্রাম,চট্টগ্রাম,পটিয়া,,কোলাগাঁও,পূর্ব কোলাগাঁও,,22.2952,91.9797,area,valid,fallback-area,"Village catalog coordinate is 0,0; map falls back to broader Union/Upazila coordinate"
+prv-3c01b93f,Shafi,চট্টগ্রাম,চট্টগ্রাম,পটিয়া,,হাবিলাসদ্বীপ,,,22.2415,91.9845,area,valid,union-area,"VillageName is empty; market/station text only, so Union-level approximate point is expected"
+prv-ef554739,চৌধুরী ডেকোরেটার,চট্টগ্রাম,চট্টগ্রাম,পটিয়া,,হাবিলাসদ্বীপ,,,22.2415,91.9845,exact,valid,needs-gps-verification,"Exact coordinate equals area representative coordinate; GPS provenance not exposed"
+prv-852d0980,Md Monjurul Alam,চট্টগ্রাম,চট্টগ্রাম,পটিয়া,,কোলাগাঁও,,,,22.2952,91.9797,area,valid,fallback-area,"VillageName is empty and Kolagaon village catalog coordinate is 0,0; broader fallback used"

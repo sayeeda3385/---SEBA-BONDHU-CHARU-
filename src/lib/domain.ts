@@ -41,12 +41,30 @@ export function normalizeSearchText(input: string): string {
 
 // Older Preview records may contain aliases as null, a comma-separated string,
 // or a keyed object. Normalize at every domain boundary before iteration.
-function normalizeLocationAliases(value: unknown): string[] {
+export function normalizeLocationAliases(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap((item) => typeof item === 'string' ? [item] : []);
   if (typeof value === 'string') return value.split(',').map((item) => item.trim()).filter(Boolean);
   if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>)
     .flatMap((item) => typeof item === 'string' ? [item] : []);
   return [];
+}
+
+export function normalizeBangladeshLocationRecord(location: BangladeshLocation): BangladeshLocation {
+  const aliases = normalizeLocationAliases((location as BangladeshLocation & { aliases?: unknown }).aliases);
+  const lat = location.lat;
+  const lng = location.lng;
+  const validPair =
+    typeof lat === 'number' && typeof lng === 'number' &&
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93;
+  const hadAnyCoordinate = lat !== null && lat !== undefined || lng !== null && lng !== undefined;
+  return {
+    ...location,
+    aliases,
+    lat: validPair ? lat : null,
+    lng: validPair ? lng : null,
+    ...(validPair ? {} : hadAnyCoordinate ? { coordinateStatus: 'missing' as const } : {}),
+  };
 }
 
 export interface PhoneNormalizationResult {
@@ -145,21 +163,10 @@ export function formatLocationResult(
     ? `${loc.nameEn} — ${typeLabel.en} · ${parentContextEn}`
     : `${loc.nameEn} — ${typeLabel.en}`;
 
-  const hasValidBangladeshCoordinates =
-    typeof loc.lat === 'number' && typeof loc.lng === 'number' &&
-    Number.isFinite(loc.lat) && Number.isFinite(loc.lng) &&
-    loc.lat >= 20.5 && loc.lat <= 26.8 &&
-    loc.lng >= 88 && loc.lng <= 93;
-
   return {
     // Keep malformed legacy data out of map clients; missing coordinates are
     // represented as null rather than 0,0 or a partial coordinate pair.
-    location: {
-      ...loc,
-      aliases: normalizeLocationAliases(loc.aliases),
-      lat: hasValidBangladeshCoordinates ? loc.lat : null,
-      lng: hasValidBangladeshCoordinates ? loc.lng : null,
-    },
+    location: normalizeBangladeshLocationRecord(loc),
     parentContextBn,
     parentContextEn,
     typeLabelBn: typeLabel.bn,

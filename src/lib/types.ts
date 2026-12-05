@@ -224,6 +224,23 @@ export interface ProviderProfile {
   updatedAt: string;
 }
 
+export interface ProviderCandidate {
+  id: string;
+  displayName: string;
+  entityKind: 'worker' | 'shop';
+  phone?: string;
+  categoryLabel: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  coordinateAccuracy: 'gps' | 'area' | 'unknown';
+  source: string;
+  sourceUrl?: string;
+  status: 'pending_review' | 'approved' | 'rejected';
+  notes: string;
+  createdAt: string;
+}
+
 export type BookingStatus =
   | 'draft'
   | 'pending_provider_response'

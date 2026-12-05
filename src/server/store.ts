@@ -687,7 +687,7 @@ export async function backupCurrentDatabaseState(reason: string): Promise<{ revi
 }
 
 export function replaceDatabaseState(nextState: DatabaseState): void {
-  if (!nextState || !Array.isArray(nextState.users) || !Array.isArray(nextState.locations) || !Array.isArray(nextState.providers) || !Array.isArray(nextState.bookings) || !Array.isArray(nextState.sessions)) throw new Error('Backup file has an invalid database structure.');
+  if (!nextState || !Array.isArray(nextState.users) || !Array.isArray(nextState.locations) || !Array.isArray(nextState.providers) || !Array.isArray(nextState.bookings) || !nextState.sessions || typeof nextState.sessions !== 'object' || Array.isArray(nextState.sessions) || !nextState.systemConfig || typeof nextState.systemConfig !== 'object' || Array.isArray(nextState.systemConfig)) throw new Error('Backup file has an invalid database structure.');
   cachedState = nextState;
   persistDb();
 }

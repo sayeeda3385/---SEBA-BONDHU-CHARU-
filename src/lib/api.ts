@@ -385,7 +385,7 @@ export const api = {
     }),
 
   adminProviderCandidates: () =>
-    requestJson<{ items: ProviderCandidate[] }>('/api/admin/provider-candidates'),
+    requestJson<{ items: ProviderCandidate[]; summary?: { total: number; pending: number; approved: number; rejected: number; matchedExistingProfiles: number } }>('/api/admin/provider-candidates'),
 
   adminReviewProviderCandidate: (id: string, status: ProviderCandidate['status'], notes?: string) =>
     requestJson<{ item: ProviderCandidate }>(`/api/admin/provider-candidates/${encodeURIComponent(id)}`, {

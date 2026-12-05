@@ -144,7 +144,7 @@ export function ServiceMapView({
     // One marker represents one real stored coordinate. Do not move pins
     // around a shared centroid to make records look geographically distinct.
     // The popup lists the profiles sharing that approximate/verified point.
-    const samePlaceGroups = new Map<string, ProviderProfile[]>();
+    const samePlaceGroups = new Map<string, Array<ProviderProfile & { lat: number; lng: number }>>();
     mappedProviders.forEach((provider) => {
       const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
       samePlaceGroups.set(key, [...(samePlaceGroups.get(key) || []), provider]);

@@ -303,6 +303,7 @@ export function createApp() {
     }
 
     clearLoginFailures(phoneRes.normalized);
+    appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'AUTH_LOGIN_SUCCESS', entity: 'session', entityId: user.id, summary: `Successful login for ${user.fullName} (${user.role})` });
     const tokens = createSessionForUser(user.id, user.role);
     setRefreshCookie(res, tokens);
     res.json({
@@ -346,6 +347,7 @@ export function createApp() {
       session.revokedAt = Date.now();
       persistDb();
     }
+    if (req.authUser) appendAuditLog({ actorId: req.authUser.userId, actorName: req.authUser.fullName, actorRole: req.authUser.role, action: 'AUTH_LOGOUT', entity: 'session', entityId: req.authUser.sessionId, summary: `Logout by ${req.authUser.fullName} (${req.authUser.role})` });
     res.clearCookie('sb_refresh', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

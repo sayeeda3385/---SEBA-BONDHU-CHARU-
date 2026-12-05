@@ -3163,7 +3163,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
           createdAt: now,
           updatedAt: now,
         });
-        appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_CREATED', entity: 'private_note', summary: 'Added the registration and profile-linking workflow to the Creator private notes.' });
+        appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'PRIVATE_NOTE_CREATED', entity: 'private_note', entityId: db.privateNotes[db.privateNotes.length - 1].id, summary: 'Added the registration and profile-linking workflow to the Creator private notes.' });
         await persistDb();
       }
       const items = db.privateNotes.filter((note) => note.ownerUserId === req.authUser!.userId)

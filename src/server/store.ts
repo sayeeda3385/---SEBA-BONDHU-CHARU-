@@ -52,7 +52,7 @@ export interface DatabaseState {
   passwordResetRequests: PasswordResetRequest[];
   systemConfig: SystemConfig;
   creatorSetupClaimed?: boolean;
-  privateNotes?: Array<{ id: string; ownerUserId: string; iv: string; tag: string; ciphertext: string; createdAt: string; updatedAt: string }>;
+  privateNotes?: Array<{ id: string; ownerUserId: string; iv: string; tag: string; ciphertext: string; seedKey?: string; createdAt: string; updatedAt: string }>;
   sessions: Record<
     string,
     {

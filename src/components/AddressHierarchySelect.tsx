@@ -84,13 +84,13 @@ export function AddressHierarchySelect({
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">জেলা</label>
-      <select aria-label="জেলা" value={districtId} disabled={!divisionId} onChange={(e) => { setDistrictId(e.target.value); setUpazilaId(''); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(null); }} className={selectClass}>
+      <select aria-label="জেলা" value={districtId} disabled={!divisionId} onChange={(e) => { setDistrictId(e.target.value); setUpazilaId(''); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু নির্বাচিত বিভাগের জেলার নাম</option>
         {districts.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">উপজেলা</label>
-      <select aria-label="উপজেলা" value={upazilaId} disabled={!districtId} onChange={(e) => { setUpazilaId(e.target.value); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(null); }} className={selectClass}>
+      <select aria-label="উপজেলা" value={upazilaId} disabled={!districtId} onChange={(e) => { setUpazilaId(e.target.value); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু নির্বাচিত জেলার উপজেলার নাম</option>
         {upazilas.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>

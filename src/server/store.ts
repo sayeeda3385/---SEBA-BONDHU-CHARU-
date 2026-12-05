@@ -12,6 +12,7 @@ import type {
   NoticeItem,
   PasswordResetRequest,
   ProviderProfile,
+  ProviderCandidate,
   Review,
   ServiceCategory,
   ServiceItem,
@@ -41,6 +42,7 @@ export interface DatabaseState {
   categories: ServiceCategory[];
   services: ServiceItem[];
   providers: ProviderProfile[];
+  providerCandidates?: ProviderCandidate[];
   bookings: Booking[];
   reviews: Review[];
   messages: ConversationMessage[];
@@ -152,12 +154,24 @@ export function hashToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+const UTTARA_PROVIDER_CANDIDATES: ProviderCandidate[] = [
+  { id: 'cand-uttara-future-net', displayName: 'Future Net Solution', entityKind: 'shop', phone: '09658005000', categoryLabel: 'ইন্টারনেট ও ব্রডব্যান্ড সেবা', address: 'A1 (Lift-3), Plot-31, Garib-E-Newaz Avenue, Sector-11, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Official business website', sourceUrl: 'https://www.futurenet-bd.com/', status: 'pending_review', notes: 'Uttara sectors 1–18, Diabari, Abdullahpur, Uttarkhan, Dakshinkhan ও Turag-এ সেবা দেওয়ার কথা উল্লেখ আছে। মালিকানা/তথ্য যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttara-max-enterprise', displayName: 'Max Enterprise Uttara', entityKind: 'shop', phone: '01735217167', categoryLabel: 'ক্লিনিং, পেস্ট কন্ট্রোল ও ম্যানপাওয়ার', address: 'House-26, Road-16, Sector-14, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business directory', sourceUrl: 'https://bdtalika.com/details/cleaning-services-company-in-bangladesh', status: 'pending_review', notes: 'Deep cleaning, sofa/carpet cleaning, termite control ও manpower service তালিকাভুক্ত। মালিকানা/তথ্য যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-dakshinkhan-rainbow-events', displayName: 'Rainbow Events BD', entityKind: 'shop', phone: '01674444359', categoryLabel: 'ইভেন্ট ও অনুষ্ঠান ব্যবস্থাপনা', address: 'Ashkona Bazar, Dakshinkhan, Dhaka, Bangladesh', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business directory', sourceUrl: 'https://findinbd.com/dhaka/dakshinkhan', status: 'pending_review', notes: '২০১৩ সাল থেকে ইভেন্ট আয়োজনের তথ্য তালিকাভুক্ত। সুনির্দিষ্ট দোকান GPS পাওয়া যায়নি; মালিকানা যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttara-ac-fridge-azampur', displayName: 'Uttara AC/Fridge Service Center', entityKind: 'shop', categoryLabel: 'এসি ও ফ্রিজ মেরামত', address: '218, Moddho Azampur, Dakshinkhan, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business listing', sourceUrl: 'https://www.bizlaza.com/BD/Dhaka/16327-48/genre/187133811318958/Business%2BServices/130', status: 'pending_review', notes: 'প্রকাশ্য তালিকায় সেবা ও ঠিকানা পাওয়া গেছে; ফোন ও মালিকানা যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttarkhan-seba-enterprise', displayName: 'Seba Enterprise', entityKind: 'shop', phone: '01621307302', categoryLabel: 'কম্পিউটার ও মোবাইল মেরামত', address: 'Balurmath, Uttarkhan, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Local business listing', status: 'pending_review', notes: 'কম্পিউটার ও মোবাইল ফোন মেরামতের দোকান; প্রকাশ্য তালিকায় ৫.০ রেটিং ও ১১৫টি রিভিউ উল্লেখ আছে। মালিকানা ও GPS যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-dakshinkhan-nishat-electric', displayName: 'Nishat Electric & Hardware', entityKind: 'shop', phone: '01712607566', categoryLabel: 'ইলেকট্রিক্যাল/হার্ডওয়্যার/প্লাম্বিং', address: '68 Dewanbari Road, Dewan Para More, Azampur, Dakshin Khan, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Local business listing', status: 'pending_review', notes: 'হার্ডওয়্যার, ইলেকট্রিক্যাল ও বাথরুম সাপ্লাই; ইলেকট্রিশিয়ান ও প্লাম্বার সেবাও তালিকাভুক্ত। মালিকানা ও GPS যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-tongi-rs-electric', displayName: 'R.S. Electric', entityKind: 'shop', phone: '01912054947', categoryLabel: 'ইউপিএস ও ইলেকট্রিক মেরামত', address: 'Bonomala Road, Tongi-1710, Gazipur', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Local business listing', status: 'pending_review', notes: 'ইউপিএস মেরামত/সার্ভিসিংয়ের উল্লেখ আছে। প্লাস কোড লোকেশনকে এখানে GPS হিসেবে ব্যবহার করা হয়নি; মালিকানা যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttarkhan-al-amin-refrigeration', displayName: 'Al-Amin Refrigeration & Electric', entityKind: 'shop', phone: '01927812002', categoryLabel: 'ফ্রিজ/রেফ্রিজারেশন ও ইলেকট্রিক মেরামত', address: 'College Taltola, Mazar, Uttarkhan, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Local business listing', status: 'pending_review', notes: 'অ্যাপ্লায়েন্স রিপেয়ার সার্ভিস হিসেবে তালিকাভুক্ত; মালিকানা ও GPS যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' }
+];
+
 export function createInitialDbForEnv(productionClean = isProductionCleanMode()): DatabaseState {
   if (productionClean) {
     return {
       users: [],
       locations: structuredClone(SEED_LOCATIONS),
       categories: structuredClone(SEED_CATEGORIES),
+      providerCandidates: [],
       services: structuredClone(SEED_SERVICES),
       providers: [],
       bookings: [],
@@ -177,6 +191,7 @@ export function createInitialDbForEnv(productionClean = isProductionCleanMode())
     users: createSeedUsers(hashPassword),
     locations: structuredClone(SEED_LOCATIONS),
     categories: structuredClone(SEED_CATEGORIES),
+    providerCandidates: structuredClone(UTTARA_PROVIDER_CANDIDATES),
     services: structuredClone(SEED_SERVICES),
     providers: structuredClone(SEED_PROVIDERS),
     bookings: structuredClone(SEED_BOOKINGS),
@@ -239,6 +254,30 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    if (!Array.isArray(cachedState.categories)) cachedState.categories = [];
+    let discoveryMigrationChanged = false;
+    const knownCategoryIds = new Set(cachedState.categories.map((category) => category.id));
+    for (const category of SEED_CATEGORIES) {
+      if (!knownCategoryIds.has(category.id)) {
+        cachedState.categories.push(structuredClone(category));
+        discoveryMigrationChanged = true;
+      }
+    }
+    if (!isProductionCleanMode()) {
+      if (!Array.isArray(cachedState.providerCandidates)) cachedState.providerCandidates = [];
+      const knownCandidateIds = new Set(cachedState.providerCandidates.map((candidate) => candidate.id));
+      for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
+        if (!knownCandidateIds.has(candidate.id)) {
+          cachedState.providerCandidates.push(structuredClone(candidate));
+          discoveryMigrationChanged = true;
+        }
+      }
+    }
+    if (discoveryMigrationChanged) {
+      persistDb();
+      await flushPersistentStore();
+      console.log('Added new service categories and local business candidates additively.');
+    }
     // Backfill session storage for Preview databases created before persistent login sessions were introduced.
     if (!cachedState.sessions || typeof cachedState.sessions !== 'object' || Array.isArray(cachedState.sessions)) {
       cachedState.sessions = {};

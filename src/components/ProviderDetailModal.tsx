@@ -11,6 +11,7 @@ import type {
 } from '../lib/types';
 import { StarRatingDisplay, StarRatingInput } from './StarRating';
 import { LocationSearchInput } from './LocationSearchInput';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 
 interface ProviderDetailModalProps {
   provider: ProviderProfile | null;
@@ -511,11 +512,11 @@ export function ProviderDetailModal({
               {serviceMode === 'home' && canHome ? (
                 <div className="space-y-3">
                   <div>
-                    <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিভাগ / জেলা / উপজেলা / থানা / ইউনিয়ন / ওয়ার্ড</span>
-                    <LocationSearchInput
+                    <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">ঠিকানা (ধাপে ধাপে নির্বাচন)</span>
+                    <AddressHierarchySelect
                       selectedLocation={selectedArea}
                       onSelectLocation={setSelectedArea}
-                      placeholder="আপনার এলাকা খুঁজে নির্বাচন করুন..."
+                      showVillage={false}
                     />
                   </div>
                   <div>

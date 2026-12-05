@@ -20,6 +20,7 @@ import type {
   UserAccount,
 } from '../lib/types';
 import { LocationSearchInput } from './LocationSearchInput';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 
@@ -607,17 +608,16 @@ export function UserPanel({
 
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                এলাকা / থানা / উপজেলা / ইউনিয়ন {editingId ? '(পরিবর্তন করতে চাইলে)' : '*'}
+                ঠিকানা (ধাপে ধাপে নির্বাচন) {editingId ? '(পরিবর্তন করতে চাইলে)' : '*'}
               </span>
-              <LocationSearchInput
+              <AddressHierarchySelect
                 selectedLocation={selectedLocation}
                 onSelectLocation={(location) => {
                   setSelectedLocation(location);
                   setSelectedPostOffice(null);
                   setSelectedVillage(null);
                 }}
-                allowedTypes={['upazila', 'police_station', 'union', 'municipality', 'city_corporation']}
-                placeholder="উপজেলা, থানা, ইউনিয়ন বা পৌরসভা খুঁজুন..."
+                showVillage={false}
               />
             </div>
 

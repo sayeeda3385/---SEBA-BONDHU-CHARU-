@@ -2991,7 +2991,7 @@ export function createApp() {
   });
 
   // Admin Location Management
-const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],district:['division'],upazila:['district'],police_station:['district'],union:['upazila'],municipality:['upazila'],city_corporation:['district'],ward:['union','municipality','city_corporation'],village:['union','municipality','ward','police_station','upazila'],post_office:['district','upazila','union']};
+const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],district:['division'],upazila:['district'],police_station:['district','upazila'],union:['upazila'],municipality:['upazila'],city_corporation:['district'],ward:['union','municipality','city_corporation'],village:['union','municipality','ward','police_station','upazila'],post_office:['district','upazila','union']};
   const validLocationTypes=Object.keys(locationParentTypes) as LocationType[];
   const resolveLocationAncestors=(db:ReturnType<typeof getDb>,parent:BangladeshLocation|null)=>{
     let cursor=parent;let divisionId:string|null=null,districtId:string|null=null,upazilaId:string|null=null;const seen=new Set<string>();

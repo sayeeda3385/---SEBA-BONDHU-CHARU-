@@ -733,7 +733,12 @@ export function createApp() {
         return b.ratingAvg - a.ratingAvg;
       });
 
-    res.json({ items: results });
+    const publicDirectory = db.providers.filter((p) => p.verificationStatus !== 'suspended' && p.verificationStatus !== 'rejected');
+    const totals = {
+      providers: publicDirectory.filter((p) => p.entityKind === 'worker').length,
+      shops: publicDirectory.filter((p) => p.entityKind === 'shop').length,
+    };
+    res.json({ items: results, totals });
   });
 
   app.get('/api/shops/nearby', (req, res) => {

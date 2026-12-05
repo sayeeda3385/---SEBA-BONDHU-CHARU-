@@ -79,6 +79,7 @@ function MarketplaceApp() {
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [providers, setProviders] = useState<(ProviderProfile & { distanceKm: number | null })[]>([]);
+  const [directoryTotals, setDirectoryTotals] = useState({ providers: 0, shops: 0 });
   const [bookings, setBookings] = useState<Booking[]>([]);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -171,6 +172,7 @@ function MarketplaceApp() {
       });
       if (requestId === providerSearchRequest.current) {
         setProviders(res.items);
+        setDirectoryTotals(res.totals || { providers: 0, shops: 0 });
         if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId)) {
           setSelectedMapProviderId('');
         }
@@ -692,6 +694,7 @@ function MarketplaceApp() {
                       ? `কাছাকাছি প্রোভাইডার ও দোকান (${providers.length})`
                       : `Nearby Providers (${providers.length})`}
                   </h2>
+                  <p className="text-xs text-[#9CC0B1] mt-1">সর্বমোট তালিকাভুক্ত: প্রোভাইডার {directoryTotals.providers} · দোকান {directoryTotals.shops} · মোট {directoryTotals.providers + directoryTotals.shops}</p>
                   {selectedLocation && (
                     <div className="text-xs text-[#6EE7B7] mt-0.5">{selectedLocation.displayBn}</div>
                   )}

@@ -255,8 +255,9 @@ function MarketplaceApp() {
         Number.isFinite(selectedPoint.lat) && Number.isFinite(selectedPoint.lng) &&
         selectedPoint.lat >= 20.5 && selectedPoint.lat <= 26.8 &&
         selectedPoint.lng >= 88 && selectedPoint.lng <= 93);
-      const referenceLat = userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined);
-      const referenceLng = userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined);
+      const isOtherAreaSearch = Boolean(searchQuery.trim());
+      const referenceLat = isOtherAreaSearch ? undefined : (userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined));
+      const referenceLng = isOtherAreaSearch ? undefined : (userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined));
       // Do not fetch every provider nationwide when no location or explicit search exists.
       // Customers see local results first; a location/name search can still discover other areas.
       if (referenceLat === undefined && referenceLng === undefined && !selectedPoint?.id && !searchQuery.trim()) {
@@ -266,15 +267,15 @@ function MarketplaceApp() {
       const res = await api.searchProviders({
         q: searchQuery,
         categoryId: selectedCategoryId,
-        locationId: selectedPoint?.id,
-        areaLocationId: discoveryAreaLocation?.location.id,
-        policeStationId: discoveryPoliceStation?.location.id,
+        locationId: isOtherAreaSearch ? undefined : selectedPoint?.id,
+        areaLocationId: isOtherAreaSearch ? undefined : discoveryAreaLocation?.location.id,
+        policeStationId: isOtherAreaSearch ? undefined : discoveryPoliceStation?.location.id,
         serviceMode: serviceModeFilter,
         // Pending-review profiles are included only in map mode so users can see
         // approximate coverage; normal card/list discovery keeps the existing filter.
         verifiedOnly: viewMode === 'map' ? false : verifiedOnly,
         availableNow,
-        radiusKm: radiusKm ?? (referenceLat !== undefined && referenceLng !== undefined ? 25 : undefined),
+        radiusKm: isOtherAreaSearch ? undefined : (radiusKm ?? (referenceLat !== undefined && referenceLng !== undefined ? 25 : undefined)),
         lat: referenceLat,
         lng: referenceLng,
       });
@@ -341,6 +342,11 @@ function MarketplaceApp() {
         .sort((a, b) => a.distanceKm - b.distanceKm)
         .slice(0, 5);
       setNearbyAreas(ranked);
+      // Use the closest known administrative area as the default local scope.
+      // This lets nearby providers without exact GPS remain visible by their area IDs.
+      if (ranked[0]) {
+        setSelectedLocation((current) => current ?? ranked[0].item);
+      }
     } catch {
       setNearbyAreas([]);
     }

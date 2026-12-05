@@ -390,6 +390,57 @@ export async function initializePersistentStore(): Promise<void> {
       await flushPersistentStore();
       console.log('Added new service categories and local business candidates additively.');
     }
+
+    // Repair the known incomplete Fuel & CNG category used by two existing
+    // provider profiles. Keep its permanent ID and make it discoverable.
+    const fuelCategory = cachedState.categories.find((category) => category.id === 'cat-fuel-station-2026');
+    if (fuelCategory) {
+      let fuelCategoryChanged = false;
+      if (!fuelCategory.parentId) fuelCategory.parentId = null;
+      if (!fuelCategory.descriptionBn) { fuelCategory.descriptionBn = 'জ্বালানি, পেট্রোল, ডিজেল, অকটেন ও CNG স্টেশন-সংক্রান্ত সেবা।'; fuelCategoryChanged = true; }
+      if (!fuelCategory.descriptionEn) { fuelCategory.descriptionEn = 'Fuel, petrol, diesel, octane and CNG station services.'; fuelCategoryChanged = true; }
+      if (!fuelCategory.slug) { fuelCategory.slug = 'fuel-cng-station'; fuelCategoryChanged = true; }
+      if (!fuelCategory.icon) { fuelCategory.icon = 'fuel'; fuelCategoryChanged = true; }
+      if (!fuelCategory.markerColor) { fuelCategory.markerColor = '#0F766E'; fuelCategoryChanged = true; }
+      if (!Array.isArray(fuelCategory.allowedServiceModes) || fuelCategory.allowedServiceModes.length === 0) {
+        fuelCategory.allowedServiceModes = ['shop'];
+        fuelCategoryChanged = true;
+      }
+      if (!Number.isFinite(fuelCategory.sortOrder)) {
+        fuelCategory.sortOrder = Math.max(0, ...cachedState.categories.filter((item) => item.id !== fuelCategory.id).map((item) => Number(item.sortOrder) || 0)) + 1;
+        fuelCategoryChanged = true;
+      }
+      if (!Array.isArray(fuelCategory.customFields)) { fuelCategory.customFields = []; fuelCategoryChanged = true; }
+      if (fuelCategory.status !== 'active' && fuelCategory.status !== 'inactive' && fuelCategory.status !== 'archived') {
+        fuelCategory.status = 'active';
+        fuelCategoryChanged = true;
+      }
+      if (fuelCategoryChanged) {
+        await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
+          SELECT state, revision, 'pre-fuel-category-repair'
+          FROM public.app_state WHERE id = 1`;
+        const now = new Date().toISOString();
+        if (!Array.isArray(cachedState.auditLogs)) cachedState.auditLogs = [];
+        if (!cachedState.auditLogs.some((entry) => entry.id === 'aud-category-repair-fuel-20261206')) {
+          cachedState.auditLogs.unshift({
+            id: 'aud-category-repair-fuel-20261206',
+            timestamp: now,
+            actorId: 'system',
+            actorName: 'System Migration',
+            actorRole: 'super_admin',
+            action: 'CATEGORY_REPAIRED',
+            entity: 'category',
+            entityId: fuelCategory.id,
+            summary: 'Completed missing Fuel & CNG category fields and activated it because existing provider profiles reference it.',
+          });
+          cachedState.auditLogs = cachedState.auditLogs.slice(0, 500);
+        }
+        persistDb();
+        await flushPersistentStore();
+        console.log('Repaired the incomplete Fuel & CNG category; preserved its ID and provider links.');
+      }
+    }
+
     // Backfill session storage for Preview databases created before persistent login sessions were introduced.
     if (!cachedState.sessions || typeof cachedState.sessions !== 'object' || Array.isArray(cachedState.sessions)) {
       cachedState.sessions = {};

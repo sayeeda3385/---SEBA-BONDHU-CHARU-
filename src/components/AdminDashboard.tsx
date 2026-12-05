@@ -1159,7 +1159,13 @@ export function AdminDashboard({
       {section === 'provider-candidates' && (
         <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#F1F7F4]">নতুন প্রতিষ্ঠান ও সেবাদাতা যাচাই ({providerCandidates.length})</h3>
+            <h3 className="text-base font-bold text-[#F1F7F4]">নতুন প্রতিষ্ঠান ও সেবাদাতা যাচাই</h3>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <span className="px-2 py-1 rounded bg-amber-950/50 text-amber-200">অপেক্ষমাণ: {providerCandidates.filter((item) => item.status === "pending_review").length}</span>
+              <span className="px-2 py-1 rounded bg-emerald-950/50 text-emerald-200">অনুমোদিত: {providerCandidates.filter((item) => item.status === "approved").length}</span>
+              <span className="px-2 py-1 rounded bg-rose-950/50 text-rose-200">বাতিল: {providerCandidates.filter((item) => item.status === "rejected").length}</span>
+              <span className="px-2 py-1 rounded bg-[#081D16] text-[#C7DFD4]">সর্বমোট: {providerCandidates.length}</span>
+            </div>
             <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>
           <p className="text-xs text-[#9CC0B1]">পাবলিক ডিরেক্টরি থেকে পাওয়া প্রার্থীদের তথ্য, ক্যাটাগরি ও সম্ভাব্য ডুপ্লিকেট এখানে পর্যালোচনা করুন। উৎস, ঠিকানা ও অবস্থান যাচাই না হওয়া পর্যন্ত প্রার্থী লাইভ তালিকা/ম্যাপে যাবে না। মালিকানা বা লাইসেন্স যাচাইকে বাধ্যতামূলক ধরা হচ্ছে না। অজানা GPS-কে বানানো স্থানাঙ্কে রূপান্তর করা হয় না।</p>

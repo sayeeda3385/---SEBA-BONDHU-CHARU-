@@ -39,6 +39,16 @@ export function normalizeSearchText(input: string): string {
     .trim();
 }
 
+// Older Preview records may contain aliases as null, a comma-separated string,
+// or a keyed object. Normalize at every domain boundary before iteration.
+function normalizeLocationAliases(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => typeof item === 'string' ? [item] : []);
+  if (typeof value === 'string') return value.split(',').map((item) => item.trim()).filter(Boolean);
+  if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>)
+    .flatMap((item) => typeof item === 'string' ? [item] : []);
+  return [];
+}
+
 export interface PhoneNormalizationResult {
   valid: boolean;
   normalized: string | null;
@@ -136,7 +146,7 @@ export function formatLocationResult(
     : `${loc.nameEn} — ${typeLabel.en}`;
 
   return {
-    location: loc,
+    location: { ...loc, aliases: normalizeLocationAliases(loc.aliases) },
     parentContextBn,
     parentContextEn,
     typeLabelBn: typeLabel.bn,
@@ -158,10 +168,11 @@ export function searchLocations(
     includeInactive?: boolean;
   }
 ): LocationSearchResult[] {
-  const allMap = new Map(locations.map((l) => [l.id, l]));
+  const safeLocations = locations.map((loc) => ({ ...loc, aliases: normalizeLocationAliases(loc.aliases) }));
+  const allMap = new Map(safeLocations.map((l) => [l.id, l]));
   const qNorm = normalizeSearchText(query);
 
-  const filtered = locations.filter((loc) => {
+  const filtered = safeLocations.filter((loc) => {
     if (!filters?.includeInactive && loc.status !== 'active') return false;
     if (filters?.type && loc.type !== filters.type) return false;
     if (filters?.types?.length && !filters.types.includes(loc.type)) return false;
@@ -177,7 +188,7 @@ export function searchLocations(
 
   const scored: { loc: BangladeshLocation; score: number }[] = [];
   for (const loc of filtered) {
-    const candidates = [loc.nameBn, loc.nameEn, ...loc.aliases].map(normalizeSearchText);
+    const candidates = [loc.nameBn, loc.nameEn, ...normalizeLocationAliases(loc.aliases)].map(normalizeSearchText);
     let bestScore = Infinity;
 
     for (const c of candidates) {
@@ -241,7 +252,8 @@ export function resolveProviderMapCoordinates(
     lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93 &&
     lat !== 0 && lng !== 0;
 
-  const byId = new Map(locations.map((location) => [location.id, location]));
+  const safeLocations = locations.map((location) => ({ ...location, aliases: normalizeLocationAliases(location.aliases) }));
+  const byId = new Map(safeLocations.map((location) => [location.id, location]));
   const selectedIds = [
     provider.wardId,
     provider.unionOrAreaId,
@@ -261,9 +273,9 @@ export function resolveProviderMapCoordinates(
     .map((value) => normalizeSearchText(value || ''))
     .filter(Boolean);
   const addressText = normalizeSearchText(provider.addressBn || '');
-  const villageLocations = locations.filter((location) => {
+  const villageLocations = safeLocations.filter((location) => {
     if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
-    const names = [location.nameBn, location.nameEn, ...location.aliases].map(normalizeSearchText).filter(Boolean);
+    const names = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)].map(normalizeSearchText).filter(Boolean);
     const nameMatch = explicitVillageNames.length
       ? explicitVillageNames.some((value) => names.includes(value))
       : names.some((name) => (` ${addressText} `).includes(` ${name} `));
@@ -360,7 +372,7 @@ export function isProviderInLocationScope(
   if (location.type === 'village') {
     // Match the same complete name/alias used by the map-coordinate resolver.
     // Substring matches can include a different nearby village and bypass distance filtering.
-    const acceptedNames = [location.nameBn, location.nameEn, ...location.aliases]
+    const acceptedNames = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)]
       .map(normalizeSearchText)
       .filter(Boolean);
     const providerVillage = normalizeSearchText(provider.villageName || '');

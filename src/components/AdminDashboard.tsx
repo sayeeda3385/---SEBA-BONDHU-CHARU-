@@ -833,7 +833,8 @@ export function AdminDashboard({
     const loc=item.location;
     setEditingLocationId(loc.id);setLocType(loc.type);setLocNameBn(loc.nameBn);setLocNameEn(loc.nameEn);
     setLocCode(loc.code||'');setLocParentId(loc.parentId||'');setLocParentSearch('');
-    const locationAliases = Array.isArray(loc.aliases) ? loc.aliases : typeof loc.aliases === 'string' ? loc.aliases.split(',').map((value) => value.trim()).filter(Boolean) : [];
+    const rawLocationAliases: unknown = loc.aliases;
+    const locationAliases = Array.isArray(rawLocationAliases) ? rawLocationAliases.filter((value): value is string => typeof value === 'string') : typeof rawLocationAliases === 'string' ? rawLocationAliases.split(',').map((value: string) => value.trim()).filter(Boolean) : [];
     setLocAliases(locationAliases.join(', '));setLocLat(loc.lat==null?'':String(loc.lat));setLocLng(loc.lng==null?'':String(loc.lng));
     setLocStatus(loc.status==='inactive'?'inactive':'active');
     setNotice('লোকেশনের সব তথ্য সম্পাদনার জন্য ফর্মে লোড হয়েছে।');

@@ -13,6 +13,7 @@ import type {
   NoticePriority,
   PasswordResetRequest,
   ProviderProfile,
+  ProviderCandidate,
   Review,
   ServiceCategory,
   ServiceItem,
@@ -434,6 +435,15 @@ export const api = {
       items: UserAccount[];
       passwordResetRequests: PasswordResetRequest[];
     }>('/api/admin/users'),
+
+  adminProviderCandidates: () =>
+    requestJson<{ items: ProviderCandidate[] }>('/api/admin/provider-candidates'),
+
+  adminReviewProviderCandidate: (id: string, status: ProviderCandidate['status'], notes?: string) =>
+    requestJson<{ item: ProviderCandidate }>(`/api/admin/provider-candidates/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, notes }),
+    }),
 
   adminReviews: () =>
     requestJson<{ items: (Review & { providerName?: string })[] }>('/api/admin/reviews'),

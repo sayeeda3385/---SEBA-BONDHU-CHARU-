@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
+import { normalizeBangladeshLocationRecord } from '../lib/domain';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -348,6 +349,22 @@ export async function initializePersistentStore(): Promise<void> {
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
     if (!Array.isArray(cachedState.categories)) cachedState.categories = [];
+
+    // Durable, idempotent repair for legacy location rows. Keep every location
+    // ID and relationship; only normalize aliases and reject unsupported points.
+    const normalizedLocations = cachedState.locations.map(normalizeBangladeshLocationRecord);
+    const changedLocationRecords = normalizedLocations.reduce((count, location, index) =>
+      count + (JSON.stringify(location) !== JSON.stringify(cachedState.locations[index]) ? 1 : 0), 0);
+    if (changedLocationRecords > 0) {
+      await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
+        SELECT state, revision, 'pre-location-normalization-migration'
+        FROM public.app_state WHERE id = 1`;
+      cachedState.locations = normalizedLocations;
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Normalized ${changedLocationRecords} legacy location records; preserved all location IDs and parent links.`);
+    }
+
     let discoveryMigrationChanged = false;
     const knownCategoryIds = new Set(cachedState.categories.map((category) => category.id));
     for (const category of SEED_CATEGORIES.filter((item) => ['cat-internet', 'cat-events', 'cat-healthcare', 'cat-pharmacy', 'cat-diagnostics', 'cat-food', 'cat-tailoring', 'cat-laundry'].includes(item.id))) {

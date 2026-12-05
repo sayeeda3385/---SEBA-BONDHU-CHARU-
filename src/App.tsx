@@ -10,6 +10,9 @@ import { LocationSearchInput } from './components/LocationSearchInput';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NoticeTicker } from './components/NoticeTicker';
 import { ProviderCard } from './components/ProviderCard';
+import { CategoryImage } from './components/CategoryImage';
+import assistantBadgeArt from './assets/images/assistant_badge_art_1795913188618.jpg';
+import heroServicesBanner from './assets/images/hero_bd_services_banner_1795913188519.jpg';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { ServiceMapView } from './components/ServiceMapView';
 import { SupportCenter } from './components/SupportCenter';
@@ -427,7 +430,7 @@ function MarketplaceApp() {
             <section className="relative rounded-2xl overflow-hidden border border-[#235643] min-h-[215px] sm:min-h-[250px] flex items-center bg-gradient-to-br from-[#0F4232] via-[#0B2D22] to-[#1A3321]">
               {!heroImgFailed && (
                 <img
-                  src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1600&q=85"
+                  src={heroServicesBanner}
                   alt={
                     lang === 'bn'
                       ? 'বাংলাদেশের স্থানীয় মিস্ত্রি ও ডিজিটাল সার্ভিস দোকান'
@@ -500,7 +503,7 @@ function MarketplaceApp() {
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#6EE7B7]/40 bg-[#08291E] flex items-center justify-center shrink-0">
                 {!badgeImgFailed ? (
                   <img
-                    src="/src/assets/images/assistant_badge_art_1795913188618.jpg"
+                    src={assistantBadgeArt}
                     alt="Sheba Assistant Emblem"
                     referrerPolicy="no-referrer"
                     onError={() => setBadgeImgFailed(true)}
@@ -662,16 +665,11 @@ function MarketplaceApp() {
                       }`}
                     >
                       <div className={`w-20 h-16 sm:w-24 sm:h-18 rounded-xl overflow-hidden border border-[#2B6E55] bg-[#134232] ${active ? 'ring-2 ring-emerald-300' : ''}`}>
-                    <img
-                      src={cat.imageUrl || categoryPhoto(cat.slug, cat.nameEn)}
+                    <CategoryImage
+                      src={cat.imageUrl?.trim() || categoryPhoto(cat.slug, cat.nameEn)}
                       alt={lang === 'en' ? cat.nameEn : cat.nameBn}
-                      loading="lazy"
-                      className="w-full h-full object-cover"
-                      onError={(event) => {
-                        const target = event.currentTarget;
-                        target.onerror = null;
-                        target.src = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=320&q=75';
-                      }}
+                      icon={cat.icon}
+                      className="w-full h-full"
                     />
                   </div>
                       <span className="text-xs font-semibold leading-tight line-clamp-2">

@@ -839,6 +839,42 @@ export function createApp() {
     res.json({ items });
   });
 
+  app.get('/api/locations/nearby', (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93) {
+      return res.status(400).json({ error: 'Valid Bangladesh GPS coordinates are required.' });
+    }
+    const db = getDb();
+    const eligibleTypes = new Set<LocationType>([
+      'upazila', 'police_station', 'city_corporation', 'municipality', 'union', 'ward', 'village',
+    ]);
+    const typePriority: Record<string, number> = {
+      village: 7, ward: 6, union: 5, municipality: 4,
+      city_corporation: 4, police_station: 3, upazila: 2,
+    };
+    const uniqueByPoint = new Map<string, { location: BangladeshLocation; distanceKm: number }>();
+    for (const location of db.locations) {
+      if (location.status !== 'active' || !eligibleTypes.has(location.type) ||
+        typeof location.lat !== 'number' || typeof location.lng !== 'number' ||
+        !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
+        location.lat < 20.5 || location.lat > 26.8 || location.lng < 88 || location.lng > 93) continue;
+      const pointKey = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+      const candidate = { location, distanceKm: calculateDistanceKm(lat, lng, location.lat, location.lng) };
+      const existing = uniqueByPoint.get(pointKey);
+      if (!existing || (typePriority[location.type] || 0) > (typePriority[existing.location.type] || 0)) {
+        uniqueByPoint.set(pointKey, candidate);
+      }
+    }
+    const map = new Map(db.locations.map((location) => [location.id, location]));
+    const items = [...uniqueByPoint.values()]
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 5)
+      .map(({ location }) => formatLocationResult(location, map));
+    res.json({ items });
+  });
+
   app.get('/api/locations/hierarchy', (req, res) => {
     const db = getDb();
     const map = new Map(db.locations.map((l) => [l.id, l]));

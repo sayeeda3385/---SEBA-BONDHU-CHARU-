@@ -27,6 +27,7 @@ import type {
   NoticePriority,
   PasswordResetRequest,
   ProviderProfile,
+  ProviderCandidate,
   QuotationLineItem,
   ServiceCategory,
   ServiceLocationType,
@@ -1836,6 +1837,36 @@ export function createApp() {
   });
 
   // Review Moderation (Admin)
+  // Publicly discovered listings stay outside the live provider catalog until reviewed.
+  app.get('/api/admin/provider-candidates', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const items = Array.isArray(db.providerCandidates) ? db.providerCandidates : [];
+    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || a.displayName.localeCompare(b.displayName)) });
+  });
+
+  app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const { status, notes } = req.body || {};
+    if (!['pending_review', 'approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'অবৈধ যাচাই স্ট্যাটাস।' });
+    }
+    const db = getDb();
+    if (!Array.isArray(db.providerCandidates)) db.providerCandidates = [];
+    const candidate = db.providerCandidates.find((item) => item.id === req.params.id);
+    if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
+    candidate.status = status as ProviderCandidate['status'];
+    if (typeof notes === 'string') candidate.notes = notes.slice(0, 1000);
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'PROVIDER_CANDIDATE_REVIEWED',
+      entity: 'provider_candidate',
+      entityId: candidate.id,
+      summary: `Set candidate ${candidate.displayName} status to ${candidate.status}`,
+    });
+    res.json({ item: candidate });
+  });
+
   app.get('/api/admin/reviews', requireAdmin, (_req, res) => {
     const db = getDb();
     const providerMap = new Map(db.providers.map((p) => [p.id, p.displayName]));

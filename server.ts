@@ -2141,7 +2141,7 @@ export function createApp() {
     if ((target.role === 'admin' || target.role === 'super_admin') && actorRole !== 'super_admin' && target.id !== req.authUser!.userId) {
       return res.status(403).json({ error: 'Admin account edit করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, phoneNumbers, email, villageName, postOfficeName, postOfficeCode, detailedAddress, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, stationName, mapLat, mapLng } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, villageName, postOfficeName, postOfficeCode, detailedAddress, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, stationName, profileImageUrl, mapLat, mapLng } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2) return res.status(400).json({ error: 'পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।' });
     const phoneResult = normalizeBdPhone(String(phone || ''));
     if (!phoneResult.valid || !phoneResult.normalized) return res.status(400).json({ error: phoneResult.error });
@@ -2162,6 +2162,7 @@ export function createApp() {
     target.postOfficeName = typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0,160) : '';
     target.postOfficeCode = typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0,20) : '';
     target.detailedAddress = typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0,500) : '';
+    if(typeof profileImageUrl==='string'&&profileImageUrl.length<=950_000&&(profileImageUrl===''||/^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl)))target.profileImageUrl=profileImageUrl||undefined;
     if (locationId !== undefined) target.locationId = typeof locationId === 'string' && locationId ? locationId : null;
     for (const [key, value] of Object.entries({ divisionId, districtId, upazilaId, policeStationId, municipalityId, cityCorporationId, unionOrAreaId, wardId })) {
       if (value !== undefined) (target as any)[key] = value || null;
@@ -3021,7 +3022,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if(hierarchyChanged&&!expected.length&&parent)return res.status(400).json({error:'বিভাগের কোনো Parent থাকবে না।'});
     let cursor=parent;const seen=new Set<string>([loc.id]);while(cursor){if(seen.has(cursor.id))return res.status(400).json({error:'Parent পরিবর্তনে circular hierarchy তৈরি হবে।'});seen.add(cursor.id);cursor=cursor.parentId?db.locations.find(x=>x.id===cursor!.parentId)||null:null;}
     loc.type=nextType;if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();if(code!==undefined)loc.code=String(code).trim();loc.parentId=parent?.id||null;Object.assign(loc,resolveLocationAncestors(db,parent));
-    if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined&&Number.isFinite(Number(lat)))loc.lat=Number(lat);if(lng!==undefined&&Number.isFinite(Number(lng)))loc.lng=Number(lng);
+    if(aliases!==undefined)loc.aliases=Array.isArray(aliases)?aliases.map(String):String(aliases).split(',').map(x=>x.trim()).filter(Boolean);if(status==='active'||status==='inactive')loc.status=status;if(lat!==undefined||lng!==undefined){const latText=lat===null||lat===''?null:Number(lat),lngText=lng===null||lng===''?null:Number(lng);if(latText===null&&lngText===null){loc.lat=null;loc.lng=null;loc.coordinateStatus='missing';}else if(latText===null||lngText===null||!Number.isFinite(latText)||!Number.isFinite(lngText)||latText<20.5||latText>26.8||lngText<88||lngText>93)return res.status(400).json({error:'বাংলাদেশের সঠিক Latitude ও Longitude জোড়া দিন, অথবা দুটোই ফাঁকা রাখুন।'});else{loc.lat=latText;loc.lng=lngText;loc.coordinateStatus='source_provided';}}
     const descendants=new Set<string>([loc.id]);let changed=true;while(changed){changed=false;for(const child of db.locations){if(child.parentId&&descendants.has(child.parentId)&&!descendants.has(child.id)){descendants.add(child.id);Object.assign(child,resolveLocationAncestors(db,db.locations.find(x=>x.id===child.parentId)||null));changed=true;}}}
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});await persistDb();
     res.json({location:loc});

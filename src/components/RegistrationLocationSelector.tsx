@@ -106,15 +106,24 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     setLoading(v => [...v, 'district']);
     Promise.all([
       api.getLocationChildren(parts.districtId, ['upazila']),
-      api.getLocationChildren(parts.districtId, ['police_station']),
       api.getLocationChildren(parts.districtId, ['city_corporation']),
-    ]).then(([u, p, c]) => {
-      if (!cancelled) { setUpazilas(u.items); setStations(p.items); setCities(c.items); }
+    ]).then(([u, c]) => {
+      if (!cancelled) { setUpazilas(u.items); setCities(c.items); }
     }).catch(() => {
-      if (!cancelled) { setUpazilas([]); setStations([]); setCities([]); }
+      if (!cancelled) { setUpazilas([]); setCities([]); }
     }).finally(() => { if (!cancelled) setLoading(v => v.filter(x => x !== 'district')); });
     return () => { cancelled = true; };
   }, [parts.districtId]);
+
+  useEffect(() => {
+    if (!parts.districtId || (!parts.upazilaId && !parts.cityCorporationId)) { setStations([]); return; }
+    let cancelled = false;
+    const parentId = parts.upazilaId || parts.districtId;
+    api.getLocationChildren(parentId, ['police_station'])
+      .then(r => { if (!cancelled) setStations(r.items); })
+      .catch(() => { if (!cancelled) setStations([]); });
+    return () => { cancelled = true; };
+  }, [parts.districtId, parts.upazilaId, parts.cityCorporationId]);
 
   useEffect(() => {
     if (!parts.upazilaId) { setUnions([]); setMunicipalities([]); return; }
@@ -207,11 +216,11 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     </div>
     {field('বিভাগ', parts.divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
     {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
-    {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলা নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
-    {field('পুলিশ থানা', parts.policeStationId, stations, !parts.districtId, 'সংশ্লিষ্ট পুলিশ থানা নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '', policeStationName: x?.location.nameBn || '' }, x))}
+    {field('উপজেলা', parts.upazilaId, upazilas, !parts.districtId, 'সংশ্লিষ্ট উপজেলা নির্বাচন করুন', x => commit({ ...parts, upazilaId: x?.location.id || '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('পুলিশ থানা', parts.policeStationId, stations, !parts.upazilaId && !parts.cityCorporationId, 'আগে উপজেলা বা সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, policeStationId: x?.location.id || '', policeStationName: x?.location.nameBn || '' }, x))}
     {field('ইউনিয়ন', parts.unionOrAreaId, unions, !parts.upazilaId, 'সংশ্লিষ্ট ইউনিয়ন নির্বাচন করুন', x => commit({ ...parts, unionOrAreaId: x?.location.id || '', municipalityId: '', cityCorporationId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
     {field('পৌরসভা', parts.municipalityId, municipalities, !parts.upazilaId, 'প্রযোজ্য পৌরসভা নির্বাচন করুন', x => commit({ ...parts, municipalityId: x?.location.id || '', unionOrAreaId: '', cityCorporationId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
-    {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', upazilaId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
+    {field('সিটি কর্পোরেশন', parts.cityCorporationId, cities, !parts.districtId, 'প্রযোজ্য সিটি কর্পোরেশন নির্বাচন করুন', x => commit({ ...parts, cityCorporationId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}
     {field('ওয়ার্ড', parts.wardId, wards, !parts.unionOrAreaId && !parts.municipalityId && !parts.cityCorporationId, 'সংশ্লিষ্ট ওয়ার্ড নির্বাচন করুন', x => commit({ ...parts, wardId: x?.location.id || '', wardName: x?.location.nameBn || '', localAreaName: '', villageName: '', stationName: '' }, x))}
     <div className="block min-w-0 space-y-1">
       <span className="block text-xs font-semibold text-[#C7DFD4]">গ্রাম / এলাকা</span>

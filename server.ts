@@ -1543,6 +1543,47 @@ export function createApp() {
     });
   });
 
+  app.put('/api/admin/users/:id/profile', requireAdmin, (req: AuthedRequest, res) => {
+    const { fullName, phone, email } = req.body || {};
+    const db = getDb();
+    const target = db.users.find((user) => user.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি।' });
+    if (target.role === 'super_admin' && req.authUser?.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Super Admin প্রোফাইল সম্পাদনা করতে Super Admin অনুমতি প্রয়োজন।' });
+    }
+    if (typeof fullName !== 'string' || fullName.trim().length < 2) {
+      return res.status(400).json({ error: 'কমপক্ষে ২ অক্ষরের পূর্ণ নাম লিখুন।' });
+    }
+    const normalizedPhone = normalizeBdPhone(String(phone || ''));
+    if (!normalizedPhone.valid || !normalizedPhone.normalized) {
+      return res.status(400).json({ error: normalizedPhone.error || 'সঠিক মোবাইল নম্বর দিন।' });
+    }
+    if (db.users.some((user) => user.id !== target.id && user.phoneNormalized === normalizedPhone.normalized)) {
+      return res.status(409).json({ error: 'এই মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
+    }
+    const cleanEmail = typeof email === 'string' ? email.trim() : '';
+    if (cleanEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'সঠিক ইমেইল ঠিকানা লিখুন।' });
+    }
+    const phoneChanged = target.phoneNormalized !== normalizedPhone.normalized;
+    target.fullName = fullName.trim();
+    target.phoneNormalized = normalizedPhone.normalized;
+    if (cleanEmail) target.email = cleanEmail;
+    else delete target.email;
+    if (phoneChanged) target.phoneVerificationStatus = 'unverified';
+    target.updatedAt = new Date().toISOString();
+    appendAuditLog({
+      actorId: req.authUser!.userId,
+      actorName: req.authUser!.fullName,
+      actorRole: req.authUser!.role,
+      action: 'USER_PROFILE_UPDATED',
+      entity: 'user',
+      entityId: target.id,
+      summary: `Updated profile details for ${target.id}; phoneChanged=${phoneChanged}`,
+    });
+    res.json({ user: sanitizeUser(target) });
+  });
+
   app.post('/api/admin/users/:id/status', requireAdmin, (req: AuthedRequest, res) => {
     const { accountStatus } = req.body || {};
     const db = getDb();

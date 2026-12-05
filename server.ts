@@ -834,7 +834,7 @@ export function createApp() {
           types.includes(location.type) &&
           (parentId ? location.parentId === parentId : location.type === 'division')
       )
-      .sort((a, b) => a.nameBn.localeCompare(b.nameBn, 'bn'))
+      .sort((a, b) => String(a.nameBn || '').localeCompare(String(b.nameBn || ''), 'bn'))
       .map((location) => formatLocationResult(location, map));
     res.json({ items });
   });
@@ -1193,7 +1193,7 @@ export function createApp() {
     const stats = calculateProviderRatingStats(allProviderReviews);
     const reviews = allProviderReviews
       .filter((r) => r.moderationStatus === 'approved')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     res.json({ provider: publicProvider, reviews, ratingDistribution: stats.distribution });
   });
 
@@ -1406,7 +1406,7 @@ export function createApp() {
         (b) => b.customerId === auth.userId || myProviderIds.has(b.providerId)
       );
     }
-    res.json({ items: [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+    res.json({ items: [...items].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))) });
   });
 
   app.post('/api/bookings', requireAuth, async (req: AuthedRequest, res) => {
@@ -1948,7 +1948,7 @@ export function createApp() {
     for (const message of db.messages) items.push({ id:`message-${message.id}`, type:'message', title:'নতুন বার্তা', body:`${message.senderName}: ${message.message.slice(0,120)}`, createdAt:message.createdAt, entityId:message.bookingId, read:false });
     for (const ticket of db.complaints) if (ticket.status !== 'resolved') items.push({ id:`complaint-${ticket.id}`, type:'complaint', title:'অভিযোগ / বিরোধ', body:`${ticket.ticketNo} · ${ticket.subject}`, createdAt:ticket.replies?.[ticket.replies.length-1]?.timestamp || ticket.createdAt, entityId:ticket.id, read:false });
     for (const review of db.reviews) items.push({ id:`review-${review.id}`, type:'review', title:'নতুন রিভিউ', body:`${review.customerName} · ${review.rating}/5`, createdAt:review.createdAt, entityId:review.id, read:false });
-    items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    items.sort((a,b)=>String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const readIds = new Set(db.systemConfig.adminNotificationReadIds || []);
     const visible = items.slice(0,200).map(item=>({ ...item, read:readIds.has(item.id) }));
     res.json({ items:visible, unreadCount:visible.filter(item=>!item.read).length });
@@ -2309,7 +2309,7 @@ export function createApp() {
     let assignmentsChanged = false;
     const unassigned = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review' && !provider.reviewAssignedToUserId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     for (const provider of unassigned) {
       const reviewer = [...activeAdmins].sort((a, b) =>
         (openCounts.get(a.id) || 0) - (openCounts.get(b.id) || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
@@ -2335,7 +2335,7 @@ export function createApp() {
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
       .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });
 
@@ -2707,7 +2707,7 @@ export function createApp() {
   app.get('/api/admin/provider-candidates', requireAdmin, (_req, res) => {
     const db = getDb();
     const items = Array.isArray(db.providerCandidates) ? db.providerCandidates : [];
-    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || a.displayName.localeCompare(b.displayName)) });
+    res.json({ items: items.slice().sort((a, b) => String(a.status || '').localeCompare(String(b.status || '')) || String(a.displayName || '').localeCompare(String(b.displayName || ''))) });
   });
 
   app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {
@@ -3058,7 +3058,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       .filter((n) => (includeAll ? true : n.isActive))
       .sort((a, b) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        return b.updatedAt.localeCompare(a.updatedAt);
+        return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
       });
     res.json({ items });
   });
@@ -3207,7 +3207,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       }
       const items = db.privateNotes.filter((note) => note.ownerUserId === req.authUser!.userId)
         .map((note) => ({ id: note.id, ...decryptPrivateNote(note), createdAt: note.createdAt, updatedAt: note.updatedAt }))
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
       res.json({ items });
     } catch (error) {
       console.error('Private notes read failed:', error instanceof Error ? error.message : 'unknown');

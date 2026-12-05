@@ -228,7 +228,7 @@ export const api = {
     if (params.radiusKm) qs.set('radius_km', String(params.radiusKm));
     if (params.lat !== undefined) qs.set('lat', String(params.lat));
     if (params.lng !== undefined) qs.set('lng', String(params.lng));
-    return requestJson<{ items: (ProviderProfile & { distanceKm: number | null })[] }>(
+    return requestJson<{ items: (ProviderProfile & { distanceKm: number | null })[]; totals?: { providers: number; shops: number } }>(
       `/api/providers/nearby?${qs.toString()}`
     );
   },

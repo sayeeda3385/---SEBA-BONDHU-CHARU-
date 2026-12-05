@@ -585,6 +585,7 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
+      phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
       role: 'super_admin' as const,
@@ -2248,7 +2249,7 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, email, password, role } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, password, role } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
@@ -2258,6 +2259,13 @@ export function createApp() {
     }
     if (!password || String(password).length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+    }
+    const normalizedPhoneNumbers: string[] = [];
+    for (const rawPhone of [phoneRes.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : [])]) {
+      const normalized = normalizeBdPhone(String(rawPhone || ''));
+      if (!normalized.valid || !normalized.normalized) return res.status(400).json({ error: normalized.error || 'অতিরিক্ত মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(normalized.normalized)) normalizedPhoneNumbers.push(normalized.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
     }
     const db = getDb();
     if (db.users.some((u) => u.phoneNormalized === phoneRes.normalized)) {

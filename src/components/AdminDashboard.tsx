@@ -1758,7 +1758,7 @@ export function AdminDashboard({
                 <tr>
                   <th className="px-4 py-3 font-semibold">নাম ও প্যারেন্ট</th>
                   <th className="px-4 py-3 font-semibold">ধরন (Entity)</th>
-                  <th className="px-4 py-3 font-semibold">কোড</th><th className="px-4 py-3 font-semibold">অ্যাকশন</th>
+                  <th className="px-4 py-3 font-semibold">কোড</th><th className="px-4 py-3 font-semibold">বর্তমান অবস্থা</th><th className="px-4 py-3 font-semibold">অ্যাকশন</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
@@ -1769,7 +1769,7 @@ export function AdminDashboard({
                       <div className="text-[#8BB3A3]">{item.displayEn}</div>
                     </td>
                     <td className="px-4 py-2.5 font-mono-tabular text-[#6EE7B7]">{item.location.type}</td>
-                    <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3]">{item.location.code}</td><td className="px-4 py-2.5 space-x-1"><button type="button" onClick={()=>handleEditLocation(item)} className="px-2 py-1 rounded border border-emerald-500/40 text-emerald-200">Edit</button><button type="button" onClick={async()=>{try{await api.adminUpdateLocation(item.location.id,{status:item.location.status==="inactive"?"active":"inactive"});loadAdminData();onRefreshCatalog();}catch(e){setError(e instanceof Error?e.message:"Status update failed");}}} className="px-2 py-1 rounded border border-amber-500/40 text-amber-200">{item.location.status==="inactive"?"সক্রিয়":"নিষ্ক্রিয়"}</button></td>
+                    <td className="px-4 py-2.5 font-mono-tabular text-[#8BB3A3]">{item.location.code}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${item.location.status==="inactive"?"bg-rose-500/15 text-rose-200":"bg-emerald-500/15 text-emerald-200"}`}>{item.location.status==="inactive"?"নিষ্ক্রিয়":"সক্রিয়"}</span></td><td className="px-4 py-2.5 space-x-1"><button type="button" onClick={()=>handleEditLocation(item)} className="px-2 py-1 rounded border border-emerald-500/40 text-emerald-200">সম্পাদনা</button><button type="button" onClick={async()=>{try{await api.adminUpdateLocation(item.location.id,{status:item.location.status==="inactive"?"active":"inactive"});loadAdminData();onRefreshCatalog();}catch(e){setError(e instanceof Error?e.message:"Status update failed");}}} className="px-2 py-1 rounded border border-amber-500/40 text-amber-200">{item.location.status==="inactive"?"সক্রিয় করুন":"নিষ্ক্রিয় করুন"}</button></td>
                   </tr>
                 ))}
               </tbody>

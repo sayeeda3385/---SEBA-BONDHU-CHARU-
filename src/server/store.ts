@@ -614,6 +614,49 @@ export async function initializePersistentStore(): Promise<void> {
       await flushPersistentStore();
       console.log(`Added ${missingSeedLocations.length} new built-in locations to PostgreSQL.`);
     }
+
+    // Correct only eight independently audited cross-region map outliers.
+    // The expected old coordinates guard against overwriting any later manual correction.
+    const districtCentroidOutlierCorrections: Record<string, { districtId: string; oldLat: number; oldLng: number }> = {
+      'prv-import-a4f78305e36e05aef83eff583e5fcaed': { districtId: 'bd-dist-11', oldLat: 23.641, oldLng: 90.546 },
+      'prv-import-5c026de6b2012d3f9ba90c66ab1cb130': { districtId: 'bd-dist-11', oldLat: 23.641, oldLng: 90.546 },
+      'prv-import-947b6fc1a76bb713ce3e62da2928cb3e': { districtId: 'dist-ctg', oldLat: 23.029, oldLng: 89.642 },
+      'prv-import-6ffd80bff7e11d1a7e9f9ee1d164b095': { districtId: 'dist-ctg', oldLat: 23.641, oldLng: 90.546 },
+      'prv-import-ba46ff59fe378b55c9b3efa71a439ec4': { districtId: 'dist-dhk', oldLat: 23.897, oldLng: 88.986 },
+      'prv-import-ca3b0e14e3723d38623a398b6c4fe131': { districtId: 'dist-dhk', oldLat: 23.897, oldLng: 88.986 },
+      'prv-import-b45765ed3f4fa64a1f7525a9e3eab752': { districtId: 'dist-dhk', oldLat: 23.897, oldLng: 88.986 },
+      'prv-import-2b6f28c266f3f32da27cc1e870afb06d': { districtId: 'dist-dhk', oldLat: 23.897, oldLng: 88.986 },
+    };
+    const correctionSource = 'Address district centroid fallback (corrected outlier)';
+    let correctedMapOutliers = 0;
+    for (const provider of cachedState.providers) {
+      const correction = districtCentroidOutlierCorrections[provider.id];
+      if (!correction || provider.mapLocationSource === correctionSource || provider.mapLocationPrecision !== 'area') continue;
+      if (typeof provider.lat !== 'number' || typeof provider.lng !== 'number' ||
+          Math.abs(provider.lat - correction.oldLat) > 0.0001 ||
+          Math.abs(provider.lng - correction.oldLng) > 0.0001) continue;
+      const district = cachedState.locations.find((location) =>
+        location.id === correction.districtId && location.type === 'district' && location.status === 'active'
+      );
+      if (!district || !Number.isFinite(district.lat) || !Number.isFinite(district.lng) ||
+          district.lat < 20.5 || district.lat > 26.8 || district.lng < 88 || district.lng > 93) continue;
+      provider.divisionId = district.divisionId;
+      provider.districtId = district.id;
+      provider.lat = district.lat;
+      provider.lng = district.lng;
+      provider.mapLocationPrecision = 'area';
+      provider.mapLocationSource = correctionSource;
+      provider.mapLocationLabel = 'জেলা-স্তরের আনুমানিক অবস্থান';
+      provider.mapGeocodeDetail = 'আগের স্থানাঙ্ক ঠিকানার জেলা থেকে ১০০ কিমির বেশি দূরে ছিল; জেলা-কেন্দ্রিক আনুমানিক পিন বসানো হয়েছে।';
+      provider.serviceAreaIds = [...new Set([...(provider.serviceAreaIds || []), district.id])];
+      provider.updatedAt = new Date().toISOString();
+      correctedMapOutliers += 1;
+    }
+    if (correctedMapOutliers > 0) {
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Corrected ${correctedMapOutliers} audited cross-region provider map outliers using district-level approximate pins.`);
+    }
     return;
   }
   let initialState: DatabaseState;

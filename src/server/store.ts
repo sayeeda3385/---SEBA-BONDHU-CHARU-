@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
-import { normalizeBangladeshLocationRecord } from '../lib/domain';
+import { normalizeBangladeshLocationHierarchy } from '../lib/domain';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -353,7 +353,8 @@ export async function initializePersistentStore(): Promise<void> {
     // Durable, idempotent repair for legacy location rows. Keep every location
     // ID and relationship; only normalize aliases and reject unsupported points.
     const existingLocations = cachedState.locations;
-    const normalizedLocations = existingLocations.map(normalizeBangladeshLocationRecord);
+    const hierarchyNormalization = normalizeBangladeshLocationHierarchy(existingLocations);
+    const normalizedLocations = hierarchyNormalization.locations;
     const changedLocationRecords = normalizedLocations.reduce((count, location, index) =>
       count + (JSON.stringify(location) !== JSON.stringify(existingLocations[index]) ? 1 : 0), 0);
     if (changedLocationRecords > 0) {
@@ -363,7 +364,7 @@ export async function initializePersistentStore(): Promise<void> {
       cachedState.locations = normalizedLocations;
       persistDb();
       await flushPersistentStore();
-      console.log(`Normalized ${changedLocationRecords} legacy location records; preserved all location IDs and parent links.`);
+      console.log(`Normalized ${changedLocationRecords} legacy location records; repaired ${hierarchyNormalization.reparentedUnionCount} union parent links; preserved all location IDs.`);
     }
 
     let discoveryMigrationChanged = false;

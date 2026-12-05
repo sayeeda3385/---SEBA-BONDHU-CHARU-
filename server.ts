@@ -1165,6 +1165,7 @@ export function createApp() {
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
       phoneNumbers: normalizedPhoneNumbers,
+      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       altPhone: normalizedPhoneNumbers[1],
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
@@ -2231,7 +2232,7 @@ export function createApp() {
 
   // Super Admin: create another Admin/Creator account or change user role
   app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res) => {
-    const { fullName, phone, phoneNumbers, password, role } = req.body || {};
+    const { fullName, phone, phoneNumbers, password, role, profileImageUrl } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error:'নাম লিখুন।' });
     const pn = normalizeBdPhone(String(phone || ''));
     if (!pn.valid || !pn.normalized) return res.status(400).json({ error:pn.error });
@@ -2248,7 +2249,7 @@ export function createApp() {
     const db = getDb();
     if (db.users.some((u) => u.phoneNormalized === pn.normalized)) return res.status(409).json({ error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।' });
     const now = new Date().toISOString();
-    const user = { id:`usr-${crypto.randomUUID().slice(0,8)}`, fullName:String(fullName).trim(), phoneNormalized:pn.normalized, phoneNumbers:normalizedPhoneNumbers, passwordHash:hashPassword(String(password)), role:role as UserRole, phoneVerificationStatus:'unverified' as const, accountStatus:'active' as const, locationId:null, mustChangePassword:true, createdAt:now, updatedAt:now };
+    const user = { id:`usr-${crypto.randomUUID().slice(0,8)}`, fullName:String(fullName).trim(), profileImageUrl:typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined, phoneNormalized:pn.normalized, phoneNumbers:normalizedPhoneNumbers, passwordHash:hashPassword(String(password)), role:role as UserRole, phoneVerificationStatus:'unverified' as const, accountStatus:'active' as const, locationId:null, mustChangePassword:true, createdAt:now, updatedAt:now };
     db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
     res.status(201).json({user:sanitizeUser(user)});
   });
@@ -2256,7 +2257,7 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, phoneNumbers, email, password, role } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, password, role, profileImageUrl } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
@@ -2283,6 +2284,7 @@ export function createApp() {
     const newAdmin = {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
       fullName: String(fullName).trim(),
+      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized,
       phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
@@ -2437,6 +2439,7 @@ export function createApp() {
       baseRate,
       travelFeeBase,
       openingHours,
+      profileImageUrl,
     } = req.body || {};
 
     const phoneRes = normalizeBdPhone(String(phone || ''));
@@ -2466,6 +2469,7 @@ export function createApp() {
       user = {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
+        profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
         phoneNormalized: phoneRes.normalized,
         passwordHash: hashPassword(pw),
         role: entityKind === 'shop' ? 'shop_owner' : 'provider',
@@ -2479,6 +2483,7 @@ export function createApp() {
       db.users.push(user);
     }
     user.phoneNumbers = [...normalizedPhoneNumbers];
+    if (typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000) user.profileImageUrl = profileImageUrl;
 
     const kind = entityKind === 'shop' ? 'shop' : 'worker';
     const existingProvider = db.providers.find((p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind);

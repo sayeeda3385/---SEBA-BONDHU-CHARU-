@@ -160,6 +160,8 @@ export function createInitialDbForEnv(productionClean = isProductionCleanMode())
       users: [],
       locations: structuredClone(SEED_LOCATIONS),
       categories: structuredClone(SEED_CATEGORIES),
+    providerCandidates: structuredClone(UTTARA_PROVIDER_CANDIDATES),
+      providerCandidates: productionClean ? [] : structuredClone(UTTARA_PROVIDER_CANDIDATES),
       services: structuredClone(SEED_SERVICES),
       providers: [],
       bookings: [],
@@ -225,6 +227,14 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    const existingCategoryIds = new Set(cachedState.categories.map((category) => category.id));
+    const missingSeedCategories = SEED_CATEGORIES.filter((category) => !existingCategoryIds.has(category.id));
+    if (missingSeedCategories.length > 0) {
+      cachedState.categories.push(...structuredClone(missingSeedCategories));
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Added ${missingSeedCategories.length} new built-in service categories to PostgreSQL.`);
+    }
     // Additive candidate inbox migration: never modifies existing provider/category records.
     let candidateStateChanged = false;
     if (!Array.isArray(cachedState.providerCandidates)) {

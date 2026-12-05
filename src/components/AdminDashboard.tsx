@@ -20,6 +20,7 @@ import type {
 import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
+import { AdminProfileModal } from './AdminProfileModal';
 
 export type AdminSection =
   | 'overview'
@@ -57,6 +58,7 @@ export function AdminDashboard({
   const [stats, setStats] = useState<Record<string, number>>({});
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [profileToView, setProfileToView] = useState<{ user: UserAccount | null; provider: ProviderProfile | null } | null>(null);
   const [resetReqs, setResetReqs] = useState<PasswordResetRequest[]>([]);
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
@@ -770,6 +772,7 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right space-x-1.5">
+                      <button type="button" onClick={() => { const linkedUser = users.find((u) => u.id === p.userId || u.phoneNormalized === p.phoneNormalized) || null; setProfileToView({ user: linkedUser, provider: p }); }} className="px-2.5 py-1 bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 rounded-md text-[11px] font-semibold">প্রোফাইল</button>
                       <button type="button" onClick={()=>handleEditProvider(p)} className="px-2.5 py-1 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-md text-[11px] font-semibold">Edit</button>
 
                       <button
@@ -1090,7 +1093,8 @@ export function AdminDashboard({
                       )}
                     </td>
                     <td className="px-4 py-3 text-[#9CC0B1]">{u.phoneVerificationStatus}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right space-y-1.5">
+                      <button type="button" onClick={() => { const linkedProvider = providers.find((p) => p.userId === u.id || p.phoneNormalized === u.phoneNormalized) || null; setProfileToView({ user: u, provider: linkedProvider }); }} className="mr-2 px-3 py-1 rounded-md bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 text-[11px] font-semibold">প্রোফাইল</button>
                       {u.role !== 'super_admin' && (
                         <button
                           type="button"
@@ -1593,6 +1597,14 @@ export function AdminDashboard({
             </div>
           </div>
         </div>
+      )}
+      {profileToView && (
+        <AdminProfileModal
+          user={profileToView.user}
+          provider={profileToView.provider}
+          categories={categories}
+          onClose={() => setProfileToView(null)}
+        />
       )}
     </div>
   );

@@ -352,9 +352,10 @@ export async function initializePersistentStore(): Promise<void> {
 
     // Durable, idempotent repair for legacy location rows. Keep every location
     // ID and relationship; only normalize aliases and reject unsupported points.
-    const normalizedLocations = cachedState.locations.map(normalizeBangladeshLocationRecord);
+    const existingLocations = cachedState.locations;
+    const normalizedLocations = existingLocations.map(normalizeBangladeshLocationRecord);
     const changedLocationRecords = normalizedLocations.reduce((count, location, index) =>
-      count + (JSON.stringify(location) !== JSON.stringify(cachedState.locations[index]) ? 1 : 0), 0);
+      count + (JSON.stringify(location) !== JSON.stringify(existingLocations[index]) ? 1 : 0), 0);
     if (changedLocationRecords > 0) {
       await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
         SELECT state, revision, 'pre-location-normalization-migration'

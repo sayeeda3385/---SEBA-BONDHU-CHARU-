@@ -128,68 +128,77 @@ function MarketplaceApp() {
       })
       .catch(() => {});
   }, []);
-  // After customer login, prefer saved profile coordinates; otherwise request device GPS.
-  // If GPS is unavailable, resolve the customer's saved administrative area instead of
-  // loading the entire national provider directory.
+  // Request the device's current location for every visitor, including logged-out users.
+  // Customer profile coordinates and saved administrative areas are fallback-only.
   useEffect(() => {
-    if (!currentUser || currentUser.role !== 'customer') return;
+    const isCustomer = currentUser?.role === 'customer';
     const validPoint = (lat: unknown, lng: unknown) =>
       typeof lat === 'number' && typeof lng === 'number' &&
       Number.isFinite(lat) && Number.isFinite(lng) &&
       lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93;
-    if (validPoint(currentUser.mapLat, currentUser.mapLng)) {
-      setUserCoords({ lat: currentUser.mapLat as number, lng: currentUser.mapLng as number });
-      setGpsStatus('আপনার প্রোফাইলে সংরক্ষিত অবস্থান অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
-      return;
-    }
     let cancelled = false;
+
     const useSavedArea = async () => {
-      const ids = [
-        currentUser.wardId, currentUser.unionOrAreaId, currentUser.municipalityId,
-        currentUser.cityCorporationId, currentUser.policeStationId, currentUser.upazilaId,
-        currentUser.locationId, currentUser.districtId, currentUser.divisionId,
-      ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-      if (ids.length) {
-        try {
-          const response = await api.getLocationsHierarchy();
-          const found = ids.map((id) => response.items.find((item) => item.location.id === id))
-            .find((item) => Boolean(item));
-          if (!cancelled && found) {
-            setSelectedLocation(found);
-            if (validPoint(found.location.lat, found.location.lng)) {
-              setUserCoords({ lat: found.location.lat as number, lng: found.location.lng as number });
+      if (isCustomer && validPoint(currentUser?.mapLat, currentUser?.mapLng)) {
+        if (!cancelled) {
+          setUserCoords({ lat: currentUser!.mapLat as number, lng: currentUser!.mapLng as number });
+          setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত অবস্থান অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
+        }
+        return;
+      }
+      if (isCustomer && currentUser) {
+        const ids = [
+          currentUser.wardId, currentUser.unionOrAreaId, currentUser.municipalityId,
+          currentUser.cityCorporationId, currentUser.policeStationId, currentUser.upazilaId,
+          currentUser.locationId, currentUser.districtId, currentUser.divisionId,
+        ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+        if (ids.length) {
+          try {
+            const response = await api.getLocationsHierarchy();
+            const found = ids.map((id) => response.items.find((item) => item.location.id === id))
+              .find((item) => Boolean(item));
+            if (!cancelled && found) {
+              setSelectedLocation(found);
+              if (validPoint(found.location.lat, found.location.lng)) {
+                setUserCoords({ lat: found.location.lat as number, lng: found.location.lng as number });
+              }
+              setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত এলাকা অনুযায়ী সেবা দেখানো হচ্ছে।');
+              return;
             }
-            setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত এলাকা অনুযায়ী সেবা দেখানো হচ্ছে।');
-            return;
+          } catch {
+            // Keep discovery empty until the customer chooses a location manually.
           }
-        } catch {
-          // Keep discovery empty until the customer chooses a location manually.
         }
       }
-      if (!cancelled) setGpsStatus('আপনার কাছাকাছি সেবা দেখতে GPS চালু করুন অথবা নিজের এলাকা নির্বাচন করুন।');
+      if (!cancelled) {
+        setUserCoords(null);
+        setGpsStatus(isCustomer
+          ? 'GPS পাওয়া যায়নি। কাছাকাছি সেবা দেখতে নিজের এলাকা নির্বাচন করুন।'
+          : 'কাছাকাছি সেবা দেখতে ব্রাউজারে এই সাইটের Location অনুমতি দিন।');
+      }
     };
+
     if (!navigator.geolocation) {
       void useSavedArea();
     } else {
-      setGpsStatus('আপনার কাছাকাছি সেবা খুঁজতে ডিভাইসের লোকেশন অনুমতি চাওয়া হচ্ছে...');
+      setGpsStatus('আপনার কাছাকাছি সেবা খুঁজতে ডিভাইসের লোকেশন নেওয়া হচ্ছে...');
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (cancelled) return;
           const { latitude, longitude, accuracy } = position.coords;
-          if (validPoint(latitude, longitude) && Number.isFinite(accuracy) && accuracy <= 1000) {
+          if (validPoint(latitude, longitude) && Number.isFinite(accuracy) && accuracy <= 10000) {
             setUserCoords({ lat: latitude, lng: longitude });
-            setGpsStatus(`বর্তমান অবস্থান থেকে কাছাকাছি সেবা দেখানো হচ্ছে (GPS নির্ভুলতা প্রায় ${Math.round(accuracy)} মিটার)।`);
+            setGpsStatus(`বর্তমান ডিভাইসের অবস্থান থেকে কাছাকাছি সেবা দেখানো হচ্ছে (নির্ভুলতা প্রায় ${Math.round(accuracy)} মিটার)।`);
           } else {
             void useSavedArea();
           }
         },
         () => { void useSavedArea(); },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }
       );
     }
     return () => { cancelled = true; };
-  }, [currentUser?.id]);
-
+  }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
     loadProviders();

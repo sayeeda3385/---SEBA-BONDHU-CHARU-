@@ -64,6 +64,7 @@ export function AdminDashboard({
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
   const [reviewsList, setReviewsList] = useState<(Review & { providerName?: string })[]>([]);
   const [providerCandidates, setProviderCandidates] = useState<ProviderCandidate[]>([]);
+  const [candidateSummary, setCandidateSummary] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, matchedExistingProfiles: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -148,6 +149,7 @@ export function AdminDashboard({
       setNoticesList(ntc.items);
       setReviewsList(rev.items);
       setProviderCandidates(candidates.items);
+      setCandidateSummary(candidates.summary || { total: candidates.items.length, pending: candidates.items.filter((x) => x.status === 'pending_review').length, approved: candidates.items.filter((x) => x.status === 'approved').length, rejected: candidates.items.filter((x) => x.status === 'rejected').length, matchedExistingProfiles: 0 });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
     }
@@ -1164,7 +1166,8 @@ export function AdminDashboard({
               <span className="px-2 py-1 rounded bg-amber-950/50 text-amber-200">অপেক্ষমাণ: {providerCandidates.filter((item) => item.status === "pending_review").length}</span>
               <span className="px-2 py-1 rounded bg-emerald-950/50 text-emerald-200">অনুমোদিত: {providerCandidates.filter((item) => item.status === "approved").length}</span>
               <span className="px-2 py-1 rounded bg-rose-950/50 text-rose-200">বাতিল: {providerCandidates.filter((item) => item.status === "rejected").length}</span>
-              <span className="px-2 py-1 rounded bg-[#081D16] text-[#C7DFD4]">সর্বমোট: {providerCandidates.length}</span>
+              <span className="px-2 py-1 rounded bg-[#081D16] text-[#C7DFD4]">সর্বমোট: {candidateSummary.total}</span>
+              <span className="px-2 py-1 rounded bg-violet-950/50 text-violet-200">বিদ্যমান প্রোফাইলে একই ফোন: {candidateSummary.matchedExistingProfiles}</span>
             </div>
             <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>

@@ -145,8 +145,21 @@ export function formatLocationResult(
     ? `${loc.nameEn} — ${typeLabel.en} · ${parentContextEn}`
     : `${loc.nameEn} — ${typeLabel.en}`;
 
+  const hasValidBangladeshCoordinates =
+    typeof loc.lat === 'number' && typeof loc.lng === 'number' &&
+    Number.isFinite(loc.lat) && Number.isFinite(loc.lng) &&
+    loc.lat >= 20.5 && loc.lat <= 26.8 &&
+    loc.lng >= 88 && loc.lng <= 93;
+
   return {
-    location: { ...loc, aliases: normalizeLocationAliases(loc.aliases) },
+    // Keep malformed legacy data out of map clients; missing coordinates are
+    // represented as null rather than 0,0 or a partial coordinate pair.
+    location: {
+      ...loc,
+      aliases: normalizeLocationAliases(loc.aliases),
+      lat: hasValidBangladeshCoordinates ? loc.lat : null,
+      lng: hasValidBangladeshCoordinates ? loc.lng : null,
+    },
     parentContextBn,
     parentContextEn,
     typeLabelBn: typeLabel.bn,

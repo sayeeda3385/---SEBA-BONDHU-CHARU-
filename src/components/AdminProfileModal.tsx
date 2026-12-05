@@ -1,4 +1,6 @@
-import { BadgeCheck, MapPin, Phone, Store, UserRound, X } from 'lucide-react';
+import { BadgeCheck, MapPin, Phone, Save, Store, UserRound, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
 import type { ProviderProfile, UserAccount, ServiceCategory } from '../lib/types';
 
 interface AdminProfileModalProps {
@@ -6,12 +8,52 @@ interface AdminProfileModalProps {
   provider: ProviderProfile | null;
   categories: ServiceCategory[];
   onClose: () => void;
+  onUserUpdated: (user: UserAccount) => void;
 }
 
 const valueOrDash = (value?: string | number | null) =>
   value === undefined || value === null || value === '' ? 'তথ্য দেওয়া হয়নি' : String(value);
 
-export function AdminProfileModal({ user, provider, categories, onClose }: AdminProfileModalProps) {
+export function AdminProfileModal({ user, provider, categories, onClose, onUserUpdated }: AdminProfileModalProps) {
+  const [editingUser, setEditingUser] = useState(false);
+  const [editName, setEditName] = useState(user?.fullName || '');
+  const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
+  const [editEmail, setEditEmail] = useState(user?.email || '');
+  const [savingUser, setSavingUser] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+
+  useEffect(() => {
+    setEditName(user?.fullName || '');
+    setEditPhone(user?.phoneNormalized || '');
+    setEditEmail(user?.email || '');
+    setEditingUser(false);
+    setSaveError('');
+    setSaveNotice('');
+  }, [user]);
+
+  async function saveUserProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    setSavingUser(true);
+    setSaveError('');
+    setSaveNotice('');
+    try {
+      const result = await api.adminUpdateUser(user.id, {
+        fullName: editName.trim(),
+        phone: editPhone.trim(),
+        email: editEmail.trim() || undefined,
+      });
+      onUserUpdated(result.user);
+      setEditingUser(false);
+      setSaveNotice('ব্যবহারকারীর প্রোফাইল আপডেট হয়েছে।');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'প্রোফাইল আপডেট করা যায়নি।');
+    } finally {
+      setSavingUser(false);
+    }
+  }
+
   if (!user && !provider) return null;
   const categoryNames = provider?.categoryIds
     .map((id) => categories.find((category) => category.id === id)?.nameBn)
@@ -46,6 +88,26 @@ export function AdminProfileModal({ user, provider, categories, onClose }: Admin
                 <div><p className="text-[11px] text-[#8BB3A3]">অ্যাকাউন্ট তৈরি</p><p>{user.createdAt ? new Date(user.createdAt).toLocaleString('bn-BD') : 'তথ্য নেই'}</p></div>
                 <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">User ID</p><p className="break-all font-mono text-xs">{user.id}</p></div>
               </div>
+              {editingUser && (
+                <form onSubmit={saveUserProfile} className="grid gap-3 border-t border-[#235643] pt-3">
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">পূর্ণ নাম
+                    <input required minLength={2} value={editName} onChange={(event) => setEditName(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">মোবাইল নম্বর
+                    <input required type="tel" value={editPhone} onChange={(event) => setEditPhone(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
+                    <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={savingUser} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingUser ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
+                    <button type="button" onClick={() => { setEditingUser(false); setSaveError(''); }} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button>
+                  </div>
+                </form>
+              )}
+              {saveNotice && <p role="status" className="text-xs text-emerald-300">{saveNotice}</p>}
+              {!editingUser && <button type="button" onClick={() => { setEditingUser(true); setSaveNotice(''); }} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">ব্যবহারকারীর তথ্য সম্পাদনা</button>}
             </section>
           )}
 

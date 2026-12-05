@@ -45,7 +45,7 @@ test('searchLocations separates Police Station (Thana) and Upazila and supports 
   const fatepurResults = searchLocations(SEED_LOCATIONS, 'ফতেপুর');
   assert.ok(fatepurResults.length >= 1, 'Expected Fatepur Union results');
   assert.ok(
-    fatepurResults.some((r) => r.location.type === 'union' && r.displayBn.includes('ইউনিয়ন') && r.displayBn.includes('হাটহাজারী')),
+    fatepurResults.some((r) => r.location.type === 'union' && r.displayBn.includes('ইউনিয়ন') && !r.displayBn.includes('হাটহাজারী') && r.parentContextBn.includes('হাটহাজারী')),
     'Fatepur must show as union under Hathazari Upazila'
   );
 
@@ -64,7 +64,9 @@ test('Patiya Upazila and Habilas Dwip Union are searchable in Bangla and English
   for (const result of [...habilasBangla, ...habilasEnglish]) {
     assert.equal(result.location.id, 'uni-habilasdwip');
     assert.equal(result.location.upazilaId, 'upz-patiya');
-    assert.ok(result.displayBn.includes('পটিয়া উপজেলা'));
+    assert.ok(result.displayBn.includes('ইউনিয়ন'));
+    assert.ok(!result.displayBn.includes('পটিয়া উপজেলা'));
+    assert.ok(result.parentContextBn.includes('পটিয়া উপজেলা'));
   }
   assert.ok(habilasBangla.length > 0);
   assert.ok(habilasEnglish.length > 0);

@@ -556,7 +556,7 @@ export function AdminDashboard({
   }
 
   function handleEditCategory(cat: ServiceCategory) {
-    setCategoryEditDraft({ ...cat, allowedServiceModes: [...cat.allowedServiceModes], customFields: [...(cat.customFields || [])] });
+    setCategoryEditDraft({ ...cat, allowedServiceModes: Array.isArray(cat.allowedServiceModes) ? [...cat.allowedServiceModes] : [], customFields: Array.isArray(cat.customFields) ? [...cat.customFields] : [] });
     setCategoryEditFieldsJson(JSON.stringify(cat.customFields || [], null, 2));
     setError('');
     setNotice('');
@@ -1408,7 +1408,7 @@ export function AdminDashboard({
                       <div className="text-[#8BB3A3]">{cat.nameEn}</div></div></div>
                     </td>
                     <td className="px-4 py-3 text-[#C7DFD4]">
-                      {cat.allowedServiceModes.join(', ')}
+                      {(Array.isArray(cat.allowedServiceModes) ? cat.allowedServiceModes : []).join(', ') || 'নির্ধারিত নয়'}
                       {cat.mandatoryServiceMode ? ` (বাধ্যতামূলক: ${cat.mandatoryServiceMode})` : ''}
                     </td>
                     <td className="px-4 py-3">

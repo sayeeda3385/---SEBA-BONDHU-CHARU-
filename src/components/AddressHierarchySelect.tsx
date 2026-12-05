@@ -35,17 +35,22 @@ export function AddressHierarchySelect({
   }, []);
 
   useEffect(() => {
-    if (!selectedLocation || !items.length) return;
+    if (!items.length) return;
+    if (!selectedLocation) {
+      setDivisionId(''); setDistrictId(''); setUpazilaId(''); setThanaId('');
+      setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId('');
+      return;
+    }
     const loc = selectedLocation.location;
-    setDivisionId((current) => loc.divisionId || (loc.type === 'division' ? loc.id : current));
-    setDistrictId((current) => loc.districtId || (loc.type === 'district' ? loc.id : current));
-    setUpazilaId((current) => loc.upazilaId || (loc.type === 'upazila' ? loc.id : current));
-    if (loc.type === 'police_station') setThanaId(loc.id);
-    if (loc.type === 'city_corporation') setCityCorporationId(loc.id);
-    if (loc.type === 'union') setUnionId(loc.id);
-    if (loc.type === 'municipality') setMunicipalityId(loc.id);
-    if (loc.type === 'ward') setWardId(loc.id);
-    if (loc.type === 'village') setVillageId(loc.id);
+    setDivisionId(loc.type === 'division' ? loc.id : loc.divisionId || '');
+    setDistrictId(loc.type === 'district' ? loc.id : loc.districtId || '');
+    setUpazilaId(loc.type === 'upazila' ? loc.id : loc.upazilaId || (loc.type === 'police_station' ? upazilaId : ''));
+    setThanaId(loc.type === 'police_station' ? loc.id : '');
+    setCityCorporationId(loc.type === 'city_corporation' ? loc.id : '');
+    setUnionId(loc.type === 'union' ? loc.id : '');
+    setMunicipalityId(loc.type === 'municipality' ? loc.id : '');
+    setWardId(loc.type === 'ward' ? loc.id : '');
+    setVillageId(loc.type === 'village' ? loc.id : '');
   }, [selectedLocation?.location.id, items.length]);
 
   const byType = (type: string, predicate: (item: LocationSearchResult) => boolean = () => true) =>
@@ -73,7 +78,7 @@ export function AddressHierarchySelect({
   return (
     <div className="space-y-2 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
       <label className="block text-xs font-semibold text-[#C7DFD4]">বিভাগ</label>
-      <select aria-label="বিভাগ" value={divisionId} onChange={(e) => { setDivisionId(e.target.value); setDistrictId(''); setUpazilaId(''); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(null); }} className={selectClass}>
+      <select aria-label="বিভাগ" value={divisionId} onChange={(e) => { setDivisionId(e.target.value); setDistrictId(''); setUpazilaId(''); setThanaId(''); setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু বিভাগের নাম নির্বাচন করুন</option>
         {divisions.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>
@@ -115,7 +120,7 @@ export function AddressHierarchySelect({
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">ওয়ার্ড</label>
-      <select aria-label="ওয়ার্ড" value={wardId} disabled={!cityCorporationId && !municipalityId && !unionId} onChange={(e) => { setWardId(e.target.value); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
+      <select aria-label="ওয়ার্ড" value={wardId} disabled={!cityCorporationId && !municipalityId && !unionId} onChange={(e) => { setWardId(e.target.value); setUnionId(''); setMunicipalityId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু নির্বাচিত এলাকার ওয়ার্ড</option>
         {wards.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>

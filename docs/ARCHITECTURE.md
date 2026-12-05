@@ -87,6 +87,15 @@ The GitHub Actions workflow named **Preview quality checks** runs TypeScript che
 - Changed the map to group shared stored coordinates instead of shifting pins around a centroid.
 - Blocked automatic community-profile claims based only on an unverified phone match; possible matches now require manual review.
 
+## Review queue counts are separate
+
+At the last Preview audit:
+
+- Provider profiles: 598 total — 107 verified, 398 unverified, 93 awaiting profile review.
+- Publicly discovered candidate records: 417 total — 398 approved, 19 still pending.
+
+The 417 candidate records are not 417 pending provider profiles. The Admin pending-review inbox reports the separate 93 provider profiles. The API reassigns pending reviews if their previous reviewer is no longer an active Admin/Super Admin.
+
 ## Known data-quality limitation
 
 The current provider dataset contains 559 area-level pins and 39 exact/profile-supplied pins. There are 55 shared-coordinate groups covering 547 profiles, with the largest group containing 101 profiles. Grouped map markers prevent false spatial separation, but area-level points are not exact shop entrances. Continue replacing them only with verified address/GPS evidence and retain provenance.

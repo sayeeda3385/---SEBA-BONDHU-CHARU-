@@ -32,18 +32,24 @@ export function ProviderCard({
         : 'বাসা ও দোকান উভয়ই';
 
   const initials = provider.displayName
-    .split(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0])
-    .join('');
+    .map((word) => word[0])
+    .join('') || 'সে';
 
   return (
     <article className={`bg-[#0D261D] border rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors ${isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-[#1B4636] hover:border-[#34D399]/60'}`}>
       <div className="space-y-3">
         {/* Top Row: Avatar + Name + Verified + Bookmark */}
         <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-[#143D2F] border border-[#24614B] text-[#6EE7B7] flex items-center justify-center text-sm font-bold shrink-0">
-            {initials || 'সে'}
+          <div
+            role="img"
+            aria-label={`${provider.displayName} প্রোফাইল প্রতীক`}
+            className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#1B5A43] to-[#102E23] border border-[#24614B] text-[#8AF0C7] flex items-center justify-center text-sm font-bold shrink-0 shadow-inner"
+          >
+            {initials}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">

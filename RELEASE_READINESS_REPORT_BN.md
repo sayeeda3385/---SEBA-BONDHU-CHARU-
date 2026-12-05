@@ -11,13 +11,13 @@
 
 ## Verified এবং Fixed
 
-- সর্বশেষ live Preview commit: `0a4dde4c49434b2b2b6ef6f4442f6d52230b6e09`।
-- Render deploy: `dep-dc9s4de7bikc7395nb8g`, status `live`।
+- সর্বশেষ live Preview commit: `c1f81b4bdfeb7df882b3d90bd945ddc3ad3ec27f`।
+- Render deploy: `dep-dc9s91c9v7es73f4es6g`, status `live`।
 - `npm run lint`: সফল।
-- `npm test -- --run`: **২৯/২৯ pass**। এর মধ্যে location hierarchy, GPS/address fallback, booking/quotation rules, review moderation, backup validation, AI context/fallback এবং নতুন crawler endpoint test রয়েছে।
+- `npm test -- --run`: **২৯/২৯ pass**। এর মধ্যে location hierarchy, GPS/address fallback, booking/quotation rules, review moderation, backup validation, AI context/fallback এবং crawler endpoint test রয়েছে।
 - `npm run build`: সফল। Vite chunk-size/config-loader warning আছে, কিন্তু build ব্যর্থ হয়নি।
 - `git diff --check`: সফল।
-- `/api/health`: HTTP 200 এবং `{"ok":true}`।
+- `/api/health`: HTTP 200 এবং `{"ok":true,"persistence":{"backend":"neon","revision":1092,"healthy":true}}`।
 - `/api/categories`, `/api/services`: HTTP 200 এবং বাস্তব database-backed result।
 - `/api/locations/search?q=পটিয়া` সঠিক URL encoding-এ HTTP 200; Patiya result পাওয়া গেছে। আগের HTTP 400টি deployed route bug নয়—ভুল/অসঠিক URL encoding-এর ফল ছিল।
 - `/robots.txt`: এখন `text/plain`; SPA `index.html` আর ফেরত দেয় না। `/api/` disallow এবং Preview sitemap URL আছে।

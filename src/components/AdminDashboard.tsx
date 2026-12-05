@@ -13,6 +13,7 @@ import type {
   NoticePriority,
   PasswordResetRequest,
   ProviderProfile,
+  ProviderCandidate,
   Review,
   ServiceCategory,
   ServiceCustomField,
@@ -47,6 +48,7 @@ export type AdminSection =
   | 'notices'
   | 'categories'
   | 'providers'
+  | 'provider-candidates'
   | 'reviewInbox'
   | 'reviews'
   | 'locations'
@@ -260,6 +262,7 @@ export function AdminDashboard({
   const [locations, setLocations] = useState<LocationSearchResult[]>([]);
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
   const [reviewsList, setReviewsList] = useState<(Review & { providerName?: string })[]>([]);
+  const [providerCandidates, setProviderCandidates] = useState<ProviderCandidate[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -463,7 +466,7 @@ export function AdminDashboard({
   async function loadAdminData() {
     void loadPendingReviewProviders();
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev] = await Promise.all([
+      const [ov, usr, locs, cmp, aud, ntc, rev, candidates] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
         api.getLocationsHierarchy(true),
@@ -471,6 +474,7 @@ export function AdminDashboard({
         api.adminAuditLogs(),
         api.getNotices(true),
         api.adminReviews(),
+        api.adminProviderCandidates(),
       ]);
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
@@ -481,6 +485,7 @@ export function AdminDashboard({
       setAuditLogs(aud.items);
       setNoticesList(ntc.items);
       setReviewsList(rev.items);
+      setProviderCandidates(candidates.items);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
     }
@@ -857,6 +862,7 @@ export function AdminDashboard({
     ['notices', 'নোটিশ বোর্ড', 'নোটিশ তৈরি, সম্পাদনা ও প্রকাশ', '◉'],
     ['categories', 'ক্যাটাগরি বিল্ডার', 'সেবা ক্যাটাগরি ও ছবি ব্যবস্থাপনা', '▤'],
     ['providers', 'কর্মী ও প্রতিষ্ঠান', 'প্রোফাইল, তথ্য ও যাচাই ব্যবস্থাপনা', '♙'],
+    ['provider-candidates', 'নতুন প্রতিষ্ঠান খোঁজ', 'বাইরের এলাকায় পাওয়া নতুন সেবা প্রতিষ্ঠান', '⌕'],
     ['reviewInbox', 'পেন্ডিং রিভিউ ইনবক্স', 'নতুন কর্মী ও প্রতিষ্ঠানের অনুমোদন', '✓'],
     ['reviews', 'রিভিউ মডারেশন', 'গ্রাহকের রেটিং ও মতামত', '☆'],
     ['locations', 'লোকেশন ব্যবস্থাপনা', 'বিভাগ থেকে গ্রাম পর্যন্ত লোকেশন', '⌖'],
@@ -2054,6 +2060,33 @@ export function AdminDashboard({
               <div className="text-xs text-[#C7DFD4]">পরিচিতি: {p.bioBn||'নেই'} · দক্ষতা: {(p.skills||[]).join(', ')||'উল্লেখ নেই'}</div>
               <label className="block text-xs text-[#9CC0B1]">রিভিউ দায়িত্ব বরাদ্দ<select value={p.reviewAssignedToUserId||''} onChange={e=>handleAssignProviderReviewer(p,e.target.value)} className="mt-1 w-full px-2 py-2 bg-[#0D261D] border border-[#235643] rounded-md text-white"><option value="">Unassigned</option>{users.filter(u=>u.accountStatus==='active'&&(u.role==='admin'||u.role==='super_admin')).map(u=><option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
               <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>handleEditProvider(p)} className="px-3 py-2 text-xs rounded-lg border border-sky-500/50 text-sky-200">তথ্য সম্পাদনা</button><button type="button" onClick={async()=>{try{await api.adminVerifyProvider(p.id,'verified');setNotice('অনুমোদন সম্পন্ন হয়েছে।');await loadPendingReviewProviders();await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'অনুমোদন ব্যর্থ');}}} disabled={Boolean(p.reviewAssignedToUserId && p.reviewAssignedToUserId !== currentUser.id && currentUser.role !== 'super_admin')} className="px-3 py-2 text-xs rounded-lg bg-[#6EE7B7] text-[#05241B] font-bold disabled:opacity-40 disabled:cursor-not-allowed">অনুমোদন</button><button type="button" onClick={async()=>{const reason=window.prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক)');if(reason===null)return;try{await api.adminVerifyProvider(p.id,'rejected',reason.trim());setNotice('রিভিউ বাতিল করা হয়েছে।');await loadPendingReviewProviders();await loadAdminData();onRefreshCatalog();}catch(err){setError(err instanceof Error?err.message:'বাতিল ব্যর্থ');}}} disabled={Boolean(p.reviewAssignedToUserId && p.reviewAssignedToUserId !== currentUser.id && currentUser.role !== 'super_admin')} className="px-3 py-2 text-xs rounded-lg border border-rose-500/50 text-rose-200 disabled:opacity-40 disabled:cursor-not-allowed">বাতিল / Reject</button></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {section === 'provider-candidates' && (
+        <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#F1F7F4]">নতুন প্রতিষ্ঠান ও সেবাদাতা যাচাই ({providerCandidates.length})</h3>
+            <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
+          </div>
+          <p className="text-xs text-[#9CC0B1]">পাবলিক ডিরেক্টরি থেকে পাওয়া তথ্য এখানে যাচাইয়ের জন্য রাখা হয়। মালিকানা নিশ্চিত না হওয়া পর্যন্ত এগুলো লাইভ প্রোভাইডার/ম্যাপে প্রকাশিত হবে না। অজানা GPS-কে শূন্য বা অনুমানভিত্তিক স্থানাঙ্কে রূপান্তর করা হয় না।</p>
+          {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.map((item) => (
+            <div key={item.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-sm text-[#F1F7F4]">{item.displayName}</div>
+                <span className={`text-[11px] font-semibold ${item.status === 'approved' ? 'text-emerald-300' : item.status === 'rejected' ? 'text-rose-300' : 'text-amber-300'}`}>{item.status === 'pending_review' ? 'যাচাই অপেক্ষমাণ' : item.status === 'approved' ? 'তথ্য যাচাই সম্পন্ন' : 'বাতিল'}</span>
+              </div>
+              <div className="text-xs text-[#C7DFD4]">{item.categoryLabel} · {item.address}</div>
+              <div className="text-xs text-[#9CC0B1]">ফোন: {item.phone || 'যাচাই প্রয়োজন'} · GPS: {item.coordinateAccuracy === 'gps' ? 'নির্ভুল GPS' : item.coordinateAccuracy === 'area' ? 'এলাকাভিত্তিক' : 'এখনো নিশ্চিত নয়'}</div>
+              <div className="text-xs text-[#9CC0B1]">তথ্যসূত্র: {item.source} · {item.notes}</div>
+              {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-300 underline break-all">তথ্যসূত্র খুলুন</a>}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('তথ্য যাচাই সম্পন্ন হিসেবে চিহ্নিত হয়েছে। মালিকের অ্যাকাউন্ট/প্রোফাইল আলাদাভাবে যুক্ত করতে হবে।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">তথ্য যাচাই সম্পন্ন</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-rose-500/40 text-rose-200">বাতিল</button>
+              </div>
             </div>
           ))}
         </div>

@@ -67,6 +67,35 @@ export function normalizeBangladeshLocationRecord(location: BangladeshLocation):
   };
 }
 
+export function normalizeBangladeshLocationHierarchy(locations: BangladeshLocation[]): {
+  locations: BangladeshLocation[];
+  reparentedUnionCount: number;
+} {
+  const normalized = locations.map(normalizeBangladeshLocationRecord);
+  const byId = new Map(normalized.map((location) => [location.id, location]));
+  let reparentedUnionCount = 0;
+
+  // A small legacy import batch placed some unions beneath same-named police
+  // stations. When the station carries a valid parent upazila reference, restore
+  // the union-to-upazila relationship without changing any permanent IDs.
+  for (const location of normalized) {
+    if (location.type !== 'union' || !location.parentId) continue;
+    const parent = byId.get(location.parentId);
+    if (parent?.type !== 'police_station' || !parent.upazilaId) continue;
+    const upazila = byId.get(parent.upazilaId);
+    if (upazila?.type !== 'upazila' || !upazila.districtId ||
+        upazila.districtId !== location.districtId) continue;
+
+    location.parentId = upazila.id;
+    location.divisionId = upazila.divisionId;
+    location.districtId = upazila.districtId;
+    location.upazilaId = upazila.id;
+    reparentedUnionCount += 1;
+  }
+
+  return { locations: normalized, reparentedUnionCount };
+}
+
 export interface PhoneNormalizationResult {
   valid: boolean;
   normalized: string | null;

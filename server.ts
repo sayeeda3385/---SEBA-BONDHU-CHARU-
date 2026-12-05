@@ -34,6 +34,7 @@ import type {
   UserRole,
 } from './src/lib/types';
 import { runGroundedAiAssistant } from './src/server/gemini';
+import { validateDatabaseBackupEnvelope } from './src/server/backupValidation';
 import {
   appendAuditLog,
   checkLoginRateLimit,
@@ -2030,8 +2031,9 @@ export function createApp() {
   app.post('/api/admin/backups/restore', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser!.role !== 'super_admin') return res.status(403).json({ error:'Backup restore কেবল Super Admin করতে পারবেন।' });
     if (req.body?.confirmation !== 'RESTORE SEBA PREVIEW') return res.status(400).json({ error:'নিরাপত্তার জন্য RESTORE SEBA PREVIEW লিখে নিশ্চিত করুন।' });
-    const incoming = req.body?.backup?.state as DatabaseState | undefined;
-    if (!incoming || !Array.isArray(incoming.users) || !Array.isArray(incoming.locations) || !Array.isArray(incoming.providers) || !Array.isArray(incoming.bookings) || !Array.isArray(incoming.sessions) || !incoming.systemConfig) return res.status(400).json({ error:'Backup file-এর কাঠামো সঠিক নয়।' });
+    const backupEnvelope = req.body?.backup;
+    if (!validateDatabaseBackupEnvelope(backupEnvelope)) return res.status(400).json({ error:'Backup file-এর কাঠামো বা ডেটা সঠিক নয়।' });
+    const incoming = backupEnvelope.state;
     if (incoming.users.length > 100000 || incoming.providers.length > 100000 || incoming.bookings.length > 500000 || incoming.locations.length > 100000) return res.status(413).json({ error:'Backup file-এর রেকর্ড সীমা অতিক্রম করেছে।' });
     await backupCurrentDatabaseState('pre-restore-automatic-safety-backup');
     replaceDatabaseState(incoming);
@@ -2221,13 +2223,24 @@ export function createApp() {
 
   // Super Admin: create another Admin/Creator account or change user role
   app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res) => {
-    const {fullName,phone,password,role}=req.body||{};
-    if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
-    const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
-    if(!password||String(password).length<6)return res.status(400).json({error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।'});
-    const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
-    const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
-    const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
+    const { fullName, phone, phoneNumbers, password, role } = req.body || {};
+    if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error:'নাম লিখুন।' });
+    const pn = normalizeBdPhone(String(phone || ''));
+    if (!pn.valid || !pn.normalized) return res.status(400).json({ error:pn.error });
+    if (!password || String(password).length < 6) return res.status(400).json({ error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।' });
+    const allowed = ['customer', 'provider', 'shop_owner'];
+    if (!allowed.includes(role)) return res.status(403).json({ error:'Admin এই role তৈরি করতে পারবেন না।' });
+    const normalizedPhoneNumbers: string[] = [];
+    for (const rawPhone of [pn.normalized, ...(Array.isArray(phoneNumbers) ? phoneNumbers : [])]) {
+      const normalized = normalizeBdPhone(String(rawPhone || ''));
+      if (!normalized.valid || !normalized.normalized) return res.status(400).json({ error:normalized.error || 'অতিরিক্ত মোবাইল নম্বর সঠিক নয়।' });
+      if (!normalizedPhoneNumbers.includes(normalized.normalized)) normalizedPhoneNumbers.push(normalized.normalized);
+      if (normalizedPhoneNumbers.length >= 5) break;
+    }
+    const db = getDb();
+    if (db.users.some((u) => u.phoneNormalized === pn.normalized)) return res.status(409).json({ error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।' });
+    const now = new Date().toISOString();
+    const user = { id:`usr-${crypto.randomUUID().slice(0,8)}`, fullName:String(fullName).trim(), phoneNormalized:pn.normalized, phoneNumbers:normalizedPhoneNumbers, passwordHash:hashPassword(String(password)), role:role as UserRole, phoneVerificationStatus:'unverified' as const, accountStatus:'active' as const, locationId:null, mustChangePassword:true, createdAt:now, updatedAt:now };
     db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
     res.status(201).json({user:sanitizeUser(user)});
   });

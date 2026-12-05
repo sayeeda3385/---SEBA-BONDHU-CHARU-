@@ -332,7 +332,7 @@ export function createApp() {
 
     db.users.push(userRecord);
 
-    // If registering as provider/shop_owner, first claim a previously community-added profile by normalized phone.
+    // Detect possible unclaimed profile matches, but never attach them without ownership verification.
     if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
       const expectedEntityKind = requestedRole === 'shop_owner' ? 'shop' : 'worker';
       const unclaimedMatch = db.providers.find((p) => p.phoneNormalized === userRecord.phoneNormalized && p.entityKind === expectedEntityKind && (!p.userId || p.userId === 'community-unclaimed') && p.verificationStatus !== 'suspended');
@@ -350,7 +350,7 @@ export function createApp() {
         });
       }
       {
-      const loc = [      const loc = [
+      const loc = [
         userRecord.locationId, userRecord.wardId, userRecord.unionOrAreaId,
         userRecord.municipalityId, userRecord.cityCorporationId,
         userRecord.policeStationId, userRecord.upazilaId, userRecord.districtId, userRecord.divisionId,

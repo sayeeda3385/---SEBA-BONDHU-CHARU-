@@ -384,6 +384,83 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 <AddressHierarchySelect selectedLocation={addressLocation} onSelectLocation={setAddressLocation} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="reg-pw" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                  পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+                </label>
+                <input
+                  id="reg-pw"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-pw2" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                  পাসওয়ার্ড নিশ্চিত করুন
+                </label>
+                <input
+                  id="reg-pw2"
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[#9CC0B1] pt-1">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="rounded border-[#235643] accent-emerald-400"
+              />
+              <span>আমি সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা মেনে নিচ্ছি।</span>
+            </label>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 px-4 text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors flex items-center justify-center gap-2"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{loading ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'অ্যাকাউন্ট তৈরি করুন'}</span>
+            </button>
+          </form>
+        )}
+
+        {mode === 'creator' && (
+          <div className="space-y-4">
+            <div className="p-3 bg-[#9A3D12]/20 border border-[#C25A27]/50 rounded-xl text-xs text-amber-200 flex items-start gap-2">
+              <Shield className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <span>
+                {creatorStatus?.requiresSetupCode
+                  ? 'নতুন অ্যাডমিন / ক্রিয়েটর (Super Admin) অ্যাকাউন্ট তৈরি করতে আপনার তথ্য ও ADMIN_SETUP_CODE লিখুন।'
+                  : creatorStatus?.canClaimInitialCreator
+                    ? 'প্রথমবার ক্রিয়েটর / Super Admin অ্যাকাউন্ট তৈরি করুন — এই ফর্ম একবার ব্যবহারের পর স্বয়ংক্রিয়ভাবে লক হয়ে যাবে।'
+                    : 'প্রাথমিক ক্রিয়েটর অ্যাকাউন্ট ইতোমধ্যে তৈরি হয়েছে। নিচ থেকে Super Admin লগইন করুন অথবা অ্যাডমিন প্যানেল থেকে নতুন অ্যাডমিন যুক্ত করুন।'}
+              </span>
+            </div>
+
+            {creatorFormOpen ? (
+              <form onSubmit={handleCreateCreator} className="space-y-3">
+                <div>
+                  <label htmlFor="cr-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
+                    ক্রিয়েটর / অ্যাডমিনের নাম *
+                  </label>
+                  <input
+                    id="cr-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="আপনার পূর্ণ নাম"
+                    className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="cr-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                       মোবাইল নম্বর *

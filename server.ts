@@ -2106,6 +2106,15 @@ export function createApp() {
     res.json(analytics);
   });
 
+  app.get('/api/admin/providers/catalog', requireAdmin, (_req, res) => {
+    const db = getDb();
+    const items = db.providers.slice().sort((a, b) =>
+      String(a.displayName || '').localeCompare(String(b.displayName || ''), 'bn')
+    );
+    res.json({ items, total: items.length, workers: items.filter((p) => p.entityKind === 'worker').length,
+      shops: items.filter((p) => p.entityKind === 'shop').length });
+  });
+
   app.get('/api/admin/users', requireAdmin, (_req, res) => {
     const db = getDb();
     res.json({

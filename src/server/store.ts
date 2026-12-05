@@ -235,23 +235,26 @@ export async function initializePersistentStore(): Promise<void> {
       await flushPersistentStore();
       console.log(`Added ${missingSeedCategories.length} new built-in service categories to PostgreSQL.`);
     }
-    // Additive candidate inbox migration: never modifies existing provider/category records.
-    let candidateStateChanged = false;
-    if (!Array.isArray(cachedState.providerCandidates)) {
-      cachedState.providerCandidates = [];
-      candidateStateChanged = true;
-    }
-    const knownCandidateIds = new Set(cachedState.providerCandidates.map((item) => item.id));
-    for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
-      if (!knownCandidateIds.has(candidate.id)) {
-        cachedState.providerCandidates.push(structuredClone(candidate));
+    if (!isProductionCleanMode()) {
+      // Additive candidate inbox migration: never modifies existing provider/category records.
+      let candidateStateChanged = false;
+      if (!Array.isArray(cachedState.providerCandidates)) {
+        cachedState.providerCandidates = [];
         candidateStateChanged = true;
       }
-    }
-    if (candidateStateChanged) {
-      persistDb();
-      await flushPersistentStore();
-      console.log('Added new local provider candidates to the admin review inbox.');
+      const knownCandidateIds = new Set(cachedState.providerCandidates.map((item) => item.id));
+      for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
+        if (!knownCandidateIds.has(candidate.id)) {
+          cachedState.providerCandidates.push(structuredClone(candidate));
+          candidateStateChanged = true;
+        }
+      }
+      if (candidateStateChanged) {
+        persistDb();
+        await flushPersistentStore();
+        console.log('Added new local provider candidates to the admin review inbox.');
+      }
+  
     }
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 

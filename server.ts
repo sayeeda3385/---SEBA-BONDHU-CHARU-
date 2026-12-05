@@ -253,7 +253,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
-  app.post('/api/auth/register', async (req, res) => {
+  app.post('/api/auth/register', requireRequestBudget('auth-register', 10, 10 * 60 * 1000), async (req, res) => {
     const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {

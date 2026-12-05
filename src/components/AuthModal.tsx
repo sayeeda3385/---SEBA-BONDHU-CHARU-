@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, setAuthSessionTokens } from '../lib/api';
 import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
 import { PhonebookContactButton } from './PhonebookContactButton';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
 
@@ -22,12 +23,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [fullName, setFullName] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [role, setRole] = useState<UserRole>('customer');
-  const [addressOptions, setAddressOptions] = useState<LocationSearchResult[]>([]);
-  const [addressDivision, setAddressDivision] = useState('');
-  const [addressDistrict, setAddressDistrict] = useState('');
-  const [addressSubdistrict, setAddressSubdistrict] = useState('');
-  const [addressUnionWard, setAddressUnionWard] = useState('');
-  const [addressVillage, setAddressVillage] = useState('');
+  const [addressLocation, setAddressLocation] = useState<LocationSearchResult | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
@@ -51,10 +47,6 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         .catch(() => {});
     }
   }, [open, initialMode]);
-
-  useEffect(() => {
-    if (open && mode === 'register') api.getLocationsHierarchy().then((res) => setAddressOptions(res.items)).catch(() => setAddressOptions([]));
-  }, [open, mode]);
 
   if (!open) return null;
 
@@ -108,7 +100,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         password,
         confirmPassword,
         role,
-        locationId: addressVillage || addressUnionWard || addressSubdistrict || addressDistrict || addressDivision || null,
+        locationId: addressLocation?.location.id || null,
         acceptedTerms,
       });
       setAuthSessionTokens({
@@ -387,103 +379,11 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
-            <div className="space-y-2 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">আপনার ঠিকানা (ধাপে ধাপে নির্বাচন)</span>
-              <select value={addressDivision} onChange={(e) => {setAddressDivision(e.target.value);setAddressDistrict('');setAddressSubdistrict('');setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]">
-                <option value="">বিভাগ নির্বাচন করুন</option>{addressOptions.filter(x=>x.location.type==='division').map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
-              </select>
-              <select value={addressDistrict} disabled={!addressDivision} onChange={(e)=>{setAddressDistrict(e.target.value);setAddressSubdistrict('');setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
-                <option value="">জেলা নির্বাচন করুন</option>{addressOptions.filter(x=>x.location.type==='district'&&x.location.divisionId===addressDivision).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
-              </select>
-              <select value={addressSubdistrict} disabled={!addressDistrict} onChange={(e)=>{setAddressSubdistrict(e.target.value);setAddressUnionWard('');setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
-                <option value="">উপজেলা / থানা / সিটি কর্পোরেশন নির্বাচন করুন</option>{addressOptions.filter(x=>['upazila','police_station','city_corporation'].includes(x.location.type)&&(x.location.districtId===addressDistrict||x.location.parentId===addressDistrict)).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn} ({x.typeLabelBn})</option>)}
-              </select>
-              <select value={addressUnionWard} disabled={!addressSubdistrict} onChange={(e)=>{setAddressUnionWard(e.target.value);setAddressVillage('');}} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
-                <option value="">ইউনিয়ন / পৌরসভা / ওয়ার্ড নির্বাচন করুন</option>{addressOptions.filter(x=>['union','municipality','ward'].includes(x.location.type)&&(x.location.parentId===addressSubdistrict||x.location.upazilaId===addressSubdistrict)).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn} ({x.typeLabelBn})</option>)}
-              </select>
-              <select value={addressVillage} disabled={!addressUnionWard} onChange={(e)=>setAddressVillage(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] disabled:opacity-50">
-                <option value="">গ্রাম নির্বাচন করুন (ঐচ্ছিক)</option>{addressOptions.filter(x=>x.location.type==='village'&&x.location.parentId===addressUnionWard).map(x=><option key={x.location.id} value={x.location.id}>{x.location.nameBn}</option>)}
-              </select>
-              <p className="text-[11px] text-[#9CC0B1]">ঠিকানা ঐচ্ছিক; যতটুকু জানা আছে নির্বাচন করুন। উপরিভাগ পরিবর্তন করলে নিচের নির্বাচন মুছে যাবে।</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="reg-pw" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                  পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
-                </label>
-                <input
-                  id="reg-pw"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"
-                />
+            <div>
+                <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">আপনার ঠিকানা (ধাপে ধাপে নির্বাচন)</span>
+                <AddressHierarchySelect selectedLocation={addressLocation} onSelectLocation={setAddressLocation} />
               </div>
-              <div>
-                <label htmlFor="reg-pw2" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                  পাসওয়ার্ড নিশ্চিত করুন
-                </label>
-                <input
-                  id="reg-pw2"
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"
-                />
-              </div>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-[#9CC0B1] pt-1">
-              <input
-                type="checkbox"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="rounded border-[#235643] accent-emerald-400"
-              />
-              <span>আমি সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা মেনে নিচ্ছি।</span>
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors flex items-center justify-center gap-2"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>{loading ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'অ্যাকাউন্ট তৈরি করুন'}</span>
-            </button>
-          </form>
-        )}
-
-        {mode === 'creator' && (
-          <div className="space-y-4">
-            <div className="p-3 bg-[#9A3D12]/20 border border-[#C25A27]/50 rounded-xl text-xs text-amber-200 flex items-start gap-2">
-              <Shield className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-              <span>
-                {creatorStatus?.requiresSetupCode
-                  ? 'নতুন অ্যাডমিন / ক্রিয়েটর (Super Admin) অ্যাকাউন্ট তৈরি করতে আপনার তথ্য ও ADMIN_SETUP_CODE লিখুন।'
-                  : creatorStatus?.canClaimInitialCreator
-                    ? 'প্রথমবার ক্রিয়েটর / Super Admin অ্যাকাউন্ট তৈরি করুন — এই ফর্ম একবার ব্যবহারের পর স্বয়ংক্রিয়ভাবে লক হয়ে যাবে।'
-                    : 'প্রাথমিক ক্রিয়েটর অ্যাকাউন্ট ইতোমধ্যে তৈরি হয়েছে। নিচ থেকে Super Admin লগইন করুন অথবা অ্যাডমিন প্যানেল থেকে নতুন অ্যাডমিন যুক্ত করুন।'}
-              </span>
-            </div>
-
-            {creatorFormOpen ? (
-              <form onSubmit={handleCreateCreator} className="space-y-3">
-                <div>
-                  <label htmlFor="cr-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                    ক্রিয়েটর / অ্যাডমিনের নাম *
-                  </label>
-                  <input
-                    id="cr-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="আপনার পূর্ণ নাম"
-                    className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="cr-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                       মোবাইল নম্বর *

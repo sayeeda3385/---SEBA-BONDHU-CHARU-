@@ -98,6 +98,7 @@ function MarketplaceApp() {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState('');
   const [nearbyAreas, setNearbyAreas] = useState<{ item: LocationSearchResult; distanceKm: number }[]>([]);
+  const [nearbyAreasLoading, setNearbyAreasLoading] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
@@ -297,6 +298,7 @@ function MarketplaceApp() {
   }
 
   async function loadNearbyAreas(lat: number, lng: number) {
+    setNearbyAreasLoading(true);
     try {
       const res = await api.getLocationsHierarchy();
       // Post offices are postal references, not service-area locations.
@@ -349,30 +351,44 @@ function MarketplaceApp() {
       }
     } catch {
       setNearbyAreas([]);
+      setGpsStatus('কাছের এলাকার তালিকা আনতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    } finally {
+      setNearbyAreasLoading(false);
     }
   }
 
   function handleRequestGps() {
-    if (!navigator.geolocation) {
-      setGpsStatus('ব্রাউজারে GPS সমর্থন নেই — ম্যানুয়াল এলাকা নির্বাচন সক্রিয় আছে।');
+    // Reuse the already-known GPS fix first; do not make the customer wait for
+    // a fresh high-accuracy satellite fix every time this button is tapped.
+    if (userCoords) {
+      setGpsStatus('আপনার বর্তমান GPS অবস্থান ব্যবহার করে কাছের এলাকা ও সেবা হালনাগাদ করা হচ্ছে…');
+      void loadNearbyAreas(userCoords.lat, userCoords.lng);
+      void loadProviders();
       return;
     }
-    setGpsStatus('লোকেশন যাচাই হচ্ছে...');
+    if (!navigator.geolocation) {
+      setGpsStatus('এই ব্রাউজারে GPS সমর্থন নেই — এলাকা হাতে নির্বাচন করুন।');
+      return;
+    }
+    setGpsStatus('আপনার চালু GPS-এর সর্বশেষ অবস্থান নেওয়া হচ্ছে…');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (!Number.isFinite(pos.coords.accuracy) || pos.coords.accuracy > 1000) {
-          setUserCoords(null);
-          setGpsStatus(`GPS সিগন্যাল যথেষ্ট নির্ভুল নয় (প্রায় ${Math.round(pos.coords.accuracy)} মিটার)। আরও ভালো GPS সিগন্যাল পেলে আবার চেষ্টা করুন।`);
+        const { latitude, longitude, accuracy } = pos.coords;
+        if (!Number.isFinite(accuracy) || accuracy > 1500 ||
+          latitude < 20.5 || latitude > 26.8 || longitude < 88 || longitude > 93) {
+          setGpsStatus(`GPS অবস্থান যথেষ্ট নির্ভুল নয় (প্রায় ${Math.round(accuracy)} মিটার)। আপনার এলাকা নির্বাচন করুন।`);
           return;
         }
-        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setGpsStatus(`GPS অবস্থান পাওয়া গেছে (নির্ভুলতা প্রায় ${Math.round(pos.coords.accuracy)} মিটার)। এলাকার দূরত্ব সরলরেখায় আনুমানিক দেখানো হবে।`);
+        const point = { lat: latitude, lng: longitude };
+        setUserCoords(point);
+        setGpsStatus(`GPS পাওয়া গেছে (প্রায় ${Math.round(accuracy)} মিটার নির্ভুলতা)। কাছের সেবা খোঁজা হচ্ছে…`);
+        void loadNearbyAreas(latitude, longitude);
+        void loadProviders();
       },
       () => {
-        setUserCoords(null);
-        setGpsStatus('GPS অনুমতি পাওয়া যায়নি — ম্যানুয়াল নির্বাচিত ঠিকানা অনুযায়ী Provider-এর অবস্থান দেখানো হবে।');
+        setGpsStatus('GPS অবস্থান পাওয়া যায়নি। আপনার প্রোফাইলের এলাকা বা হাতে নির্বাচিত এলাকা দিয়ে সেবা দেখুন।');
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 }
     );
   }
 
@@ -562,10 +578,11 @@ function MarketplaceApp() {
                   <button
                     type="button"
                     onClick={handleRequestGps}
-                    className="px-2.5 py-1 rounded-lg border border-[#26785F] text-[#B7F2DD] hover:bg-[#133A2C] inline-flex items-center gap-1"
+                    disabled={nearbyAreasLoading}
+                    className="px-2.5 py-1 rounded-lg border border-[#26785F] text-[#B7F2DD] hover:bg-[#133A2C] disabled:opacity-60 inline-flex items-center gap-1"
                   >
-                    <MapIcon className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'আমার কাছাকাছি এলাকা' : 'Use my location'}
+                    <MapIcon className={`w-3.5 h-3.5 ${nearbyAreasLoading ? 'animate-pulse' : ''}`} />
+                    {nearbyAreasLoading ? 'এলাকা হালনাগাদ হচ্ছে…' : (lang === 'bn' ? 'আমার কাছাকাছি এলাকা' : 'Use my location')}
                   </button>
                 </div>
 
@@ -590,6 +607,11 @@ function MarketplaceApp() {
                   </button>
                 </div>
               </div>
+              {gpsStatus && (
+                <p role="status" aria-live="polite" className="text-xs text-[#9CC0B1] px-1">
+                  {gpsStatus}
+                </p>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <div className="md:col-span-5 relative">

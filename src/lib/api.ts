@@ -469,7 +469,7 @@ export const api = {
       body: JSON.stringify({ accountStatus }),
     }),
 
-  adminUpdateUser: (userId: string, body: {fullName:string;phone:string;phoneNumbers?:string[];email?:string;locationId?:string|null;divisionId?:string|null;districtId?:string|null;upazilaId?:string|null;policeStationId?:string|null;policeStationName?:string;municipalityId?:string|null;cityCorporationId?:string|null;unionOrAreaId?:string|null;wardId?:string|null;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;postOfficeName?:string;postOfficeCode?:string;detailedAddress?:string;mapLat?:number|null;mapLng?:number|null}) =>
+  adminUpdateUser: (userId: string, body: {fullName:string;phone:string;phoneNumbers?:string[];email?:string;locationId?:string|null;divisionId?:string|null;districtId?:string|null;upazilaId?:string|null;policeStationId?:string|null;policeStationName?:string;municipalityId?:string|null;cityCorporationId?:string|null;unionOrAreaId?:string|null;wardId?:string|null;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;postOfficeName?:string;postOfficeCode?:string;detailedAddress?:string;profileImageUrl?:string;mapLat?:number|null;mapLng?:number|null}) =>
     requestJson<{user:UserAccount}>(`/api/admin/users/${userId}`,{method:'PATCH',body:JSON.stringify(body)}),
 
   adminArchiveUser: (userId:string, archived:boolean) =>
@@ -562,8 +562,12 @@ export const api = {
     type: string;
     nameBn: string;
     nameEn: string;
-    parentId?: string;
-    aliases?: string;
+    parentId?: string|null;
+    aliases?: string|string[];
+    code?: string;
+    lat?: number|null;
+    lng?: number|null;
+    status?: 'active'|'inactive';
   }) =>
     requestJson<{ location: BangladeshLocation }>('/api/admin/locations', {
       method: 'POST',

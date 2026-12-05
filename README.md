@@ -6,9 +6,11 @@
 > Android-first Local Service Marketplace  
 > Project Version: 1.0  
 > Requirements Version: Master Requirements v1.0  
-> Project Status: Planning / Development Preparation
+> Project Status: Preview deployed; ongoing quality assurance and maintenance. Production release is not approved.
 
 ---
+
+**Developer guide:** [Architecture & Operations](docs/ARCHITECTURE.md) — canonical Preview branch, Render/Neon data flow, location rules, authentication safeguards and verification workflow.
 
 ## ১. প্রকল্প পরিচিতি (Project Overview)
 

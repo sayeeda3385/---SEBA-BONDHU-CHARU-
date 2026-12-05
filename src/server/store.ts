@@ -257,7 +257,7 @@ export async function initializePersistentStore(): Promise<void> {
     if (!Array.isArray(cachedState.categories)) cachedState.categories = [];
     let discoveryMigrationChanged = false;
     const knownCategoryIds = new Set(cachedState.categories.map((category) => category.id));
-    for (const category of SEED_CATEGORIES) {
+    for (const category of SEED_CATEGORIES.filter((item) => ['cat-internet', 'cat-events'].includes(item.id))) {
       if (!knownCategoryIds.has(category.id)) {
         cachedState.categories.push(structuredClone(category));
         discoveryMigrationChanged = true;

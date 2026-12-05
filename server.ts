@@ -1889,7 +1889,19 @@ export function createApp() {
   app.get('/api/admin/provider-candidates', requireAdmin, (_req, res) => {
     const db = getDb();
     const items = Array.isArray(db.providerCandidates) ? db.providerCandidates : [];
-    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || a.displayName.localeCompare(b.displayName)) });
+    const summary = {
+      total: items.length,
+      pending: items.filter((item) => item.status === 'pending_review').length,
+      approved: items.filter((item) => item.status === 'approved').length,
+      rejected: items.filter((item) => item.status === 'rejected').length,
+      matchedExistingProfiles: items.filter((item) => {
+        const phone = String(item.phone || '').replace(/\\D/g, '').replace(/^880/, '0');
+        return phone.length >= 10 && db.providers.some((provider) =>
+          String(provider.phoneNormalized || '').replace(/\\D/g, '').replace(/^880/, '0') === phone
+        );
+      }).length,
+    };
+    res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || a.displayName.localeCompare(b.displayName)), summary });
   });
 
   app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {

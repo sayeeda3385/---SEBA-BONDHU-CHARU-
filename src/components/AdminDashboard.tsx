@@ -21,6 +21,7 @@ import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { AdminProfileModal } from './AdminProfileModal';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
 
 export type AdminSection =
   | 'overview'
@@ -85,11 +86,7 @@ export function AdminDashboard({
   const [wrkPhone, setWrkPhone] = useState('');
   const [wrkMode, setWrkMode] = useState<ServiceLocationType>('both');
   const [wrkCatId, setWrkCatId] = useState(categories[0]?.id || 'cat-electric');
-  const [wrkDivisionId, setWrkDivisionId] = useState('');
-  const [wrkDistrictId, setWrkDistrictId] = useState('');
-  const [wrkSubDistrictId, setWrkSubDistrictId] = useState('');
-  const [wrkUnionWardId, setWrkUnionWardId] = useState('');
-  const [wrkVillageId, setWrkVillageId] = useState('');
+  const [wrkLocation, setWrkLocation] = useState<LocationSearchResult | null>(null);
   const [wrkRate, setWrkRate] = useState('500');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
@@ -261,8 +258,8 @@ export function AdminDashboard({
     e.preventDefault();
     setError('');
     setNotice('');
-    if (!wrkDivisionId || !wrkDistrictId || !wrkSubDistrictId) {
-      setError('বিভাগ, জেলা এবং থানা/উপজেলা/সিটি কর্পোরেশন নির্বাচন করুন।');
+    if (!wrkLocation) {
+      setError('বিভাগ থেকে অন্তত একটি নির্দিষ্ট ঠিকানা নির্বাচন করুন।');
       return;
     }
     try {
@@ -272,7 +269,7 @@ export function AdminDashboard({
         phone: wrkPhone,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
-        locationId: wrkVillageId || wrkUnionWardId || wrkSubDistrictId,
+        locationId: wrkLocation.location.id,
         addressBn: wrkAddr || 'বাংলাদেশ',
         baseRate: Number(wrkRate) || 400,
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 100,
@@ -281,6 +278,7 @@ export function AdminDashboard({
       setWrkName('');
       setWrkPhone('');
       setWrkAddr('');
+      setWrkLocation(null);
       setNotice(
         res.deduplicated
           ? 'বিদ্যমান মোবাইল নম্বরের সাথে নতুন প্রোফাইল যুক্ত (Deduplicate) হয়েছে!'
@@ -691,29 +689,9 @@ export function AdminDashboard({
               <option value="home">শুধু Home Service</option>
               <option value="shop">শুধু Shop Service</option>
             </select>
-            <div className="space-y-2 rounded-xl border border-[#235643] p-3">
-              <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন (ধাপে ধাপে)</div>
-              <select required value={wrkDivisionId} onChange={(e) => { setWrkDivisionId(e.target.value); setWrkDistrictId(''); setWrkSubDistrictId(''); setWrkUnionWardId(''); setWrkVillageId(''); }} className={inputClass}>
-                <option value="">বিভাগ নির্বাচন করুন *</option>
-                {locations.filter((l) => l.location.type === 'division' && l.location.status === 'active').map((l) => <option key={l.location.id} value={l.location.id}>{l.location.nameBn}</option>)}
-              </select>
-              <select required disabled={!wrkDivisionId} value={wrkDistrictId} onChange={(e) => { setWrkDistrictId(e.target.value); setWrkSubDistrictId(''); setWrkUnionWardId(''); setWrkVillageId(''); }} className={inputClass}>
-                <option value="">{wrkDivisionId ? 'জেলা নির্বাচন করুন *' : 'আগে বিভাগ নির্বাচন করুন'}</option>
-                {locations.filter((l) => l.location.type === 'district' && l.location.divisionId === wrkDivisionId && l.location.status === 'active').map((l) => <option key={l.location.id} value={l.location.id}>{l.location.nameBn}</option>)}
-              </select>
-              <select required disabled={!wrkDistrictId} value={wrkSubDistrictId} onChange={(e) => { setWrkSubDistrictId(e.target.value); setWrkUnionWardId(''); setWrkVillageId(''); }} className={inputClass}>
-                <option value="">{wrkDistrictId ? 'থানা / উপজেলা / সিটি কর্পোরেশন নির্বাচন করুন *' : 'আগে জেলা নির্বাচন করুন'}</option>
-                {locations.filter((l) => ['upazila','police_station','city_corporation'].includes(l.location.type) && (l.location.districtId === wrkDistrictId || l.location.parentId === wrkDistrictId) && l.location.status === 'active').map((l) => <option key={l.location.id} value={l.location.id}>{l.location.nameBn} ({l.typeLabelBn})</option>)}
-              </select>
-              <select disabled={!wrkSubDistrictId} value={wrkUnionWardId} onChange={(e) => { setWrkUnionWardId(e.target.value); setWrkVillageId(''); }} className={inputClass}>
-                <option value="">{wrkSubDistrictId ? 'ইউনিয়ন / ওয়ার্ড (ঐচ্ছিক)' : 'আগে থানা/উপজেলা নির্বাচন করুন'}</option>
-                {locations.filter((l) => ['union','municipality','ward'].includes(l.location.type) && (l.location.parentId === wrkSubDistrictId || l.location.upazilaId === wrkSubDistrictId) && l.location.status === 'active').map((l) => <option key={l.location.id} value={l.location.id}>{l.location.nameBn} ({l.typeLabelBn})</option>)}
-              </select>
-              <select disabled={!wrkUnionWardId} value={wrkVillageId} onChange={(e) => setWrkVillageId(e.target.value)} className={inputClass}>
-                <option value="">{wrkUnionWardId ? 'গ্রাম (তালিকায় থাকলে নির্বাচন করুন)' : 'আগে ইউনিয়ন/ওয়ার্ড নির্বাচন করুন'}</option>
-                {locations.filter((l) => l.location.type === 'village' && l.location.parentId === wrkUnionWardId && l.location.status === 'active').map((l) => <option key={l.location.id} value={l.location.id}>{l.location.nameBn}</option>)}
-              </select>
-              <p className="text-[10px] text-[#9CC0B1]">প্রতিটি ধাপ আগের নির্বাচনের ওপর নির্ভরশীল। উপরের নির্বাচন বদলালে নিচের নির্বাচন স্বয়ংক্রিয়ভাবে মুছে যাবে।</p>
+                        <div className="space-y-2 rounded-xl border border-[#235643] p-3">
+              <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন (প্রতিটি ধাপ আলাদা)</div>
+              <AddressHierarchySelect selectedLocation={wrkLocation} onSelectLocation={setWrkLocation} />
             </div>
             <input
               type="text"

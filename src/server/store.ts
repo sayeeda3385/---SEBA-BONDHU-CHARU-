@@ -327,14 +327,14 @@ export async function initializePersistentStore(): Promise<void> {
         discoveryMigrationChanged = true;
       }
     }
-    if (!isProductionCleanMode()) {
-      if (!Array.isArray(cachedState.providerCandidates)) cachedState.providerCandidates = [];
-      const knownCandidateIds = new Set(cachedState.providerCandidates.map((candidate) => candidate.id));
-      for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
-        if (!knownCandidateIds.has(candidate.id)) {
-          cachedState.providerCandidates.push(structuredClone(candidate));
-          discoveryMigrationChanged = true;
-        }
+    // Candidate records are non-live review leads only; safe to add in Preview/production-clean
+    // databases because they never create provider profiles, accounts, or public map listings.
+    if (!Array.isArray(cachedState.providerCandidates)) cachedState.providerCandidates = [];
+    const knownCandidateIds = new Set(cachedState.providerCandidates.map((candidate) => candidate.id));
+    for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
+      if (!knownCandidateIds.has(candidate.id)) {
+        cachedState.providerCandidates.push(structuredClone(candidate));
+        discoveryMigrationChanged = true;
       }
     }
     if (discoveryMigrationChanged) {

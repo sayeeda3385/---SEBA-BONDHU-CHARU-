@@ -230,6 +230,9 @@ export interface ProviderCandidate {
   entityKind: 'worker' | 'shop';
   phone?: string;
   categoryLabel: string;
+  categoryIds?: string[];
+  reviewPlacement?: string;
+  duplicateOfProviderId?: string;
   address: string;
   lat: number | null;
   lng: number | null;

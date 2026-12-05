@@ -2614,6 +2614,11 @@ export function createApp() {
     target.workingDays=[...new Set([...(target.workingDays||[]),...(source.workingDays||[])])];
     target.completedJobs=(target.completedJobs||0)+(source.completedJobs||0);
     (target as any).mergedFromProviderIds=[...new Set([...((target as any).mergedFromProviderIds||[]),source.id])];
+    const isManualClaimMerge = target.possibleDuplicateProviderId === source.id || source.possibleDuplicateProviderId === target.id;
+    if (isManualClaimMerge) {
+      target.profileClaimReviewStatus = 'approved';
+      target.possibleDuplicateProviderId = undefined;
+    }
     target.updatedAt=now;
     let transferredBookings=0,transferredReviews=0;
     for(const booking of db.bookings){if(booking.providerId===source.id){booking.providerId=target.id;transferredBookings++;}}

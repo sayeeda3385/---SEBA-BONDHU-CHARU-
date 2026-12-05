@@ -1165,7 +1165,6 @@ export function createApp() {
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,
       phoneNumbers: normalizedPhoneNumbers,
-      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       altPhone: normalizedPhoneNumbers[1],
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
@@ -2536,6 +2535,7 @@ export function createApp() {
       userId: user.id,
       entityKind: entityKind === 'shop' ? 'shop' : 'worker',
       displayName: String(displayName).trim(),
+      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
       ownerName: entityKind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
       phoneNormalized: phoneRes.normalized,

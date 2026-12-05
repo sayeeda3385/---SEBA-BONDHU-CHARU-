@@ -2350,7 +2350,7 @@ export function createApp() {
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
-  // Admin-only review queue. Backfill unassigned pending records to the least-loaded active Admin.
+  // Admin-only review queue. Backfill unassigned/stale records to the least-loaded active Admin or Super Admin.
   // Super Admin always sees every pending record, including records assigned to another reviewer.
   app.get('/api/admin/providers/pending-review', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();

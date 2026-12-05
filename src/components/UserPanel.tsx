@@ -883,12 +883,9 @@ export function UserPanel({
             </div>
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                এলাকা / থানা / ইউনিয়ন পরিবর্তন
+                ঠিকানা পরিবর্তন (ধাপে ধাপে নির্বাচন)
               </span>
-              <LocationSearchInput
-                selectedLocation={profileLocation}
-                onSelectLocation={setProfileLocation}
-              />
+              <AddressHierarchySelect selectedLocation={profileLocation} onSelectLocation={setProfileLocation} showVillage={false} />
             </div>
             <button
               type="submit"

@@ -204,6 +204,9 @@ export interface ProviderProfile {
   reviewedByUserId?: string;
   reviewedByName?: string;
   reviewedAt?: string;
+  /** Potential old community profile matched by an unverified phone; never auto-link. */
+  possibleDuplicateProviderId?: string;
+  profileClaimReviewStatus?: 'pending_manual_review' | 'approved' | 'rejected';
   /** Human-readable reason shown to the original submitter when a review is rejected. */
   reviewReason?: string;
   source: WorkerSource;

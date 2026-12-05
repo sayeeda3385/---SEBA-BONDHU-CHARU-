@@ -12,6 +12,7 @@ import type {
   NoticeItem,
   PasswordResetRequest,
   ProviderProfile,
+  ProviderCandidate,
   Review,
   ServiceCategory,
   ServiceItem,
@@ -41,6 +42,7 @@ export interface DatabaseState {
   categories: ServiceCategory[];
   services: ServiceItem[];
   providers: ProviderProfile[];
+  providerCandidates?: ProviderCandidate[];
   bookings: Booking[];
   reviews: Review[];
   messages: ConversationMessage[];
@@ -192,6 +194,13 @@ export function createInitialDbForEnv(productionClean = isProductionCleanMode())
   };
 }
 
+const UTTARA_PROVIDER_CANDIDATES: ProviderCandidate[] = [
+  { id: 'cand-uttara-future-net', displayName: 'Future Net Solution', entityKind: 'shop', phone: '09658005000', categoryLabel: 'ইন্টারনেট ও ব্রডব্যান্ড সেবা', address: 'A1 (Lift-3), Plot-31, Garib-E-Newaz Avenue, Sector-11, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Official business website', sourceUrl: 'https://www.futurenet-bd.com/', status: 'pending_review', notes: 'Uttara sectors 1–18, Diabari, Abdullahpur, Uttarkhan, Dakshinkhan ও Turag-এ সেবা দেওয়ার কথা উল্লেখ আছে। মালিকানা/তথ্য যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttara-max-enterprise', displayName: 'Max Enterprise Uttara', entityKind: 'shop', phone: '01735217167', categoryLabel: 'ক্লিনিং, পেস্ট কন্ট্রোল ও ম্যানপাওয়ার', address: 'House-26, Road-16, Sector-14, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business directory', sourceUrl: 'https://bdtalika.com/details/cleaning-services-company-in-bangladesh', status: 'pending_review', notes: 'Deep cleaning, sofa/carpet cleaning, termite control ও manpower service তালিকাভুক্ত। মালিকানা/তথ্য যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-dakshinkhan-rainbow-events', displayName: 'Rainbow Events BD', entityKind: 'shop', phone: '01674444359', categoryLabel: 'ইভেন্ট ও অনুষ্ঠান ব্যবস্থাপনা', address: 'Ashkona Bazar, Dakshinkhan, Dhaka, Bangladesh', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business directory', sourceUrl: 'https://findinbd.com/dhaka/dakshinkhan', status: 'pending_review', notes: '২০১৩ সাল থেকে ইভেন্ট আয়োজনের তথ্য তালিকাভুক্ত। সুনির্দিষ্ট দোকান GPS পাওয়া যায়নি; মালিকানা যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' },
+  { id: 'cand-uttara-ac-fridge-azampur', displayName: 'Uttara AC/Fridge Service Center', entityKind: 'shop', categoryLabel: 'এসি ও ফ্রিজ মেরামত', address: '218, Moddho Azampur, Dakshinkhan, Uttara, Dhaka-1230', lat: null, lng: null, coordinateAccuracy: 'unknown', source: 'Public business listing', sourceUrl: 'https://www.bizlaza.com/BD/Dhaka/16327-48/genre/187133811318958/Business%2BServices/130', status: 'pending_review', notes: 'প্রকাশ্য তালিকায় সেবা ও ঠিকানা পাওয়া গেছে; ফোন ও মালিকানা যাচাই বাকি।', createdAt: '2026-12-05T00:00:00.000Z' }
+];
+
 let cachedState: DatabaseState | null = null;
 const databaseUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
 let neonSql: ReturnType<typeof neon> | null = null;
@@ -212,6 +221,24 @@ export async function initializePersistentStore(): Promise<void> {
     cachedState = rows[0].state as DatabaseState;
     persistenceRevision = Number(rows[0].revision || 0);
     if (!cachedState || !Array.isArray(cachedState.users) || !Array.isArray(cachedState.locations)) throw new Error('Neon app_state contains invalid application state; refusing to start.');
+    // Additive candidate inbox migration: never modifies existing provider/category records.
+    let candidateStateChanged = false;
+    if (!Array.isArray(cachedState.providerCandidates)) {
+      cachedState.providerCandidates = [];
+      candidateStateChanged = true;
+    }
+    const knownCandidateIds = new Set(cachedState.providerCandidates.map((item) => item.id));
+    for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
+      if (!knownCandidateIds.has(candidate.id)) {
+        cachedState.providerCandidates.push(structuredClone(candidate));
+        candidateStateChanged = true;
+      }
+    }
+    if (candidateStateChanged) {
+      persistDb();
+      await flushPersistentStore();
+      console.log('Added new local provider candidates to the admin review inbox.');
+    }
     console.log(`Neon PostgreSQL state loaded (revision ${persistenceRevision}).`);
 
     // Add newly introduced built-in locations to an existing Preview database.

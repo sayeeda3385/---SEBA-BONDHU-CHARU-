@@ -2356,8 +2356,9 @@ export function createApp() {
     const db = getDb();
     const actor = req.authUser!;
     const activeAdmins = db.users.filter((user) =>
-      user.accountStatus === 'active' && user.role === 'admin' && !user.archivedAt
+      user.accountStatus === 'active' && (user.role === 'admin' || user.role === 'super_admin') && !user.archivedAt
     );
+    const activeAdminIds = new Set(activeAdmins.map((user) => user.id));
     const openCounts = new Map<string, number>();
     for (const admin of activeAdmins) openCounts.set(admin.id, 0);
     for (const provider of db.providers) {
@@ -2367,9 +2368,16 @@ export function createApp() {
     }
     let assignmentsChanged = false;
     const unassigned = db.providers
-      .filter((provider) => provider.verificationStatus === 'pending_review' && !provider.reviewAssignedToUserId)
+      .filter((provider) => provider.verificationStatus === 'pending_review' &&
+        (!provider.reviewAssignedToUserId || !activeAdminIds.has(provider.reviewAssignedToUserId)))
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     for (const provider of unassigned) {
+      if (provider.reviewAssignedToUserId && !activeAdminIds.has(provider.reviewAssignedToUserId)) {
+        delete provider.reviewAssignedToUserId;
+        delete provider.reviewAssignedToName;
+        delete provider.reviewAssignedAt;
+        assignmentsChanged = true;
+      }
       const reviewer = [...activeAdmins].sort((a, b) =>
         (openCounts.get(a.id) || 0) - (openCounts.get(b.id) || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
       )[0];

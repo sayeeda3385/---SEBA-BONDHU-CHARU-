@@ -9,6 +9,7 @@ import {
   computeAdminAnalytics,
   matchesServiceLocationFilter,
   normalizeBdPhone,
+  normalizeBangladeshLocationHierarchy,
   resolveProviderMapCoordinates,
   searchLocations,
   validateReviewSubmission,
@@ -83,6 +84,27 @@ test('location search safely normalizes null, string, and object aliases and hid
   const objectAliases = { ...patiya, aliases: { legacy: 'Patiya', alternate: 'Patia' } } as any;
   const objectAliasResult = searchLocations([objectAliases], 'Patia', { type: 'upazila' })[0];
   assert.deepEqual(objectAliasResult.location.aliases, ['Patiya', 'Patia']);
+});
+
+test('location hierarchy repairs union records incorrectly nested under a matching police station', () => {
+  const upazila = SEED_LOCATIONS.find((location) => location.id === 'upz-patiya')!;
+  const station = {
+    ...upazila,
+    id: 'test-patiya-police-station',
+    type: 'police_station' as const,
+    parentId: upazila.id,
+    upazilaId: upazila.id,
+  };
+  const union = {
+    ...SEED_LOCATIONS.find((location) => location.id === 'uni-habilasdwip')!,
+    parentId: station.id,
+  };
+  const result = normalizeBangladeshLocationHierarchy([upazila, station, union]);
+  const repairedUnion = result.locations.find((location) => location.id === union.id)!;
+  assert.equal(result.reparentedUnionCount, 1);
+  assert.equal(repairedUnion.parentId, upazila.id);
+  assert.equal(repairedUnion.upazilaId, upazila.id);
+  assert.equal(repairedUnion.districtId, upazila.districtId);
 });
 
 test('provider area coordinates prefer the selected union village over a stale upazila coordinate', () => {

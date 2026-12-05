@@ -2071,20 +2071,20 @@ export function AdminDashboard({
             <h3 className="text-base font-bold text-[#F1F7F4]">নতুন প্রতিষ্ঠান ও সেবাদাতা যাচাই ({providerCandidates.length})</h3>
             <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>
-          <p className="text-xs text-[#9CC0B1]">পাবলিক ডিরেক্টরি থেকে পাওয়া তথ্য এখানে যাচাইয়ের জন্য রাখা হয়। মালিকানা নিশ্চিত না হওয়া পর্যন্ত এগুলো লাইভ প্রোভাইডার/ম্যাপে প্রকাশিত হবে না। অজানা GPS-কে শূন্য বা অনুমানভিত্তিক স্থানাঙ্কে রূপান্তর করা হয় না।</p>
+          <p className="text-xs text-[#9CC0B1]">পাবলিক ডিরেক্টরি থেকে পাওয়া প্রার্থীদের তথ্য, ক্যাটাগরি ও সম্ভাব্য ডুপ্লিকেট এখানে পর্যালোচনা করুন। উৎস, ঠিকানা ও অবস্থান যাচাই না হওয়া পর্যন্ত প্রার্থী লাইভ তালিকা/ম্যাপে যাবে না। মালিকানা বা লাইসেন্স যাচাইকে বাধ্যতামূলক ধরা হচ্ছে না। অজানা GPS-কে বানানো স্থানাঙ্কে রূপান্তর করা হয় না।</p>
           {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.map((item) => (
             <div key={item.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-sm text-[#F1F7F4]">{item.displayName}</div>
-                <span className={`text-[11px] font-semibold ${item.status === 'approved' ? 'text-emerald-300' : item.status === 'rejected' ? 'text-rose-300' : 'text-amber-300'}`}>{item.status === 'pending_review' ? 'যাচাই অপেক্ষমাণ' : item.status === 'approved' ? 'তথ্য যাচাই সম্পন্ন' : 'বাতিল'}</span>
+                <span className={`text-[11px] font-semibold ${item.status === 'approved' ? 'text-emerald-300' : item.status === 'rejected' ? 'text-rose-300' : 'text-amber-300'}`}>{item.status === 'pending_review' ? 'তথ্য যাচাই অপেক্ষমাণ' : item.status === 'approved' ? 'প্রাথমিকভাবে অনুমোদিত · লাইভ নয়' : 'বাতিল'}</span>
               </div>
-              <div className="text-xs text-[#C7DFD4]">{item.categoryLabel} · {item.address}</div>
+              <div className="text-xs text-[#C7DFD4]">ক্যাটাগরি: {(item.categoryIds || []).map((id) => categories.find((cat) => cat.id === id)?.nameBn || id).join(" · ") || item.categoryLabel} · ঠিকানা: {item.address}</div>{item.duplicateOfProviderId && <div className="text-xs text-amber-300">সম্ভাব্য ডুপ্লিকেট — বিদ্যমান প্রোফাইল: {item.duplicateOfProviderId}</div>}
               <div className="text-xs text-[#9CC0B1]">ফোন: {item.phone || 'যাচাই প্রয়োজন'} · GPS: {item.coordinateAccuracy === 'gps' ? 'নির্ভুল GPS' : item.coordinateAccuracy === 'area' ? 'এলাকাভিত্তিক' : 'এখনো নিশ্চিত নয়'}</div>
               <div className="text-xs text-[#9CC0B1]">তথ্যসূত্র: {item.source} · {item.notes}</div>
               {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-300 underline break-all">তথ্যসূত্র খুলুন</a>}
               <div className="flex flex-wrap gap-2 pt-1">
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
-                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('তথ্য যাচাই সম্পন্ন হিসেবে চিহ্নিত হয়েছে। মালিকের অ্যাকাউন্ট/প্রোফাইল আলাদাভাবে যুক্ত করতে হবে।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">তথ্য যাচাই সম্পন্ন</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('প্রার্থী প্রাথমিকভাবে অনুমোদিত হয়েছে; এটি মালিকানা/লাইসেন্স যাচাই বা লাইভ প্রকাশ বোঝায় না।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">প্রাথমিক অনুমোদন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-rose-500/40 text-rose-200">বাতিল</button>
               </div>
             </div>

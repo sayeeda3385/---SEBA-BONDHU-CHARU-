@@ -76,19 +76,10 @@ export function ServiceMapView({
   const focused = providers.find((provider) => provider.id === focusId) || providers[0] || null;
   const providerHasCoordinates = hasMappableProviderCoordinates(focused);
   const mappedProviders = providers.filter((provider) => hasMappableProviderCoordinates(provider));
-  const coordinateCounts = new Map<string, number>();
-  mappedProviders.forEach((provider) => {
-    const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
-    coordinateCounts.set(key, (coordinateCounts.get(key) || 0) + 1);
-  });
-  // Shared approximate area coordinates are valid: keep every provider in the
-  // result list and on the map rather than hiding all records at a common area point.
-  const duplicateCoordinateIds = new Set<string>();
-  const validProviders = mappedProviders.filter((provider) => !duplicateCoordinateIds.has(provider.id));
-  const mapUrl = useMemo(() => buildMapUrl(focused && !duplicateCoordinateIds.has(focused.id) ? focused : null, userCoords), [focused, userCoords, duplicateCoordinateIds]);
-  const externalPoint = focused && !duplicateCoordinateIds.has(focused.id)
+  const mapUrl = useMemo(() => buildMapUrl(focused, userCoords), [focused, userCoords]);
+  const externalPoint = focused
     ? (providerHasCoordinates ? focused : null)
-    : !focused && hasValidCoordinates(userCoords) ? userCoords : null;
+    : hasValidCoordinates(userCoords) ? userCoords : null;
   const externalUrl = externalPoint
     ? `https://www.openstreetmap.org/?mlat=${externalPoint.lat}&mlon=${externalPoint.lng}#map=16/${externalPoint.lat}/${externalPoint.lng}`
     : null;
@@ -150,45 +141,54 @@ export function ServiceMapView({
     tileLayer.on('tileload', () => setTileError(false));
     tileLayer.addTo(map);
 
-    // Give every provider a distinct visible pin. When several records share
-    // one area coordinate, spread their display pins in a small deterministic
-    // ring around that shared center. This is a visual separation only: saved
-    // coordinates remain unchanged and the popup clearly says approximate.
+    // One marker represents one real stored coordinate. Do not move pins
+    // around a shared centroid to make records look geographically distinct.
+    // The popup lists the profiles sharing that approximate/verified point.
     const samePlaceGroups = new Map<string, ProviderProfile[]>();
     mappedProviders.forEach((provider) => {
       const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
       samePlaceGroups.set(key, [...(samePlaceGroups.get(key) || []), provider]);
     });
-    mappedProviders.forEach((provider) => {
-      if (!hasMappableProviderCoordinates(provider)) return;
-      const key = `${provider.lat.toFixed(6)},${provider.lng.toFixed(6)}`;
-      const samePlace = samePlaceGroups.get(key) || [provider];
-      const index = samePlace.findIndex((item) => item.id === provider.id);
-      const displayPoint = samePlace.length > 1
-        ? (() => {
-            const ring = Math.floor(index / 12);
-            const slot = index % 12;
-            const angle = (2 * Math.PI * slot) / Math.min(samePlace.length, 12) + ring * 0.37;
-            const radiusMeters = 12 + ring * 9;
-            const latOffset = (radiusMeters * Math.sin(angle)) / 111320;
-            const lngOffset = (radiusMeters * Math.cos(angle)) / (111320 * Math.max(0.2, Math.cos(provider.lat * Math.PI / 180)));
-            return [provider.lat + latOffset, provider.lng + lngOffset];
-          })()
-        : [provider.lat, provider.lng];
-      const category = categories.find((entry) => provider.categoryIds.includes(entry.id));
-      const precision = provider.mapLocationPrecision === 'area'
-        ? 'এলাকার আনুমানিক অবস্থান'
-        : 'সংরক্ষিত GPS অবস্থান';
-      const separationNote = samePlace.length > 1
-        ? `<br/><small>একই এলাকার ${samePlace.length}টি পিন আলাদা করে দেখাতে পিনটি সামান্য সরিয়ে দেখানো হয়েছে; এটি প্রতিষ্ঠানের সঠিক প্রবেশপথের অবস্থান নয়।</small>`
-        : '';
-      const marker = leaflet.marker(displayPoint).addTo(map);
+    samePlaceGroups.forEach((samePlace) => {
+      const representative = samePlace[0];
+      const sharedPoint = [representative.lat, representative.lng];
+      const areaPoint = samePlace.some((provider) => provider.mapLocationPrecision === 'area');
+      const visibleProviders = samePlace.slice(0, 20);
+      const providerRows = visibleProviders.map((provider) => {
+        const category = categories.find((entry) => provider.categoryIds.includes(entry.id));
+        const coordinateLabel = provider.mapLocationPrecision === 'area'
+          ? 'এলাকার আনুমানিক অবস্থান'
+          : provider.mapLocationSource
+            ? 'উৎসসহ সংরক্ষিত স্থানাঙ্ক'
+            : 'উৎস-অযাচাইকৃত সংরক্ষিত স্থানাঙ্ক';
+        return `<button type="button" data-provider-id="${safePopupText(provider.id)}" style="display:block;width:100%;text-align:left;padding:7px 4px;border-top:1px solid #ddd;color:#14532d;background:white"><strong>${safePopupText(provider.displayName)}</strong><br/><small>${safePopupText(category?.nameBn || 'সেবা')} · ${provider.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'সেবাকর্মী'} · ${safePopupText(provider.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ')}</small><br/><small>${safePopupText(provider.addressBn || '')}</small><br/><small>${coordinateLabel}</small></button>`;
+      }).join('');
+      const remainingCount = samePlace.length - visibleProviders.length;
+      const marker = samePlace.length > 1
+        ? leaflet.circleMarker(sharedPoint, {
+            radius: Math.min(20, 9 + Math.log2(samePlace.length) * 2),
+            color: '#065F46', weight: 2, fillColor: '#34D399', fillOpacity: 0.9,
+          }).addTo(map)
+        : leaflet.marker(sharedPoint).addTo(map);
       marker.bindPopup(
-        `<div style="min-width:210px"><strong>${safePopupText(provider.displayName)}</strong><br/>${safePopupText(category?.nameBn || 'সেবা')} · ${provider.entityKind === 'shop' ? 'দোকান/প্রতিষ্ঠান' : 'সেবাকর্মী'}<br/>${safePopupText(provider.addressBn || '')}<br/><strong>${safePopupText(provider.verificationStatus === 'verified' ? 'যাচাইকৃত' : 'যাচাই অপেক্ষমাণ')}</strong><br/><small>${precision} · সংরক্ষিত স্থানাঙ্ক: ${provider.lat.toFixed(6)}, ${provider.lng.toFixed(6)}${separationNote}</small></div>`,
-        { maxWidth: 300 }
+        `<div style="min-width:220px;max-width:300px"><strong>${areaPoint ? 'একই আনুমানিক এলাকার পিন' : 'একই স্থানাঙ্কের প্রোফাইল'}</strong><br/><small>${samePlace.length}টি প্রোফাইল · সংরক্ষিত স্থানাঙ্ক: ${representative.lat.toFixed(6)}, ${representative.lng.toFixed(6)}</small>${providerRows}${remainingCount > 0 ? `<p style="padding:6px 4px;font-size:11px;color:#555">আরও ${remainingCount}টি প্রোফাইল আছে; পাশের তালিকা দেখুন।</p>` : ''}</div>`,
+        { maxWidth: 320 }
       );
-      marker.on('click', () => { setFocusId(provider.id); setHasUserFocused(true); });
-      markers.push({ id: provider.id, marker });
+      marker.on('click', () => { setFocusId(representative.id); setHasUserFocused(true); });
+      marker.on('popupopen', (event: any) => {
+        const popupElement = event.popup?.getElement?.();
+        popupElement?.querySelectorAll?.('[data-provider-id]').forEach((button: any) => {
+          button.addEventListener('click', () => {
+            const selected = samePlace.find((provider) => provider.id === button.getAttribute('data-provider-id'));
+            if (selected) {
+              setFocusId(selected.id);
+              setHasUserFocused(true);
+              onSelectProvider(selected);
+            }
+          });
+        });
+      });
+      markers.push({ id: representative.id, providerIds: samePlace.map((provider) => provider.id), marker });
     });
 
     if (hasValidCoordinates(userCoords)) {
@@ -197,7 +197,7 @@ export function ServiceMapView({
       }).addTo(map).bindPopup('আপনার বর্তমান GPS অবস্থান');
     }
 
-    const focusedMarker = markers.find((entry) => entry.id === focused?.id);
+    const focusedMarker = markers.find((entry) => entry.providerIds.includes(focused?.id || ''));
     if (markers.length && hasUserFocused && focusedMarker) {
       map.setView(focusedMarker.marker.getLatLng(), 16);
       focusedMarker.marker.openPopup();

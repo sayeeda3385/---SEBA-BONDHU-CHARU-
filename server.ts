@@ -337,45 +337,20 @@ export function createApp() {
       const expectedEntityKind = requestedRole === 'shop_owner' ? 'shop' : 'worker';
       const unclaimedMatch = db.providers.find((p) => p.phoneNormalized === userRecord.phoneNormalized && p.entityKind === expectedEntityKind && (!p.userId || p.userId === 'community-unclaimed') && p.verificationStatus !== 'suspended');
       if (unclaimedMatch) {
-        // Preserve the original Provider ID and all contributed history; attach the new account.
-        unclaimedMatch.userId = newUserId;
-        unclaimedMatch.phoneNumbers = [...normalizedPhoneNumbers];
-        unclaimedMatch.altPhone = normalizedPhoneNumbers[1];
-        unclaimedMatch.displayName = requestedRole === 'shop_owner' ? String(shopName).trim().slice(0, 120) : userRecord.fullName;
-        if (userRecord.profileImageUrl) unclaimedMatch.profileImageUrl = userRecord.profileImageUrl;
-        if (requestedRole === 'shop_owner') {
-          unclaimedMatch.entityKind = 'shop';
-          unclaimedMatch.shopName = String(shopName).trim().slice(0, 120);
-          unclaimedMatch.ownerName = userRecord.fullName;
-        }
-        unclaimedMatch.verificationStatus = 'pending_review';
-        if (userRecord.divisionId) unclaimedMatch.divisionId = userRecord.divisionId;
-        if (userRecord.districtId) unclaimedMatch.districtId = userRecord.districtId;
-        if (userRecord.upazilaId) unclaimedMatch.upazilaId = userRecord.upazilaId;
-        if (userRecord.policeStationId) unclaimedMatch.policeStationId = userRecord.policeStationId;
-        if (userRecord.policeStationName) unclaimedMatch.policeStationName = userRecord.policeStationName;
-        if (userRecord.municipalityId) unclaimedMatch.municipalityId = userRecord.municipalityId;
-        if (userRecord.cityCorporationId) unclaimedMatch.cityCorporationId = userRecord.cityCorporationId;
-        if (userRecord.unionOrAreaId) unclaimedMatch.unionOrAreaId = userRecord.unionOrAreaId;
-        if (userRecord.wardId) unclaimedMatch.wardId = userRecord.wardId;
-        if (userRecord.wardName) unclaimedMatch.wardName = userRecord.wardName;
-        if (userRecord.localAreaName) unclaimedMatch.localAreaName = userRecord.localAreaName;
-        if (userRecord.villageName) unclaimedMatch.villageName = userRecord.villageName;
-        if (userRecord.stationName) unclaimedMatch.stationName = userRecord.stationName;
-        if (userRecord.locationId) {
-          const selectedLocation = db.locations.find((location) => location.id === userRecord.locationId);
-          unclaimedMatch.serviceAreaIds = [userRecord.locationId];
-          if (selectedLocation && Number.isFinite(selectedLocation.lat) && Number.isFinite(selectedLocation.lng) && selectedLocation.lat !== 0 && selectedLocation.lng !== 0) {
-            unclaimedMatch.lat = selectedLocation.lat;
-            unclaimedMatch.lng = selectedLocation.lng;
-            unclaimedMatch.mapLocationPrecision = 'area';
-          }
-        }
-        unclaimedMatch.updatedAt = now;
-        unclaimedMatch.source = 'self_registered';
-        appendAuditLog({actorId:newUserId,actorName:userRecord.fullName,actorRole:requestedRole,action:'PROVIDER_PROFILE_CLAIMED',entity:'provider',entityId:unclaimedMatch.id,summary:`Claimed existing community provider profile by matching phone ${userRecord.phoneNormalized}`});
-      } else {
-      const loc = [
+        // A matching phone is not proof of ownership because registration has no OTP.
+        // Preserve the community profile as unclaimed and send the new profile to manual review.
+        appendAuditLog({
+          actorId: newUserId,
+          actorName: userRecord.fullName,
+          actorRole: requestedRole,
+          action: 'PROVIDER_CLAIM_REQUIRES_MANUAL_REVIEW',
+          entity: 'provider',
+          entityId: unclaimedMatch.id,
+          summary: 'A new account matched an unclaimed community profile by phone. Automatic linking was blocked; manual ownership review is required.',
+        });
+      }
+      {
+      const loc = [      const loc = [
         userRecord.locationId, userRecord.wardId, userRecord.unionOrAreaId,
         userRecord.municipalityId, userRecord.cityCorporationId,
         userRecord.policeStationId, userRecord.upazilaId, userRecord.districtId, userRecord.divisionId,
@@ -419,6 +394,8 @@ export function createApp() {
         availableNow: true,
         workingDays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
         verificationStatus: 'pending_review',
+        possibleDuplicateProviderId: unclaimedMatch?.id,
+        profileClaimReviewStatus: unclaimedMatch ? 'pending_manual_review' : undefined,
         source: 'self_registered',
         ratingAvg: 0,
         reviewCount: 0,

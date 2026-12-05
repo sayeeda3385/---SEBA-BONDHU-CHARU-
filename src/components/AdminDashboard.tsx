@@ -833,7 +833,8 @@ export function AdminDashboard({
     const loc=item.location;
     setEditingLocationId(loc.id);setLocType(loc.type);setLocNameBn(loc.nameBn);setLocNameEn(loc.nameEn);
     setLocCode(loc.code||'');setLocParentId(loc.parentId||'');setLocParentSearch('');
-    setLocAliases((loc.aliases||[]).join(', '));setLocLat(loc.lat==null?'':String(loc.lat));setLocLng(loc.lng==null?'':String(loc.lng));
+    const locationAliases = Array.isArray(loc.aliases) ? loc.aliases : typeof loc.aliases === 'string' ? loc.aliases.split(',').map((value) => value.trim()).filter(Boolean) : [];
+    setLocAliases(locationAliases.join(', '));setLocLat(loc.lat==null?'':String(loc.lat));setLocLng(loc.lng==null?'':String(loc.lng));
     setLocStatus(loc.status==='inactive'?'inactive':'active');
     setNotice('লোকেশনের সব তথ্য সম্পাদনার জন্য ফর্মে লোড হয়েছে।');
   }
@@ -1748,7 +1749,7 @@ export function AdminDashboard({
           <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
             <div className="sticky top-0 z-10 bg-[#0D261D] p-3 border-b border-[#1E4A3A]">
               <input type="search" value={locationSearch} onChange={(e)=>setLocationSearch(e.target.value)} placeholder="পুরোনো লোকেশন খুঁজুন: নাম, ইংরেজি নাম, কোড, ধরন, প্যারেন্ট..." className={inputClass}/>
-              <div className="mt-1 text-[11px] text-[#9CC0B1]">মোট {locations.length}টি · পাওয়া গেছে {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).length}টি</div>
+              <div className="mt-1 text-[11px] text-[#9CC0B1]">মোট {locations.length}টি · পাওয়া গেছে {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...(Array.isArray(x.location.aliases) ? x.location.aliases : [])].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).length}টি</div>
             </div>
             <div className="max-h-[460px] overflow-auto">
             <table className="w-full text-left text-xs">
@@ -1760,7 +1761,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...x.location.aliases].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).map((item) => (
+                {locations.filter((x)=>[x.location.nameBn,x.location.nameEn,x.location.code,x.location.type,x.parentContextBn,x.parentContextEn,...(Array.isArray(x.location.aliases) ? x.location.aliases : [])].join(' ').toLowerCase().includes(locationSearch.toLowerCase())).map((item) => (
                   <tr key={item.location.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold text-[#F1F7F4]">{item.displayBn}</div>

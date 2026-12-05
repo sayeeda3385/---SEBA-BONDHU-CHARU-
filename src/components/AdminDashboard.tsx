@@ -307,6 +307,12 @@ export function AdminDashboard({
   const [locParentSearch, setLocParentSearch] = useState('');
   const [locAliases, setLocAliases] = useState('');
   const [locationSearch, setLocationSearch] = useState('');
+  const [editingLocationId,setEditingLocationId]=useState<string|null>(null);
+  const [locCode,setLocCode]=useState('');
+  const [locLat,setLocLat]=useState('');
+  const [locLng,setLocLng]=useState('');
+  const [locStatus,setLocStatus]=useState<'active'|'inactive'>('active');
+  const [editUserProfileImage,setEditUserProfileImage]=useState('');
   const [catImageFileName, setCatImageFileName] = useState('');
 
   // Password Reset temp pw
@@ -823,38 +829,31 @@ export function AdminDashboard({
     }
   }
 
-  async function handleEditLocation(item:LocationSearchResult){
-    const nameBn=window.prompt('বাংলা নাম',item.location.nameBn);if(nameBn===null)return;
-    const nameEn=window.prompt('English নাম',item.location.nameEn);if(nameEn===null)return;
-    const type=window.prompt('লোকেশনের ধরন (division/district/upazila/police_station/union/municipality/city_corporation/ward/village/post_office)',item.location.type);if(type===null)return;
-    const code=window.prompt('লোকেশন কোড',item.location.code||'');if(code===null)return;
-    const aliases=window.prompt('বিকল্প নাম / Alias (কমা দিয়ে)',item.location.aliases.join(','));if(aliases===null)return;
-    const parentId=window.prompt('Parent Location ID (মূল লোকেশন হলে ফাঁকা রাখুন)',item.location.parentId||'');if(parentId===null)return;
-    const lat=window.prompt('Latitude',String(item.location.lat??''));if(lat===null)return;
-    const lng=window.prompt('Longitude',String(item.location.lng??''));if(lng===null)return;
-    const status=window.prompt('Status (active/inactive)',item.location.status);if(status===null)return;
-    try{await api.adminUpdateLocation(item.location.id,{nameBn,nameEn,type:type as any,code,aliases,parentId:parentId||null,lat:Number(lat)||0,lng:Number(lng)||0,status:status as 'active'|'inactive'});setNotice('লোকেশনের সব সম্পাদনাযোগ্য তথ্য আপডেট হয়েছে।');loadAdminData();onRefreshCatalog();}catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন আপডেট ব্যর্থ।');}
+  function handleEditLocation(item:LocationSearchResult){
+    const loc=item.location;
+    setEditingLocationId(loc.id);setLocType(loc.type);setLocNameBn(loc.nameBn);setLocNameEn(loc.nameEn);
+    setLocCode(loc.code||'');setLocParentId(loc.parentId||'');setLocParentSearch('');
+    setLocAliases((loc.aliases||[]).join(', '));setLocLat(loc.lat==null?'':String(loc.lat));setLocLng(loc.lng==null?'':String(loc.lng));
+    setLocStatus(loc.status==='inactive'?'inactive':'active');
+    setNotice('লোকেশনের সব তথ্য সম্পাদনার জন্য ফর্মে লোড হয়েছে।');
+  }
+  function resetLocationForm(){
+    setEditingLocationId(null);setLocType('police_station');setLocNameBn('');setLocNameEn('');
+    setLocCode('');setLocParentId('dist-ctg');setLocParentSearch('');setLocAliases('');
+    setLocLat('');setLocLng('');setLocStatus('active');
   }
   async function handleAddLocation(e: React.FormEvent) {
-    e.preventDefault();
-    setError('');
-    setNotice('');
-    try {
-      await api.adminCreateLocation({
-        type: locType,
-        nameBn: locNameBn,
-        nameEn: locNameEn,
-        parentId: locParentId,
-        aliases: locAliases,
-      });
-      setLocNameBn('');
-      setLocNameEn('');
-      setLocAliases('');
-      setNotice('নতুন লোকেশন সফলভাবে যুক্ত হয়েছে।');
-      loadAdminData();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'লোকেশন যোগ করা যায়নি।');
-    }
+    e.preventDefault();setError('');setNotice('');
+    const hasLat=locLat.trim()!=='';const hasLng=locLng.trim()!=='';
+    if(hasLat!==hasLng){setError('Latitude ও Longitude দুটোই দিতে হবে, অথবা দুটোই ফাঁকা রাখতে হবে।');return;}
+    const lat=hasLat?Number(locLat):null,lng=hasLng?Number(locLng):null;
+    if(hasLat&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat!<20.5||lat!>26.8||lng!<88||lng!>93)){setError('বাংলাদেশের সঠিক Latitude ও Longitude দিন।');return;}
+    const body={type:locType as any,nameBn:locNameBn.trim(),nameEn:locNameEn.trim(),parentId:locParentId||null,aliases:locAliases,code:locCode.trim(),lat,lng,status:locStatus};
+    try{
+      if(editingLocationId){await api.adminUpdateLocation(editingLocationId,body);setNotice('লোকেশনের নাম, ধরন, প্যারেন্ট, কোড, Alias, GPS ও Status আপডেট হয়েছে।');}
+      else{await api.adminCreateLocation(body);setNotice('নতুন লোকেশন সফলভাবে যুক্ত হয়েছে।');}
+      resetLocationForm();await loadAdminData();onRefreshCatalog();
+    }catch(err:unknown){setError(err instanceof Error?err.message:'লোকেশন সংরক্ষণ করা যায়নি।');}
   }
 
   const inputClass =
@@ -1670,7 +1669,7 @@ export function AdminDashboard({
             className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-3"
           >
             <h3 className="text-base font-bold text-[#F1F7F4] flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-amber-400" /> নতুন লোকেশন যোগ করুন
+              <MapPin className="w-4 h-4 text-amber-400" /> {editingLocationId?'পুরোনো লোকেশন সম্পাদনা':'নতুন লোকেশন যোগ করুন'}
             </h3>
             <p className="text-[11px] text-[#9CC0B1]">
               থানা (Police Station) ও উপজেলা আলাদা entity হিসেবে সংরক্ষিত হয়।
@@ -1738,19 +1737,12 @@ export function AdminDashboard({
                   : 'নাম, ইংরেজি নাম বা কোড লিখে প্যারেন্ট লোকেশন খুঁজুন।'}
               </p>
             </div>
-            <input
-              type="text"
-              value={locAliases}
-              onChange={(e) => setLocAliases(e.target.value)}
-              placeholder="বিকল্প বানান / Aliases (কমা দিয়ে)"
-              className={inputClass}
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl"
-            >
-              লোকেশন যোগ করুন
-            </button>
+            <input type="text" value={locCode} onChange={e=>setLocCode(e.target.value)} placeholder="লোকেশন কোড (ঐচ্ছিক)" className={inputClass}/>
+            <input type="text" value={locAliases} onChange={(e) => setLocAliases(e.target.value)} placeholder="বিকল্প বানান / Aliases (কমা দিয়ে)" className={inputClass}/>
+            <div className="grid grid-cols-2 gap-2"><input type="number" step="any" value={locLat} onChange={e=>setLocLat(e.target.value)} placeholder="Latitude (ঐচ্ছিক)" className={inputClass}/><input type="number" step="any" value={locLng} onChange={e=>setLocLng(e.target.value)} placeholder="Longitude (ঐচ্ছিক)" className={inputClass}/></div>
+            <select value={locStatus} onChange={e=>setLocStatus(e.target.value as 'active'|'inactive')} className={inputClass}><option value="active">সক্রিয়</option><option value="inactive">নিষ্ক্রিয়</option></select>
+            <button type="submit" className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl">{editingLocationId?'পরিবর্তন সংরক্ষণ করুন':'লোকেশন যোগ করুন'}</button>
+            {editingLocationId&&<button type="button" onClick={resetLocationForm} className="w-full py-2.5 text-xs font-semibold border border-rose-500/40 text-rose-200 rounded-xl">সম্পাদনা বাতিল / নতুন লোকেশন</button>}
           </form>
 
           <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
@@ -1936,10 +1928,11 @@ export function AdminDashboard({
 
           {editingUser && (
             <form onSubmit={async (e) => { e.preventDefault(); try {
-              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,locationId:editUserLocationId||null,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
+              await api.adminUpdateUser(editingUser.id,{fullName:editUserName,phone:editUserPhone,profileImageUrl:editUserProfileImage,phoneNumbers:[editUserPhone.trim(),...editUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),email:editUserEmail,...editUserParts,locationId:editUserLocationId||null,villageName:editUserVillage||editUserParts.villageName,postOfficeName:editUserPostOffice,postOfficeCode:editUserPostCode,detailedAddress:editUserAddress,mapLat:editUserGps?.lat??null,mapLng:editUserGps?.lng??null});
               setNotice('ব্যবহারকারীর তথ্য সংশোধন হয়েছে।'); setEditingUser(null); await loadAdminData();
             } catch(err) { setError(err instanceof Error ? err.message : 'তথ্য সংশোধন ব্যর্থ হয়েছে।'); } }} className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-bold text-white">ব্যবহারকারীর তথ্য সংশোধন: {editingUser.fullName}</h3><button type="button" onClick={()=>setEditingUser(null)} className="text-xs text-rose-200">বন্ধ করুন</button></div>
+              <ProfileImagePicker value={editUserProfileImage} onChange={setEditUserProfileImage} label="প্রোফাইল ছবি পরিবর্তন" />
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 <input required value={editUserName} onChange={e=>setEditUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
                 <input required type="tel" value={editUserPhone} onChange={e=>setEditUserPhone(e.target.value)} placeholder="মোবাইল নম্বর" className={inputClass}/>
@@ -1973,7 +1966,7 @@ export function AdminDashboard({
                   <div className="text-[10px] text-emerald-200">{u.role} · {u.accountStatus}</div>
                   <div className="text-[11px] text-[#C7DFD4]">{u.phoneNormalized}</div>
                   <div className="text-[9px] text-[#8BB3A3] font-mono truncate">ID: {u.id}</div>
-                  <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserExtraPhonesText((u.phoneNumbers?.length ? u.phoneNumbers : [u.phoneNormalized]).filter(value=>value!==u.phoneNormalized).join(', '));}} className="mt-2 px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200 text-[10px]">প্রোফাইল দেখুন / সম্পাদনা</button>
+                  <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserProfileImage(u.profileImageUrl||'');setEditUserExtraPhonesText((u.phoneNumbers?.length ? u.phoneNumbers : [u.phoneNormalized]).filter(value=>value!==u.phoneNormalized).join(', '));setEditUserEmail(u.email||'');setEditUserVillage(u.villageName||'');setEditUserPostOffice(u.postOfficeName||'');setEditUserPostCode(u.postOfficeCode||'');setEditUserAddress(u.detailedAddress||'');setEditUserLocationId(u.locationId||'');setEditUserParts({divisionId:u.divisionId||'',districtId:u.districtId||'',upazilaId:u.upazilaId||'',policeStationId:u.policeStationId||'',policeStationName:u.policeStationName||'',municipalityId:u.municipalityId||'',cityCorporationId:u.cityCorporationId||'',unionOrAreaId:u.unionOrAreaId||'',wardId:u.wardId||'',wardName:u.wardName||'',localAreaName:u.localAreaName||'',villageName:u.villageName||'',stationName:u.stationName||''});setEditUserGps(u.mapLat!=null&&u.mapLng!=null?{lat:Number(u.mapLat),lng:Number(u.mapLng)}:null);}} className="mt-2 px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200 text-[10px]">প্রোফাইল দেখুন / সম্পাদনা</button>
                 </div>
               </article>)}
             </div>

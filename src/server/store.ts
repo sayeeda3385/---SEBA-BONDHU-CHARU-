@@ -369,8 +369,9 @@ export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): 
     ...entry,
   };
   db.auditLogs.unshift(fullEntry);
-  if (db.auditLogs.length > 500) {
-    db.auditLogs.length = 500;
+  // Keep a substantially longer operational history; never silently truncate at 500.
+  if (db.auditLogs.length > 10000) {
+    db.auditLogs.length = 10000;
   }
   persistDb();
   return fullEntry;

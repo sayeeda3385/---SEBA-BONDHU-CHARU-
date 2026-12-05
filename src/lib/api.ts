@@ -227,6 +227,9 @@ export const api = {
   getLocationsHierarchy: (includeAll = false) =>
     requestJson<{ items: LocationSearchResult[] }>(`/api/locations/hierarchy${includeAll ? '?include_all=1' : ''}`),
 
+  getNearbyLocations: (lat: number, lng: number) =>
+    requestJson<{ items: LocationSearchResult[] }>(`/api/locations/nearby?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`),
+
   getLocationChildren: (parentId: string | null, types: string[]) => {
     const params = new URLSearchParams({ types: types.join(',') });
     if (parentId) params.set('parent_id', parentId);

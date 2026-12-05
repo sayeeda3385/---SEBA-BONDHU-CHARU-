@@ -3053,7 +3053,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
 
   app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
-    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, publicLandingImageUrl, appHomeImageUrl, moduleEnabled, roleModulePermissions } = req.body || {};
+    const { aiEnabled, aiDailyBudgetTokens, contactSharingPolicy, cancellationPolicyNote, heroImageUrl, publicLandingImageUrl, appHomeImageUrl, creatorName, creatorTitle, creatorPhone, creatorPhones, creatorAddress, creatorPhotoUrl, appLogoUrl, moduleEnabled, roleModulePermissions } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
     if (aiDailyBudgetTokens !== undefined) {
       const budget = Number(aiDailyBudgetTokens);
@@ -3098,6 +3098,26 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     if (typeof appHomeImageUrl === 'string' && appHomeImageUrl.length <= 1900000) {
       db.systemConfig.appHomeImageUrl = appHomeImageUrl;
     }
+    // Persist Creator identity and photo settings; these were previously accepted by
+    // the UI but silently discarded by this endpoint.
+    if (typeof creatorName === 'string') db.systemConfig.creatorName = creatorName.trim().slice(0, 120);
+    if (typeof creatorTitle === 'string') db.systemConfig.creatorTitle = creatorTitle.trim().slice(0, 180);
+    if (typeof creatorPhone === 'string') db.systemConfig.creatorPhone = creatorPhone.trim().slice(0, 40);
+    if (Array.isArray(creatorPhones)) {
+      db.systemConfig.creatorPhones = creatorPhones
+        .filter((phone: unknown): phone is string => typeof phone === 'string')
+        .map((phone: string) => phone.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 5);
+      if (db.systemConfig.creatorPhones.length) db.systemConfig.creatorPhone = db.systemConfig.creatorPhones[0];
+    }
+    if (typeof creatorAddress === 'string') db.systemConfig.creatorAddress = creatorAddress.trim().slice(0, 240);
+    if (typeof creatorPhotoUrl === 'string' && creatorPhotoUrl.length <= 1900000) {
+      db.systemConfig.creatorPhotoUrl = creatorPhotoUrl;
+    }
+    if (typeof appLogoUrl === 'string' && appLogoUrl.length <= 1900000) {
+      db.systemConfig.appLogoUrl = appLogoUrl;
+    }
     appendAuditLog({
       actorId: req.authUser!.userId,
       actorName: req.authUser!.fullName,
@@ -3120,6 +3140,13 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       heroImageUrl: legacyImage,
       publicLandingImageUrl: db.systemConfig.publicLandingImageUrl ?? legacyImage,
       appHomeImageUrl: db.systemConfig.appHomeImageUrl ?? legacyImage,
+      creatorName: db.systemConfig.creatorName || 'এস এম মফিজুর রহমান',
+      creatorTitle: db.systemConfig.creatorTitle || 'সফটওয়্যার স্থপতি ও ক্রিয়েটর',
+      creatorPhone: db.systemConfig.creatorPhone || '০১৮১৬৮৮৩৩৮৫',
+      creatorPhones: db.systemConfig.creatorPhones || (db.systemConfig.creatorPhone ? [db.systemConfig.creatorPhone] : ['০১৮১৬৮৮৩৩৮৫']),
+      creatorAddress: db.systemConfig.creatorAddress || 'নয়াহাট, পটিয়া, চট্টগ্রাম',
+      creatorPhotoUrl: db.systemConfig.creatorPhotoUrl || db.users.find((user) => user.role === 'super_admin' && user.profileImageUrl)?.profileImageUrl || '',
+      appLogoUrl: db.systemConfig.appLogoUrl || '/assets/aistudio/Charu_Logo_bb9943f1.jpeg',
     });
   });
 

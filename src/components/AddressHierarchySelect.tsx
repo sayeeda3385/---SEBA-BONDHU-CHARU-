@@ -97,19 +97,19 @@ export function AddressHierarchySelect({
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">সিটি কর্পোরেশন (প্রযোজ্য হলে)</label>
-      <select aria-label="সিটি কর্পোরেশন" value={cityCorporationId} disabled={!districtId || cityCorporations.length === 0} onChange={(e) => { setCityCorporationId(e.target.value); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
+      <select aria-label="সিটি কর্পোরেশন" value={cityCorporationId} disabled={!districtId || cityCorporations.length === 0} onChange={(e) => { setCityCorporationId(e.target.value); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">সিটি কর্পোরেশন নির্বাচন করুন</option>
         {cityCorporations.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">ইউনিয়ন</label>
-      <select aria-label="ইউনিয়ন" value={unionId} disabled={!upazilaId} onChange={(e) => { setUnionId(e.target.value); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
+      <select aria-label="ইউনিয়ন" value={unionId} disabled={!upazilaId} onChange={(e) => { setUnionId(e.target.value); setCityCorporationId(''); setMunicipalityId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু নির্বাচিত উপজেলার ইউনিয়ন</option>
         {unions.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>
 
       <label className="block text-xs font-semibold text-[#C7DFD4]">পৌরসভা</label>
-      <select aria-label="পৌরসভা" value={municipalityId} disabled={!upazilaId} onChange={(e) => { setMunicipalityId(e.target.value); setUnionId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
+      <select aria-label="পৌরসভা" value={municipalityId} disabled={!upazilaId} onChange={(e) => { setMunicipalityId(e.target.value); setCityCorporationId(''); setUnionId(''); setWardId(''); setVillageId(''); onSelectLocation(items.find((item) => item.location.id === e.target.value) || null); }} className={selectClass}>
         <option value="">শুধু নির্বাচিত উপজেলার পৌরসভার নাম</option>
         {municipalities.map((item) => <option key={item.location.id} value={item.location.id}>{item.location.nameBn}</option>)}
       </select>

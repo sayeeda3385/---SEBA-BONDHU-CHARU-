@@ -254,6 +254,8 @@ export function AdminDashboard({
   const [staffNamesDraft, setStaffNamesDraft] = useState('');
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [allProviders, setAllProviders] = useState<ProviderProfile[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
   const [pendingReviewProviders, setPendingReviewProviders] = useState<ProviderProfile[]>([]);
   const [pendingReviewTotal, setPendingReviewTotal] = useState(0);
   const [pendingReviewLoading, setPendingReviewLoading] = useState(false);
@@ -466,9 +468,11 @@ export function AdminDashboard({
   async function loadAdminData() {
     void loadPendingReviewProviders();
     try {
-      const [ov, usr, locs, cmp, aud, ntc, rev, candidates] = await Promise.all([
+      setDirectoryLoading(true);
+      const [ov, usr, catalog, locs, cmp, aud, ntc, rev, candidates] = await Promise.all([
         api.adminOverview(),
         api.adminUsers(),
+        api.adminProviderCatalog(),
         api.getLocationsHierarchy(true),
         api.getComplaints(),
         api.adminAuditLogs(),
@@ -479,6 +483,7 @@ export function AdminDashboard({
       setStats(ov.stats);
       setSysConfig(ov.systemConfig);
       setUsers(usr.items);
+      setAllProviders(catalog.items);
       setResetReqs(usr.passwordResetRequests);
       setLocations(locs.items);
       setComplaints(cmp.items);
@@ -488,6 +493,8 @@ export function AdminDashboard({
       setProviderCandidates(candidates.items);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড হয়নি।');
+    } finally {
+      setDirectoryLoading(false);
     }
   }
 
@@ -1362,6 +1369,27 @@ export function AdminDashboard({
               </div>
             </section>
           )}
+          <div className="lg:col-span-2 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white">সকল সেবাপ্রদানকারী প্রোফাইল কার্ড ({allProviders.length})</h3>
+              <span className="text-[11px] text-[#9CC0B1]">কর্মী {allProviders.filter(p=>p.entityKind==='worker').length} · দোকান/প্রতিষ্ঠান {allProviders.filter(p=>p.entityKind==='shop').length}</span>
+            </div>
+            {directoryLoading && allProviders.length===0 ? <p className="text-xs text-[#9CC0B1]">সব প্রোফাইল লোড হচ্ছে…</p> : allProviders.length===0 ? <p className="text-xs text-amber-200">সার্ভার থেকে কোনো সেবাদাতা প্রোফাইল পাওয়া যায়নি।</p> : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {allProviders.map(p=><article key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-3 flex gap-3">
+                  {p.profileImageUrl ? <img src={p.profileImageUrl} alt="" className="w-14 h-14 rounded-lg object-cover bg-[#123629]"/> : <div className="w-14 h-14 rounded-lg bg-[#123629] flex items-center justify-center text-xl">{p.entityKind==='shop'?'🏪':'👤'}</div>}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-sm text-white truncate">{p.displayName}</div>
+                    <div className="text-[10px] text-emerald-200">{p.entityKind==='shop'?'দোকান / প্রতিষ্ঠান':'ব্যক্তি / কর্মী'} · {p.verificationStatus}</div>
+                    <div className="text-[11px] text-[#C7DFD4]">{p.phoneNormalized}</div>
+                    <div className="text-[10px] text-[#8BB3A3] truncate">{p.addressBn||p.addressEn||'ঠিকানা নেই'}</div>
+                    <div className="text-[9px] text-[#8BB3A3] font-mono truncate">ID: {p.id}</div>
+                    <button type="button" onClick={()=>handleEditProvider(p)} className="mt-2 px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200 text-[10px]">প্রোফাইল দেখুন / সম্পাদনা</button>
+                  </div>
+                </article>)}
+              </div>
+            )}
+          </div>
           <div className="lg:col-span-2 min-w-0 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1E4A3A] text-[#9CC0B1]">
@@ -1431,7 +1459,7 @@ export function AdminDashboard({
               <label className="text-xs text-[#C7DFD4]">যে ID একত্র হবে (Source ID)<input value={mergeSourceId} onChange={e=>setMergeSourceId(e.target.value)} placeholder="যেমন: prv-cb5fe7f8" className={inputClass}/></label>
               <label className="text-xs text-[#C7DFD4]">যে ID থাকবে (মূল / Target ID)<input value={mergeTargetId} onChange={e=>setMergeTargetId(e.target.value)} placeholder="যেমন: prv-54273470" className={inputClass}/></label>
             </div>
-            {(()=>{const a=providers.find(p=>p.id===mergeSourceId.trim());const b=providers.find(p=>p.id===mergeTargetId.trim());return (a||b)?<div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">{a&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-amber-200">Source · একত্র হবে</b><p>{a.displayName} · {a.entityKind}</p><p className="font-mono">{a.id}</p><p>{a.phoneNormalized}</p></div>}{b&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-emerald-200">Target · থাকবে</b><p>{b.displayName} · {b.entityKind}</p><p className="font-mono">{b.id}</p><p>{b.phoneNormalized}</p></div>}</div>:null})()}
+            {(()=>{const a=allProviders.find(p=>p.id===mergeSourceId.trim());const b=allProviders.find(p=>p.id===mergeTargetId.trim());return (a||b)?<div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">{a&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-amber-200">Source · একত্র হবে</b><p>{a.displayName} · {a.entityKind}</p><p className="font-mono">{a.id}</p><p>{a.phoneNormalized}</p></div>}{b&&<div className="rounded-lg bg-[#081D16] p-3"><b className="text-emerald-200">Target · থাকবে</b><p>{b.displayName} · {b.entityKind}</p><p className="font-mono">{b.id}</p><p>{b.phoneNormalized}</p></div>}</div>:null})()}
             <label className="block text-xs text-[#C7DFD4]">নিশ্চিতকরণ লিখুন: <span className="font-mono text-amber-200">MERGE {mergeSourceId||'SOURCE_ID'} INTO {mergeTargetId||'TARGET_ID'}</span><input value={mergeConfirmation} onChange={e=>setMergeConfirmation(e.target.value)} placeholder="উপরের বাক্যটি হুবহু লিখুন" className={inputClass}/></label>
             <button type="button" disabled={mergeBusy||!mergeSourceId||!mergeTargetId||!mergeConfirmation} onClick={handleMergeProviderProfiles} className="px-4 py-2.5 rounded-lg bg-amber-500 disabled:opacity-40 text-[#172016] text-sm font-bold">{mergeBusy?'একত্র করা হচ্ছে…':'প্রোফাইল একত্র করুন'}</button>
             <p className="text-[11px] text-[#9CC0B1]">নিরাপত্তা: মোবাইল নম্বর একই হতে হবে; ভিন্ন অ্যাকাউন্ট থাকলে বা ফোন না মিললে সার্ভার merge আটকে দেবে। মূল ID-এর পরিচয় থাকবে, বুকিং ও রিভিউ মূল ID-তে যাবে এবং Audit Log-এ রেকর্ড হবে।</p>
@@ -1559,7 +1587,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {providers.map((p) => (
+                {allProviders.map((p) => (
                   <tr key={p.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{p.displayName}</div>
@@ -1925,6 +1953,21 @@ export function AdminDashboard({
             </form>
           )}
 
+          <section className="space-y-3">
+            <h3 className="text-sm font-bold text-white">সকল গ্রাহক ও অ্যাকাউন্ট প্রোফাইল ({users.length})</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+              {users.map(u=><article key={u.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-3 flex gap-3">
+                {u.profileImageUrl ? <img src={u.profileImageUrl} alt="" className="w-12 h-12 rounded-full object-cover"/> : <div className="w-12 h-12 rounded-full bg-[#123629] flex items-center justify-center">👤</div>}
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-sm text-white truncate">{u.fullName}</div>
+                  <div className="text-[10px] text-emerald-200">{u.role} · {u.accountStatus}</div>
+                  <div className="text-[11px] text-[#C7DFD4]">{u.phoneNormalized}</div>
+                  <div className="text-[9px] text-[#8BB3A3] font-mono truncate">ID: {u.id}</div>
+                  <button type="button" onClick={()=>{setEditingUser(u);setEditUserName(u.fullName);setEditUserPhone(u.phoneNormalized);setEditUserExtraPhonesText((u.phoneNumbers?.length ? u.phoneNumbers : [u.phoneNormalized]).filter(value=>value!==u.phoneNormalized).join(', '));}} className="mt-2 px-2.5 py-1 rounded-md border border-emerald-500/50 text-emerald-200 text-[10px]">প্রোফাইল দেখুন / সম্পাদনা</button>
+                </div>
+              </article>)}
+            </div>
+          </section>
           <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-x-auto">
             <div className="px-4 py-3 border-b border-[#1E4A3A] flex items-center gap-2 bg-[#081D16] min-w-[720px]">
               <Users className="w-4 h-4 text-[#6EE7B7]" />

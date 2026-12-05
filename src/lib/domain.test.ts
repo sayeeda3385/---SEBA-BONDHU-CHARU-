@@ -69,6 +69,22 @@ test('Patiya Upazila and Habilas Dwip Union are searchable in Bangla and English
   assert.ok(habilasEnglish.length > 0);
 });
 
+test('location search safely normalizes null, string, and object aliases and hides 0,0 coordinates', () => {
+  const patiya = SEED_LOCATIONS.find((location) => location.id === 'upz-patiya')!;
+  const missingAliases = { ...patiya, aliases: null, lat: 0, lng: 0 } as any;
+  const nullAliasResult = searchLocations([missingAliases], '', { type: 'upazila' })[0];
+  assert.deepEqual(nullAliasResult.location.aliases, []);
+  assert.equal(nullAliasResult.location.lat, null);
+  assert.equal(nullAliasResult.location.lng, null);
+
+  const stringAliases = { ...patiya, aliases: 'Patiya, Patia' } as any;
+  assert.ok(searchLocations([stringAliases], 'Patia', { type: 'upazila' }).length > 0);
+
+  const objectAliases = { ...patiya, aliases: { legacy: 'Patiya', alternate: 'Patia' } } as any;
+  const objectAliasResult = searchLocations([objectAliases], 'Patia', { type: 'upazila' })[0];
+  assert.deepEqual(objectAliasResult.location.aliases, ['Patiya', 'Patia']);
+});
+
 test('provider area coordinates prefer the selected union village over a stale upazila coordinate', () => {
   const result = resolveProviderMapCoordinates({
     villageName: 'হুলাইন',

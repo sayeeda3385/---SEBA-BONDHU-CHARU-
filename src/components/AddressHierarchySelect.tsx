@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { LocationSearchResult } from '../lib/types';
 
@@ -35,38 +35,32 @@ export function AddressHierarchySelect({
   }, []);
 
   useEffect(() => {
-    if (!selectedLocation || !items.length) {
-      if (!selectedLocation) {
-        setDivisionId(''); setDistrictId(''); setUpazilaId(''); setThanaId('');
-        setCityCorporationId(''); setUnionId(''); setMunicipalityId(''); setWardId(''); setVillageId('');
-      }
-      return;
-    }
+    if (!selectedLocation || !items.length) return;
     const loc = selectedLocation.location;
-    setDivisionId(loc.divisionId || (loc.type === 'division' ? loc.id : ''));
-    setDistrictId(loc.districtId || (loc.type === 'district' ? loc.id : ''));
-    setUpazilaId(loc.upazilaId || (loc.type === 'upazila' ? loc.id : ''));
-    setThanaId(loc.type === 'police_station' ? loc.id : '');
-    setCityCorporationId(loc.type === 'city_corporation' ? loc.id : '');
-    setUnionId(loc.type === 'union' ? loc.id : '');
-    setMunicipalityId(loc.type === 'municipality' ? loc.id : '');
-    setWardId(loc.type === 'ward' ? loc.id : '');
-    setVillageId(loc.type === 'village' ? loc.id : '');
+    setDivisionId((current) => loc.divisionId || (loc.type === 'division' ? loc.id : current));
+    setDistrictId((current) => loc.districtId || (loc.type === 'district' ? loc.id : current));
+    setUpazilaId((current) => loc.upazilaId || (loc.type === 'upazila' ? loc.id : current));
+    if (loc.type === 'police_station') setThanaId(loc.id);
+    if (loc.type === 'city_corporation') setCityCorporationId(loc.id);
+    if (loc.type === 'union') setUnionId(loc.id);
+    if (loc.type === 'municipality') setMunicipalityId(loc.id);
+    if (loc.type === 'ward') setWardId(loc.id);
+    if (loc.type === 'village') setVillageId(loc.id);
   }, [selectedLocation?.location.id, items.length]);
 
   const byType = (type: string, predicate: (item: LocationSearchResult) => boolean = () => true) =>
     items.filter((item) => item.location.type === type && predicate(item));
 
-  const divisions = useMemo(() => byType('division'), [items]);
-  const districts = useMemo(() => byType('district', (item) => item.location.divisionId === divisionId), [items, divisionId]);
-  const upazilas = useMemo(() => byType('upazila', (item) => item.location.districtId === districtId), [items, districtId]);
+  const divisions = byType('division');
+  const districts = byType('district', (item) => item.location.divisionId === divisionId);
+  const upazilas = byType('upazila', (item) => item.location.districtId === districtId);
   // Police stations in this dataset are district-level children, not children of one upazila.
-  const thanas = useMemo(() => byType('police_station', (item) => item.location.districtId === districtId), [items, districtId]);
-  const cityCorporations = useMemo(() => byType('city_corporation', (item) => item.location.districtId === districtId), [items, districtId]);
-  const unions = useMemo(() => byType('union', (item) => item.location.upazilaId === upazilaId || item.location.parentId === upazilaId), [items, upazilaId]);
-  const municipalities = useMemo(() => byType('municipality', (item) => item.location.upazilaId === upazilaId || item.location.parentId === upazilaId), [items, upazilaId]);
-  const wards = useMemo(() => byType('ward', (item) => [cityCorporationId, municipalityId, unionId].includes(item.location.parentId || '')), [items, cityCorporationId, municipalityId, unionId]);
-  const villages = useMemo(() => byType('village', (item) => [wardId, unionId, municipalityId].includes(item.location.parentId || '') || item.location.upazilaId === upazilaId), [items, wardId, unionId, municipalityId, upazilaId]);
+  const thanas = byType('police_station', (item) => item.location.districtId === districtId);
+  const cityCorporations = byType('city_corporation', (item) => item.location.districtId === districtId);
+  const unions = byType('union', (item) => item.location.upazilaId === upazilaId || item.location.parentId === upazilaId);
+  const municipalities = byType('municipality', (item) => item.location.upazilaId === upazilaId || item.location.parentId === upazilaId);
+  const wards = byType('ward', (item) => [cityCorporationId, municipalityId, unionId].includes(item.location.parentId || ''));
+  const villages = byType('village', (item) => [wardId, unionId, municipalityId].includes(item.location.parentId || '') || item.location.upazilaId === upazilaId);
 
   function choose(id: string, setter: (value: string) => void) {
     setter(id);

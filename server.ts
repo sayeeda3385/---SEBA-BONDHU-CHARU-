@@ -965,10 +965,16 @@ export function createApp() {
         };
       })
       .filter((p) => {
-        // When a usable reference point and radius exist, records without a
-        // resolvable provider coordinate cannot be described as nearby.
+        // Coordinate-less providers in the customer's selected administrative
+        // area must remain visible. Only records outside that area need a
+        // resolved point to prove they fall within the requested radius.
         if (effectiveRadiusKm !== null && refLat !== null && refLng !== null) {
-          return p.distanceKm !== null && p.distanceKm <= effectiveRadiusKm;
+          if (p.distanceKm !== null) return p.distanceKm <= effectiveRadiusKm;
+          return Boolean(
+            (selectedLocation && isProviderInLocationScope(p, selectedLocation)) ||
+            (areaLocation && isProviderInLocationScope(p, areaLocation)) ||
+            (policeStation && isProviderInLocationScope(p, policeStation))
+          );
         }
         return true;
       })

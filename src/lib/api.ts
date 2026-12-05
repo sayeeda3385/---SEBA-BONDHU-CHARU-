@@ -481,7 +481,7 @@ export const api = {
       body: JSON.stringify({ role }),
     }),
 
-  adminCreateUser:(body:{fullName:string;phone:string;phoneNumbers?:string[];password:string;role:'customer'|'provider'|'shop_owner'})=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
+  adminCreateUser:(body:{fullName:string;phone:string;phoneNumbers?:string[];password:string;role:'customer'|'provider'|'shop_owner';profileImageUrl?:string})=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
 
   adminCreateAdmin: (body: {
     fullName: string;
@@ -490,6 +490,7 @@ export const api = {
     email?: string;
     password: string;
     role: 'admin' | 'super_admin';
+    profileImageUrl?: string;
   }) =>
     requestJson<{ user: UserAccount }>('/api/admin/admins', {
       method: 'POST',
@@ -508,6 +509,7 @@ export const api = {
     ownerName?: string;
     phone: string;
     phoneNumbers?: string[];
+    profileImageUrl?: string;
     initialPassword?: string;
     categoryIds: string[];
     skills?: string[];

@@ -1064,7 +1064,7 @@ function MarketplaceApp() {
                 <ServiceMapView
                   providers={providers}
                   categories={categories}
-                  radiusKm={radiusKm ?? null}
+                  radiusKm={radiusKm === 'all' ? null : radiusKm}
                   onSelectProvider={(p) => {
           setActiveTab('discover');
           setProviders((current) => [{ ...p, distanceKm: null }, ...current.filter((item) => item.id !== p.id)]);

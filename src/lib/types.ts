@@ -156,6 +156,8 @@ export interface ProviderProfile {
   ownerName?: string;
   shopType?: string;
   phoneNormalized: string;
+  /** Government/public-service directory records may legitimately have no published phone. */
+  isPublicInstitution?: boolean;
   /** Primary number first, followed by up to four optional contact numbers. */
   phoneNumbers?: string[];
   altPhone?: string;

@@ -975,6 +975,7 @@ export function AdminDashboard({
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
+                    locationId: admAddress.location.id,
                   });
                   setAdmName('');
                   setAdmPhone('');

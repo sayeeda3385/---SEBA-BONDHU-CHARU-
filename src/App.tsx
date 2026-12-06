@@ -196,7 +196,9 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     try {
       const res = await api.getLocationsHierarchy();
-      const eligibleTypes = new Set(['upazila', 'police_station', 'union', 'ward', 'village', 'post_office']);
+      // Nearby-area suggestions must use actual localities, not police-station,
+      // post-office or unrelated city wards elsewhere in the district.
+      const eligibleTypes = new Set(['upazila', 'union', 'municipality', 'ward', 'village']);
       const distance = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
         const dLat = rad(aLat - lat);
@@ -204,36 +206,38 @@ function MarketplaceApp() {
         const value =
           Math.sin(dLat / 2) ** 2 +
           Math.cos(rad(lat)) * Math.cos(rad(aLat)) * Math.sin(dLng / 2) ** 2;
-        return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+        const safeValue = Math.min(1, Math.max(0, value));
+        return 6371 * 2 * Math.atan2(Math.sqrt(safeValue), Math.sqrt(1 - safeValue));
       };
-      // Several administrative levels can share one representative coordinate.
-      // Keep the most local label for each point so the nearest-area list does not
-      // show the same physical place repeatedly (e.g. village, ward, post office).
-      const typePriority: Record<string, number> = {
-        village: 6,
-        post_office: 5,
-        ward: 4,
-        union: 3,
-        police_station: 2,
-        upazila: 1,
-      };
-      const uniqueByPoint = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
+      // Show city wards only when the customer is actually close to that city
+      // corporation; this prevents distant city wards entering a rural shortlist.
+      const nearbyCityCorporations = new Set(
+        res.items
+          .filter(({ location }) => location.type === 'city_corporation' &&
+            Number.isFinite(location.lat) && Number.isFinite(location.lng) &&
+            !(location.lat === 0 && location.lng === 0) &&
+            distance(location.lat, location.lng) <= 5)
+          .map(({ location }) => location.id)
+      );
+      const uniqueByLocality = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
       for (const item of res.items) {
         const location = item.location;
         if (!eligibleTypes.has(location.type) ||
+          (location.type === 'ward' && !nearbyCityCorporations.has(location.parentId || '')) ||
           !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
           (location.lat === 0 && location.lng === 0)) continue;
-        const pointKey = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+        // Different villages may share one centroid; do not collapse distinct names.
+        // Duplicate records for the same named locality keep the closest valid point.
+        const localityKey = `${location.type}:${location.nameBn.trim().normalize('NFC')}`;
         const candidate = { item, distanceKm: distance(location.lat, location.lng) };
-        const existing = uniqueByPoint.get(pointKey);
-        if (!existing || (typePriority[location.type] || 0) >
-          (typePriority[existing.item.location.type] || 0)) {
-          uniqueByPoint.set(pointKey, candidate);
+        const existing = uniqueByLocality.get(localityKey);
+        if (!existing || candidate.distanceKm < existing.distanceKm) {
+          uniqueByLocality.set(localityKey, candidate);
         }
       }
-      const ranked = [...uniqueByPoint.values()]
+      const ranked = [...uniqueByLocality.values()]
         .sort((a, b) => a.distanceKm - b.distanceKm)
-        .slice(0, 5);
+        .slice(0, 3);
       setNearbyAreas(ranked);
     } catch {
       setNearbyAreas([]);

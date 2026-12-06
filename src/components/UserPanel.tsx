@@ -25,6 +25,7 @@ import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+import { AccountLocationFields } from './AccountLocationFields';
 
 
 interface UserPanelProps {
@@ -94,6 +95,7 @@ export function UserPanel({
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [profileGps,setProfileGps]=useState<{lat:number;lng:number}|null>(null);
+  const [profileDetailedAddress,setProfileDetailedAddress]=useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password Update State
@@ -114,6 +116,7 @@ export function UserPanel({
     setProfileExtraPhonesText((currentUser.phoneNumbers?.length ? currentUser.phoneNumbers : [currentUser.phoneNormalized]).filter(value=>value!==currentUser.phoneNormalized).join('\n'));
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
+    setProfileDetailedAddress(currentUser.detailedAddress || '');
     setProfileGps(currentUser.mapLat != null && currentUser.mapLng != null ? {lat:Number(currentUser.mapLat),lng:Number(currentUser.mapLng)} : null);
     setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
     if (currentUser.locationId) api.getLocationsHierarchy().then(result=>setProfileLocation(result.items.find(item=>item.location.id===currentUser.locationId)||null)).catch(()=>setProfileLocation(null));
@@ -327,6 +330,7 @@ export function UserPanel({
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
         ...(profileAddressParts.divisionId ? profileAddressParts : {}),
         profileImageUrl,
+        detailedAddress:profileDetailedAddress,
         mapLat: profileGps?.lat ?? null,
         mapLng: profileGps?.lng ?? null,
       });
@@ -928,12 +932,7 @@ export function UserPanel({
                 className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
-            <div>
-              <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                এলাকা / থানা / ইউনিয়ন পরিবর্তন
-              </span>
-              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} initialParts={profileAddressParts} initialCoordinates={profileGps} onCoordinatesChange={setProfileGps} />
-            </div>
+            <AccountLocationFields selected={profileLocation} onSelectedChange={setProfileLocation} addressParts={profileAddressParts} onAddressPartsChange={setProfileAddressParts} coordinates={profileGps} onCoordinatesChange={setProfileGps} detailedAddress={profileDetailedAddress} onDetailedAddressChange={setProfileDetailedAddress} inputClassName="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/>
             <button
               type="submit"
               disabled={savingProfile}

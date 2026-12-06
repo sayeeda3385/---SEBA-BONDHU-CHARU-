@@ -1672,3 +1672,12 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 - Security, RBAC, Tenant/Owner Isolation, Audit Logging, Backup/Restore এবং Privacy Requirement পূর্ববর্তী অধ্যায় অনুযায়ী বহাল থাকবে।
 
 ---
+
+
+### ৩২.১৯ Requirement Compliance Audit — ৭ ডিসেম্বর ২০২৬
+
+৩০ নভেম্বর–৬ ডিসেম্বরের নির্বাচিত Requirement-গুলোর Source Code পরিদর্শন, সম্পন্ন সীমিত Fix, অবশিষ্ট Blocker এবং PASS/FAIL/PARTIAL/NOT TESTED অবস্থা এখানে নথিভুক্ত:
+
+**[Requirement Compliance Audit — 2026-12-07 (Bangla)](docs/REQUIREMENT_COMPLIANCE_AUDIT_2026-12-07_BN.md)**
+
+এই Audit Report-এ কোনো Requirement FAIL/PARTIAL থাকলে সেটিকে বাস্তবায়িত বলে গণ্য করা যাবে না। বিশেষত Customer-added Listing Owner Claim/Merge, Preview Data Safety Gate এবং পূর্ণ Test Evidence সম্পন্ন না হওয়া পর্যন্ত সংশ্লিষ্ট কাজ Outstanding থাকবে।

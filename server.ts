@@ -194,6 +194,18 @@ export function createApp() {
     const requestedRole: UserRole = allowedSelfRoles.includes(role) ? role : 'customer';
 
     const db = getDb();
+    const requestedLocationId = typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null;
+    const registrationLocation = requestedLocationId
+      ? db.locations.find((l) => l.id === requestedLocationId) || null
+      : null;
+    if ((requestedRole === 'provider' || requestedRole === 'shop_owner') && !registrationLocation) {
+      return res.status(400).json({
+        error: 'সেবা প্রদানকারী/দোকান অ্যাকাউন্টের জন্য সঠিক সেবা-এলাকা নির্বাচন করুন। অনুমানভিত্তিক লোকেশন ব্যবহার করা হবে না।',
+      });
+    }
+    if (requestedLocationId && !registrationLocation) {
+      return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি। অনুগ্রহ করে আবার নির্বাচন করুন।' });
+    }
     const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     if (existing) {
       return res.status(409).json({
@@ -212,7 +224,7 @@ export function createApp() {
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
       accountStatus: 'active' as const,
-      locationId: typeof locationId === 'string' && locationId ? locationId : null,
+      locationId: requestedLocationId,
       createdAt: now,
       updatedAt: now,
     };
@@ -221,7 +233,7 @@ export function createApp() {
 
     // If registering as provider/shop_owner, create initial pending_review profile
     if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
-      const loc = db.locations.find((l) => l.id === userRecord.locationId) || db.locations[0];
+      const loc = registrationLocation!;
       const newProv: ProviderProfile = {
         id: `prv-${crypto.randomUUID().slice(0, 8)}`,
         userId: newUserId,
@@ -235,16 +247,20 @@ export function createApp() {
         skills: [],
         experienceYears: 1,
         serviceMode: requestedRole === 'shop_owner' ? 'shop' : 'home',
-        divisionId: loc?.divisionId || 'div-ctg',
-        districtId: loc?.districtId || 'dist-ctg',
+        divisionId: loc.divisionId || '',
+        districtId: loc.districtId || '',
         upazilaId: loc?.upazilaId || null,
         policeStationId: loc?.type === 'police_station' ? loc.id : null,
         unionOrAreaId: loc?.type === 'union' ? loc.id : null,
-        addressBn: loc ? loc.nameBn : 'বাংলাদেশ',
-        addressEn: loc ? loc.nameEn : 'Bangladesh',
-        lat: loc?.lat || 22.3569,
-        lng: loc?.lng || 91.7832,
-        serviceAreaIds: loc ? [loc.id] : [],
+        addressBn: loc.nameBn,
+        addressEn: loc.nameEn,
+        lat: loc.lat ?? 0,
+        lng: loc.lng ?? 0,
+        coordinateAccuracy:
+          Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
+            ? 'area'
+            : 'unknown',
+        serviceAreaIds: [loc.id],
         maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
         travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,
         travelFeePolicy: 'আলোচনা সাপেক্ষে',
@@ -1758,7 +1774,11 @@ export function createApp() {
 
     const db = getDb();
     const loc = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
-    if (locationId && !loc) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+    if (!loc) {
+      return res.status(400).json({
+        error: 'নতুন কর্মী/দোকান যুক্ত করতে সঠিক সেবা-এলাকা নির্বাচন করুন। অনুমানভিত্তিক লোকেশন ব্যবহার করা হবে না।',
+      });
+    }
 
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     let deduplicated = false;
@@ -1805,12 +1825,15 @@ export function createApp() {
       upazilaId: loc?.upazilaId || null,
       policeStationId: loc?.type === 'police_station' ? loc.id : null,
       unionOrAreaId: loc?.type === 'union' ? loc.id : null,
-      addressBn: String(addressBn || loc?.nameBn || 'বাংলাদেশ'),
-      addressEn: loc?.nameEn || 'Bangladesh',
-      lat: loc?.lat ?? 0,
-      lng: loc?.lng ?? 0,
-      coordinateAccuracy: loc ? 'area' : 'unknown',
-      serviceAreaIds: loc ? [loc.id] : [],
+      addressBn: String(addressBn || loc.nameBn),
+      addressEn: loc.nameEn,
+      lat: loc.lat ?? 0,
+      lng: loc.lng ?? 0,
+      coordinateAccuracy:
+        Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
+          ? 'area'
+          : 'unknown',
+      serviceAreaIds: [loc.id],
       maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
       travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
       travelFeePolicy: serviceMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',

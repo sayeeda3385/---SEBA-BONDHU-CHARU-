@@ -75,7 +75,7 @@ async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint
     const coords = [origin, ...missing.map(({ p }) => p)].map((p) => `${p.lng},${p.lat}`).join(';');
     try {
       const endpoint = process.env.ROUTING_API_URL || 'https://routing.openstreetmap.de/routed-car';
-      const response = await fetch(`${endpoint.replace(/\\/$/, '')}/table/v1/driving/${coords}?sources=0&destinations=${missing.map((_, i) => i + 1).join(';')}&annotations=distance`, {
+      const response = await fetch(`${(endpoint.endsWith('/') ? endpoint.slice(0, -1) : endpoint)}/table/v1/driving/${coords}?sources=0&destinations=${missing.map((_, i) => i + 1).join(';')}&annotations=distance`, {
         headers: { 'User-Agent': 'SebaBondhuCharu-Preview/1.0 (OpenStreetMap OSRM routing)' },
         signal: AbortSignal.timeout(12000),
       });

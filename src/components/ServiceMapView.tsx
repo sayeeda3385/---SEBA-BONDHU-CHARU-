@@ -2,6 +2,7 @@ import { Compass, ExternalLink, Minus, Plus, LocateFixed } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import type { ProviderProfile, ServiceCategory } from '../lib/types';
+import { getUsableProviderCoordinates } from '../lib/domain';
 
 interface ServiceMapViewProps {
   providers: (ProviderProfile & { distanceKm?: number | null })[];
@@ -24,12 +25,7 @@ const MIN_ZOOM = 5;
 const MAX_ZOOM = 18;
 
 function getCoordinates(provider?: ProviderProfile | null): { lat: number; lng: number } | null {
-  if (!provider || (provider.coordinateAccuracy !== 'gps' && provider.coordinateAccuracy !== 'area')) return null;
-  const lat = typeof provider.lat === 'number' ? provider.lat : Number(String(provider.lat ?? '').trim());
-  const lng = typeof provider.lng === 'number' ? provider.lng : Number(String(provider.lng ?? '').trim());
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) return null;
-  return { lat, lng };
+  return getUsableProviderCoordinates(provider);
 }
 
 function hasValidCoordinates(provider?: ProviderProfile | null): boolean {

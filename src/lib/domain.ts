@@ -209,6 +209,26 @@ export function searchLocations(
   return scored.slice(0, 30).map((item) => formatLocationResult(item.loc, allMap));
 }
 
+export function getUsableProviderCoordinates(
+  provider: Pick<ProviderProfile, 'lat' | 'lng' | 'coordinateAccuracy'> &
+    Partial<Pick<ProviderProfile, 'mapLocationPrecision'>> | null | undefined
+): { lat: number; lng: number } | null {
+  if (!provider) return null;
+  // Older Preview records stored mapLocationPrecision instead of coordinateAccuracy.
+  // Preserve exact/area geocoder results without inventing a GPS-precision claim.
+  const precision =
+    provider.coordinateAccuracy === 'gps' || provider.coordinateAccuracy === 'area'
+      ? provider.coordinateAccuracy
+      : provider.mapLocationPrecision;
+  if (precision !== 'gps' && precision !== 'area' && precision !== 'exact') return null;
+
+  const lat = Number(provider.lat);
+  const lng = Number(provider.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
+}
+
 export function calculateDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
   const toRad = (deg: number) => (deg * Math.PI) / 180;

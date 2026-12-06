@@ -20,20 +20,6 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install
-      - name: Regenerate lockfiles for Firebase cleanup PR
-        if: github.event_name == 'pull_request' && github.head_ref == 'audit/remove-unused-firebase-temp-2026-12-06'
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Upload regenerated dependency lockfiles
-        if: github.event_name == 'pull_request' && github.head_ref == 'audit/remove-unused-firebase-temp-2026-12-06'
-        uses: actions/upload-artifact@v4
-        with:
-          name: seba-dependency-lockfiles
-          path: |
-            package-lock.json
-            bun.lock
-      - name: High severity dependency gate for Firebase cleanup PR
-        if: github.event_name == 'pull_request' && github.head_ref == 'audit/remove-unused-firebase-temp-2026-12-06'
-        run: npm audit --audit-level=high
       - name: Dependency vulnerability report
         run: |
           npm audit --json > npm-audit.json || true

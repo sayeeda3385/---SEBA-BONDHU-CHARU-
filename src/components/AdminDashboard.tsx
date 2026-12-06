@@ -1150,8 +1150,18 @@ export function AdminDashboard({
               <div className="text-xs text-[#C7DFD4]">ক্যাটাগরি: {(item.categoryIds || []).map((id) => categories.find((cat) => cat.id === id)?.nameBn || id).join(" · ") || item.categoryLabel} · ঠিকানা: {item.address}</div>{item.duplicateOfProviderId && <div className="text-xs text-amber-300">সম্ভাব্য ডুপ্লিকেট — বিদ্যমান প্রোফাইল: {item.duplicateOfProviderId}</div>}
               <div className="text-xs text-[#9CC0B1]">ফোন: {item.phone || 'যাচাই প্রয়োজন'} · GPS: {item.coordinateAccuracy === 'gps' ? 'নির্ভুল GPS' : item.coordinateAccuracy === 'area' ? 'এলাকাভিত্তিক' : 'এখনো নিশ্চিত নয়'}</div>
               <div className="text-xs text-[#9CC0B1]">তথ্যসূত্র: {item.source} · {item.notes}</div>
+              <div className="text-xs text-[#9CC0B1]">দায়িত্বপ্রাপ্ত: {users.find((u) => u.id === item.assignedReviewerId)?.fullName || 'এখনো নির্ধারিত নয়'}</div>
               {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-300 underline break-all">তথ্যসূত্র খুলুন</a>}
               <div className="flex flex-wrap gap-2 pt-1">
+                <button type="button" onClick={async () => {
+                  const reviewers=users.filter((u)=>['admin','super_admin'].includes(u.role)&&u.accountStatus==='active');
+                  const options=reviewers.map((u)=>u.id+' — '+u.fullName).join('\n');
+                  const chosen=window.prompt('রিভিউ দায়িত্বপ্রাপ্ত Admin-এর ID লিখুন (ফাঁকা রাখলে দায়িত্ব বাতিল হবে):\n'+options,item.assignedReviewerId||'');
+                  if(chosen===null)return;
+                  const id=chosen.trim().split(' — ')[0];
+                  try{await api.adminReviewProviderCandidate(item.id,item.status,undefined,id);await loadAdminData();setNotice('রিভিউ দায়িত্ব সংরক্ষণ হয়েছে।');}
+                  catch(err:unknown){setError(err instanceof Error?err.message:'দায়িত্ব দেওয়া যায়নি।');}
+                }} className="px-3 py-1.5 text-xs rounded-lg border border-sky-500/40 text-sky-200">রিভিউ দায়িত্ব দিন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('প্রার্থী প্রাথমিকভাবে অনুমোদিত হয়েছে; এটি মালিকানা/লাইসেন্স যাচাই বা লাইভ প্রকাশ বোঝায় না।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">প্রাথমিক অনুমোদন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-rose-500/40 text-rose-200">বাতিল</button>

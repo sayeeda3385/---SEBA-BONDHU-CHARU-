@@ -387,7 +387,7 @@ export const api = {
       passwordResetRequests: PasswordResetRequest[];
     }>('/api/admin/users'),
 
-  adminUpdateUser: (userId: string, body: { fullName: string; phone: string; email?: string }) =>
+  adminUpdateUser: (userId: string, body: { fullName: string; phone: string; mobileNumbers?: string[]; email?: string }) =>
     requestJson<{ user: UserAccount }>(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
       method: 'PUT',
       body: JSON.stringify(body),

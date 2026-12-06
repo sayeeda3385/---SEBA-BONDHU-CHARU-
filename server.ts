@@ -89,7 +89,8 @@ async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint
         output[i] = km;
       });
     } catch {
-      missing.forEach(({ i }) => { roadDistanceCache.set(keys[i], null); output[i] = null; });
+      // Do not cache service/network failures; a later request may succeed.
+      missing.forEach(({ i }) => { output[i] = null; });
     }
     if (roadDistanceCache.size > 5000) {
       const oldest = roadDistanceCache.keys().next().value;

@@ -1762,7 +1762,7 @@ export function createApp() {
     if (!phoneRes.valid || !normalizedPrimaryPhone) {
       return res.status(400).json({ error: phoneRes.error });
     }
-    const normalizedPrimaryPhone = normalizedPrimaryPhone;
+    const normalizedPrimaryPhone = phoneRes.normalized as string;
     if (!password || String(password).length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }

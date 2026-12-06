@@ -5,6 +5,8 @@ import type { LocationSearchResult, UserAccount, UserRole } from '../lib/types';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProfileImagePicker } from './ProfileImagePicker';
+import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
 
@@ -372,20 +374,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               />
             )}
             <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="প্রোফাইল ছবি (ঐচ্ছিক)" />
-            <div>
-              <label htmlFor="reg-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                {role === 'shop_owner' ? 'মালিকের পূর্ণ নাম *' : 'পূর্ণ নাম'}
-              </label>
-              <input
-                id="reg-name"
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder={role === 'shop_owner' ? 'দোকান / প্রতিষ্ঠানের মালিকের নাম' : 'আপনার নাম'}
-                className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-              />
-            </div>
+            <UnifiedRegistrationFields name={fullName} onNameChange={setFullName} nameId="reg-name" nameLabel={role === 'shop_owner' ? 'মালিকের পূর্ণ নাম *' : 'পূর্ণ নাম'} namePlaceholder={role === 'shop_owner' ? 'দোকান / প্রতিষ্ঠানের মালিকের নাম' : 'আপনার নাম'} phone={phone} onPhoneChange={setPhone} phoneId="reg-phone" phoneLabel="মোবাইল নম্বর" phonePlaceholder="017XXXXXXXX" extraPhonesText={extraPhonesText} onExtraPhonesChange={setExtraPhonesText} extraPhonesId="reg-extra-phones" inputClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
             {role === 'shop_owner' && (
               <div>
                 <label htmlFor="reg-shop-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
@@ -404,20 +393,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="reg-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                  মোবাইল নম্বর
-                </label>
-                <input
-                  id="reg-phone"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="017XXXXXXXX"
-                  className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-                />
-              </div>
+              
               <div>
                 <label htmlFor="reg-role" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                   ব্যবহারকারীর ধরন
@@ -434,7 +410,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 </select>
               </div>
             </div>
-            <div><label htmlFor="reg-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত মোবাইল নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="reg-extra-phones" rows={2} value={extraPhonesText} onChange={(e)=>setExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/><p className="text-[11px] text-[#8BB3A3]">কমা বা নতুন লাইনে আলাদা করুন।</p></div>
+            
             <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
               <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
               <RegistrationLocationSelector
@@ -517,35 +493,9 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
 
             {creatorFormOpen ? (
               <form onSubmit={handleCreateCreator} className="space-y-3">
-                <div>
-                  <label htmlFor="cr-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                    ক্রিয়েটর / অ্যাডমিনের নাম *
-                  </label>
-                  <input
-                    id="cr-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="আপনার পূর্ণ নাম"
-                    className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-                  />
-                </div>
+                <UnifiedRegistrationFields name={fullName} onNameChange={setFullName} nameId="cr-name" nameLabel="ক্রিয়েটর / অ্যাডমিনের নাম *" namePlaceholder="আপনার পূর্ণ নাম" phone={phone} onPhoneChange={setPhone} phoneId="cr-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="01XXXXXXXXX" extraPhonesText={extraPhonesText} onExtraPhonesChange={setExtraPhonesText} extraPhonesId="cr-extra-phones" inputClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="cr-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                      মোবাইল নম্বর *
-                    </label>
-                    <input
-                      id="cr-phone"
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="01XXXXXXXXX"
-                      className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-                    />
-                  </div>
+                  
                   <div>
                     <label htmlFor="cr-email" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                       ইমেইল (ঐচ্ছিক)
@@ -560,7 +510,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                     />
                   </div>
                 </div>
-                <div><label htmlFor="cr-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">অতিরিক্ত যোগাযোগ নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="cr-extra-phones" rows={2} value={extraPhonesText} onChange={(e)=>setExtraPhonesText(e.target.value)} placeholder="০১৮XXXXXXXX, ০১৯XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]"/></div>
+                
                 {creatorStatus?.requiresSetupCode && (
                   <div>
                     <label htmlFor="cr-code" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

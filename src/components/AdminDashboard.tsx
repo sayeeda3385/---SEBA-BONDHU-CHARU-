@@ -27,6 +27,8 @@ import { RegistrationLocationSelector, type RegistrationAddressParts } from './R
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { CategoryImage } from './CategoryImage';
+import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+
 
 declare global {
   interface Window {
@@ -1814,11 +1816,12 @@ export function AdminDashboard({
           <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} />
+            <UnifiedRegistrationFields name={newUserName} onNameChange={setNewUserName} nameId="admin-new-user-name" nameLabel="পূর্ণ নাম *" namePlaceholder="পূর্ণ নাম" phone={newUserPhone} onPhoneChange={setNewUserPhone} phoneId="admin-new-user-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="মোবাইল 01XXXXXXXXX" extraPhonesText={newUserExtraPhonesText} onExtraPhonesChange={setNewUserExtraPhonesText} extraPhonesId="admin-new-user-extra-phones" containerClassName="grid sm:grid-cols-3 gap-2" inputClassName={inputClass} textareaClassName={inputClass} labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
             <div className="grid sm:grid-cols-4 gap-2">
-              <input required value={newUserName} onChange={e=>setNewUserName(e.target.value)} placeholder="পূর্ণ নাম" className={inputClass}/>
-              <input required type="tel" value={newUserPhone} onChange={e=>setNewUserPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX" className={inputClass}/>
+              
+              
               <input required minLength={6} type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="প্রাথমিক পাসওয়ার্ড" className={inputClass}/>
-              <textarea rows={2} value={newUserExtraPhonesText} onChange={e=>setNewUserExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত মোবাইল নম্বর (সর্বমোট ৫টি)" className={inputClass}/>
+              
               <div className="flex gap-2"><select value={newUserRole} onChange={e=>setNewUserRole(e.target.value as typeof newUserRole)} className={inputClass}><option value="customer">Customer</option><option value="provider">Provider</option><option value="shop_owner">Shop Owner</option></select><button className="min-h-11 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">তৈরি</button></div>
             </div><p className="text-[11px] text-[#9CC0B1]">নতুন account-এ OTP ছাড়াই password login; ফোন নম্বর unverified হিসেবে থাকবে। Elevated Admin role শুধুমাত্র Super Admin তৈরি করতে পারবেন।</p>
           </form>
@@ -1904,24 +1907,11 @@ export function AdminDashboard({
                 <span>নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন (Super Admin)</span>
               </h3>
               <ProfileImagePicker value={admProfileImage} onChange={setAdmProfileImage} label="অ্যাডমিন / ক্রিয়েটরের প্রোফাইল ছবি" />
+              <UnifiedRegistrationFields name={admName} onNameChange={setAdmName} nameId="admin-create-name" nameLabel="পূর্ণ নাম *" namePlaceholder="পূর্ণ নাম *" phone={admPhone} onPhoneChange={setAdmPhone} phoneId="admin-create-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="মোবাইল 01XXXXXXXXX *" extraPhonesText={admExtraPhonesText} onExtraPhonesChange={setAdmExtraPhonesText} extraPhonesId="admin-create-extra-phones" containerClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" inputClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  value={admName}
-                  onChange={(e) => setAdmName(e.target.value)}
-                  placeholder="পূর্ণ নাম *"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={admPhone}
-                  onChange={(e) => setAdmPhone(e.target.value)}
-                  placeholder="মোবাইল 01XXXXXXXXX *"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-                />
-                <textarea rows={2} value={admExtraPhonesText} onChange={(e)=>setAdmExtraPhonesText(e.target.value)} placeholder="অতিরিক্ত নম্বর (সর্বোচ্চ ৪টি)" className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" />
+                
+                
+                
                 <input
                   type="email"
                   value={admEmail}

@@ -24,6 +24,8 @@ import { RegistrationLocationSelector, type RegistrationAddressParts } from './R
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { ProfileImagePicker } from './ProfileImagePicker';
+import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+
 
 interface UserPanelProps {
   currentUser: UserAccount | null;
@@ -586,20 +588,11 @@ export function UserPanel({
               }}
             />
 
-            <div>
-              <label htmlFor="comm-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                {entityKind === 'shop' ? 'প্রতিষ্ঠান / দোকানের নাম *' : 'কর্মী / ব্যক্তির নাম *'}
+            <UnifiedRegistrationFields name={displayName} onNameChange={setDisplayName} nameId="comm-name" nameLabel={entityKind === 'shop' ? 'প্রতিষ্ঠান / দোকানের নাম *' : 'কর্মী / ব্যক্তির নাম *'} namePlaceholder={entityKind === 'shop' ? 'যেমন: কর্ণফুলী এসি সার্ভিস সেন্টার' : 'যেমন: মোঃ জসিম ইলেকট্রিশিয়ান'} phone={phone} onPhoneChange={setPhone} phoneId="comm-phone" phoneLabel={`যোগাযোগের মোবাইল নম্বর ${isPublicInstitution ? '(ঐচ্ছিক)' : '*'}`} phonePlaceholder="017XXXXXXXX" phoneRequired={!isPublicInstitution} extraPhonesText={providerExtraPhonesText} onExtraPhonesChange={setProviderExtraPhonesText} extraPhonesId="comm-extra-phones" inputClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
+            <label className="mt-2 flex items-start gap-2 text-xs text-[#C7DFD4]">
+                <input type="checkbox" checked={isPublicInstitution} onChange={(e) => { setIsPublicInstitution(e.target.checked); if (e.target.checked) { setPhone(''); setAltPhone(''); setProviderExtraPhonesText(''); } }} className="mt-0.5 accent-emerald-400" />
+                <span>এটি সরকারি / জনসেবা প্রতিষ্ঠান (যেমন কমিউনিটি ক্লিনিক, স্বাস্থ্য ও পরিবার কল্যাণ কেন্দ্র); প্রকাশিত মোবাইল নম্বর নেই</span>
               </label>
-              <input
-                id="comm-name"
-                type="text"
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder={entityKind === 'shop' ? 'যেমন: কর্ণফুলী এসি সার্ভিস সেন্টার' : 'যেমন: মোঃ জসিম ইলেকট্রিশিয়ান'}
-                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-              />
-            </div>
 
             {entityKind === 'shop' && (
               <div>
@@ -619,30 +612,13 @@ export function UserPanel({
               </div>
             )}
 
-            <div>
-              <label htmlFor="comm-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                যোগাযোগের মোবাইল নম্বর {isPublicInstitution ? '(ঐচ্ছিক)' : '*'}
-              </label>
-              <input
-                id="comm-phone"
-                type="tel"
-                required={!isPublicInstitution}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="017XXXXXXXX"
-                className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-              />
-              <label className="mt-2 flex items-start gap-2 text-xs text-[#C7DFD4]">
-                <input type="checkbox" checked={isPublicInstitution} onChange={(e) => { setIsPublicInstitution(e.target.checked); if (e.target.checked) { setPhone(''); setAltPhone(''); setProviderExtraPhonesText(''); } }} className="mt-0.5 accent-emerald-400" />
-                <span>এটি সরকারি / জনসেবা প্রতিষ্ঠান (যেমন কমিউনিটি ক্লিনিক, স্বাস্থ্য ও পরিবার কল্যাণ কেন্দ্র); প্রকাশিত মোবাইল নম্বর নেই</span>
-              </label>
-            </div>
+            
             <div>
               <label htmlFor="comm-alt-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিকল্প মোবাইল নম্বর (ঐচ্ছিক)</label>
               <input id="comm-alt-phone" type="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder="018XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" />
             </div>
 
-            <div><label htmlFor="comm-extra-phones" className="block text-xs font-semibold text-[#C7DFD4] mb-1">আরও যোগাযোগ নম্বর (প্রধান নম্বরসহ সর্বমোট ৫টি)</label><textarea id="comm-extra-phones" rows={2} value={providerExtraPhonesText} onChange={(e)=>setProviderExtraPhonesText(e.target.value)} placeholder="০১৯XXXXXXXX, ০১৬XXXXXXXX" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]"/></div>
+            
             <div>
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">সেবার ধরন (ক্যাটাগরি) *</span>
               <select

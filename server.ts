@@ -733,9 +733,18 @@ export function createApp() {
             )
           : null;
         const coordinateAccuracy = p.coordinateAccuracy || (legacyAreaMatch ? 'area' : 'unknown');
-        const hasCoordinates = (coordinateAccuracy === 'gps' || coordinateAccuracy === 'area') && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0);
+        // Older imported and manually-added profiles may have valid coordinates
+        // but no coordinateAccuracy flag. Use their finite non-zero coordinates
+        // for radius discovery; keep their precision marked as unknown so the UI
+        // can display an approximate distance and the map can avoid false-precision pins.
+        const hasDistanceCoordinates =
+          Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
+          p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180 &&
+          !(p.lat === 0 && p.lng === 0);
         const distanceKm =
-          refLat !== null && refLng !== null && hasCoordinates ? calculateDistanceKm(refLat, refLng, p.lat, p.lng) : null;
+          refLat !== null && refLng !== null && hasDistanceCoordinates
+            ? calculateDistanceKm(refLat, refLng, p.lat, p.lng)
+            : null;
         return { ...p, coordinateAccuracy, distanceKm };
       })
       .filter((p) => {

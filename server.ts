@@ -530,7 +530,9 @@ export function createApp() {
   });
 
   app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), async (req, res) => {
-    const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng } = req.body || {};
+    const creatorLat = mapLat == null || mapLat === '' ? null : Number(mapLat); const creatorLng = mapLng == null || mapLng === '' ? null : Number(mapLng);
+    if ((creatorLat === null) !== (creatorLng === null) || (creatorLat !== null && (creatorLng === null || !Number.isFinite(creatorLat) || !Number.isFinite(creatorLng) || creatorLat < 20.5 || creatorLat > 26.8 || creatorLng < 88 || creatorLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -587,6 +589,7 @@ export function createApp() {
     const creatorRecord = {
       id: newUserId,
       fullName: fullName.trim(),
+      profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized || '',
       phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
@@ -594,7 +597,8 @@ export function createApp() {
       role: 'super_admin' as const,
       phoneVerificationStatus: 'admin_verified' as const,
       accountStatus: 'active' as const,
-      locationId: null,
+      locationId: typeof locationId==='string'&&locationId?locationId:null,
+      divisionId:divisionId||null, districtId:districtId||null, upazilaId:upazilaId||null, policeStationId:policeStationId||null, policeStationName:typeof policeStationName==='string'?policeStationName.slice(0,120):undefined, municipalityId:municipalityId||null, cityCorporationId:cityCorporationId||null, unionOrAreaId:unionOrAreaId||null, wardId:wardId||null, wardName:typeof wardName==='string'?wardName.slice(0,80):undefined, localAreaName:typeof localAreaName==='string'?localAreaName.slice(0,160):undefined, villageName:typeof villageName==='string'?villageName.slice(0,160):undefined, stationName:typeof stationName==='string'?stationName.slice(0,120):undefined, detailedAddress:typeof detailedAddress==='string'?detailedAddress.slice(0,500):undefined, mapLat:creatorLat, mapLng:creatorLng,
       savedProviderIds: [],
       createdAt: now,
       updatedAt: now,

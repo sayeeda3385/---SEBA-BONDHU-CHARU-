@@ -177,14 +177,21 @@ function MarketplaceApp() {
       let routedItems = res.items.map((item) => ({ ...item, distanceKm: null as number | null }));
       if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) &&
         !(origin.lat === 0 && origin.lng === 0)) {
-        const routable = res.items.slice(0, 80);
-        const routeResult = routable.length ? await api.getRoadDistances(
-          origin,
-          routable.map((item) => ({ lat: item.lat, lng: item.lng }))
-        ) : { distancesKm: [] as (number | null)[] };
+        const roadDistances: (number | null)[] = [];
+        // OSRM table requests are capped at 80 destinations; process every
+        // provider in sequential batches so no profile silently loses its road distance.
+        for (let offset = 0; offset < res.items.length; offset += 80) {
+          if (requestId !== providerSearchRequest.current) break;
+          const batch = res.items.slice(offset, offset + 80);
+          const routeResult = await api.getRoadDistances(
+            origin,
+            batch.map((item) => ({ lat: item.lat, lng: item.lng }))
+          );
+          roadDistances.push(...routeResult.distancesKm);
+        }
         routedItems = res.items.map((item, index) => ({
           ...item,
-          distanceKm: index < 80 ? (routeResult.distancesKm[index] ?? null) : null,
+          distanceKm: roadDistances[index] ?? null,
         }));
         routedItems.sort((left, right) => {
           if (left.verificationStatus === 'verified' && right.verificationStatus !== 'verified') return -1;

@@ -941,9 +941,9 @@ export function createApp() {
           ? addressBn.trim().slice(0, 220)
           : loc?.nameBn || 'বাংলাদেশ',
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: hasGps ? Number(lat) : loc?.lat ?? 0,
-      lng: hasGps ? Number(lng) : loc?.lng ?? 0,
-      coordinateAccuracy: hasGps ? 'gps' : loc ? 'area' : 'unknown',
+      lat: hasGps ? Number(lat) : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
+      lng: hasGps ? Number(lng) : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
+      coordinateAccuracy: hasGps ? 'gps' : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? 'area' : 'unknown',
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),

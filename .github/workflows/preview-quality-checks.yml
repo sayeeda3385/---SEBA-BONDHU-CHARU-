@@ -20,6 +20,10 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install
+      - name: Dependency vulnerability report
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const report=require('./npm-audit.json'); const vulns=report.vulnerabilities||{}; console.log('DEPENDENCY_AUDIT', JSON.stringify({metadata:report.metadata?.vulnerabilities||{}, packages:Object.entries(vulns).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,advisories:(v.via||[]).filter(x=>typeof x==='object').map(x=>({title:x.title,url:x.url,range:x.range}))}))}, null, 2));"
       - name: TypeScript check
         run: bun run lint
       - name: Unit tests

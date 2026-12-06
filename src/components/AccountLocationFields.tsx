@@ -7,7 +7,7 @@ interface AccountLocationFieldsProps {
   addressParts: RegistrationAddressParts;
   onAddressPartsChange: (value: RegistrationAddressParts) => void;
   coordinates: {lat:number;lng:number} | null;
-  onCoordinatesChange: (value: {lat:number;lng:number} | null) => void;
+  onCoordinatesChange: (value: {lat:number;lng:number} | null, precision?: 'exact'|'area') => void;
   detailedAddress: string;
   onDetailedAddressChange: (value:string) => void;
   inputClassName?: string;

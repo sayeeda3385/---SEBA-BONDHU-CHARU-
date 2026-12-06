@@ -15,7 +15,6 @@ import { ServiceMapView } from './components/ServiceMapView';
 import { SupportCenter } from './components/SupportCenter';
 import { UserPanel } from './components/UserPanel';
 import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
-import { testFirestoreConnection } from './lib/firebase';
 import type {
   Booking,
   LocationSearchResult,
@@ -99,7 +98,6 @@ function MarketplaceApp() {
   const providerSearchRequest = useRef(0);
 
   useEffect(() => {
-    testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
     restoreAuthSession()

@@ -798,9 +798,18 @@ export function createApp() {
     const entityKind = req.query.entity_kind ? String(req.query.entity_kind) : '';
     const minRating = Number(req.query.min_rating || 0);
     const maxPrice = Number(req.query.max_price || 0);
-    const lat = req.query.lat ? Number(req.query.lat) : null;
-    const lng = req.query.lng ? Number(req.query.lng) : null;
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
     const radiusKm = req.query.radius_km ? Number(req.query.radius_km) : null;
+    const hasAnyCoordinate = req.query.lat !== undefined || req.query.lng !== undefined;
+    const hasValidCoordinatePair =
+      lat !== null && lng !== null &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
+      !(lat === 0 && lng === 0);
+    if (hasAnyCoordinate && !hasValidCoordinatePair) {
+      return res.status(400).json({ error: 'GPS latitude ও longitude সঠিকভাবে দিন; 0,0 গ্রহণযোগ্য নয়।' });
+    }
 
     const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
     const refLat = lat ?? selectedLocation?.lat ?? null;

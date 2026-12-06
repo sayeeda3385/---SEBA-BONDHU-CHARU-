@@ -475,6 +475,31 @@ export function AdminDashboard({
     }
   }
 
+  async function handleProviderReviewDecision(provider: ProviderProfile, status: 'verified' | 'rejected') {
+    setError('');
+    setPendingReviewError('');
+    let reason: string | undefined;
+    if (status === 'rejected') {
+      const entered = window.prompt(`প্রোফাইল প্রত্যাখ্যানের কারণ লিখুন: ${provider.displayName}`, 'প্রয়োজনীয় তথ্য/যাচাই সম্পূর্ণ নয়।');
+      if (entered === null) return;
+      reason = entered.trim();
+      if (!reason) {
+        setPendingReviewError('প্রত্যাখ্যানের কারণ লিখতে হবে।');
+        return;
+      }
+    }
+    try {
+      await api.adminVerifyProvider(provider.id, status, reason);
+      setNotice(status === 'verified' ? 'প্রোফাইল যাচাই করে প্রকাশ করা হয়েছে।' : 'প্রোফাইল প্রত্যাখ্যান করা হয়েছে।');
+      await loadPendingReviewProviders();
+      onRefreshCatalog();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'রিভিউ সিদ্ধান্ত সংরক্ষণ করা যায়নি।';
+      setError(message);
+      setPendingReviewError(message);
+    }
+  }
+
   async function loadAdminData() {
     void loadPendingReviewProviders();
     try {
@@ -1625,13 +1650,17 @@ export function AdminDashboard({
 
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.adminVerifyProvider(p.id, 'verified');
-                          onRefreshCatalog();
-                        }}
+                        onClick={() => void handleProviderReviewDecision(p, 'verified')}
                         className="px-2.5 py-1 bg-[#6EE7B7] text-[#05241B] rounded-md text-[11px] font-bold inline-flex items-center gap-1"
                       >
-                        <CheckCircle2 className="w-3 h-3" /> Verify
+                        <CheckCircle2 className="w-3 h-3" /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleProviderReviewDecision(p, 'rejected')}
+                        className="px-2.5 py-1 bg-rose-950/60 text-rose-200 border border-rose-500/40 rounded-md text-[11px] font-semibold"
+                      >
+                        Reject
                       </button>
                       <button
                         type="button"

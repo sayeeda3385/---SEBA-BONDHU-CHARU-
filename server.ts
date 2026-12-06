@@ -2140,7 +2140,7 @@ export function createApp() {
   });
 
   app.patch('/api/admin/provider-candidates/:id', requireAdmin, async (req: AuthedRequest, res) => {
-    const { status, notes } = req.body || {};
+    const { status, notes, assignedReviewerId } = req.body || {};
     if (!['pending_review', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'অবৈধ যাচাই স্ট্যাটাস।' });
     }
@@ -2149,6 +2149,10 @@ export function createApp() {
     const candidate = db.providerCandidates.find((item) => item.id === req.params.id);
     if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
     candidate.status = status as ProviderCandidate['status'];
+    if (assignedReviewerId !== undefined) {
+      if (assignedReviewerId && !db.users.some((u) => u.id === assignedReviewerId && ['admin', 'super_admin'].includes(u.role) && u.accountStatus === 'active')) return res.status(400).json({ error: 'নির্বাচিত রিভিউয়ার সক্রিয় Admin নন।' });
+      candidate.assignedReviewerId = assignedReviewerId || undefined;
+    }
     if (typeof notes === 'string') candidate.notes = notes.slice(0, 1000);
     appendAuditLog({
       actorId: req.authUser!.userId,

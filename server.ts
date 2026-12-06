@@ -1635,7 +1635,7 @@ export function createApp() {
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, (req:AuthedRequest,res)=>{
+  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{
     const {fullName,phone,password,role}=req.body||{};
     if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
     const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
@@ -1643,9 +1643,10 @@ export function createApp() {
     const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
     const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
     const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});res.status(201).json({user:sanitizeUser(user)});
+    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
+    res.status(201).json({user:sanitizeUser(user)});
   });
-  app.post('/api/admin/admins', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -1690,10 +1691,11 @@ export function createApp() {
       entityId: newAdmin.id,
       summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
     });
+    await persistDb();
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
-  app.post('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/role', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'ব্যবহারকারীর রোল পরিবর্তন করতে Super Admin অনুমতি প্রয়োজন।' });
     }
@@ -1720,11 +1722,12 @@ export function createApp() {
       entityId: target.id,
       summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
     });
+    await persistDb();
     res.json({ user: sanitizeUser(target) });
   });
 
   // Admin-assisted password reset (NO OTP)
-  app.post('/api/admin/users/:id/reset-password', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req: AuthedRequest, res) => {
     const { tempPassword, requestId } = req.body || {};
     if (!tempPassword || String(tempPassword).length < 6) {
       return res.status(400).json({ error: 'Temporary password must be at least 6 characters.' });
@@ -1750,6 +1753,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Admin issued temporary password (no OTP) for ${target.phoneNormalized}`,
     });
+    await persistDb();
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
@@ -1891,7 +1895,7 @@ export function createApp() {
     res.json({provider:p});
   });
 
-  app.post('/api/admin/workers/:id/verify', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/workers/:id/verify', requireAdmin, async (req: AuthedRequest, res) => {
     const { verificationStatus } = req.body || {};
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
@@ -1911,6 +1915,7 @@ export function createApp() {
       entityId: provider.id,
       summary: `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
     });
+    await persistDb();
     res.json({ provider });
   });
 
@@ -1934,7 +1939,7 @@ export function createApp() {
     res.json({ items: items.slice().sort((a, b) => a.status.localeCompare(b.status) || a.displayName.localeCompare(b.displayName)), summary });
   });
 
-  app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/provider-candidates/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const { status, notes } = req.body || {};
     if (!['pending_review', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'অবৈধ যাচাই স্ট্যাটাস।' });
@@ -1954,6 +1959,7 @@ export function createApp() {
       entityId: candidate.id,
       summary: `Set candidate ${candidate.displayName} status to ${candidate.status}`,
     });
+    await persistDb();
     res.json({ item: candidate });
   });
 
@@ -1967,7 +1973,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.patch('/api/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/reviews/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const { moderationStatus } = req.body || {};
     if (moderationStatus !== 'approved' && moderationStatus !== 'hidden') {
       return res.status(400).json({ error: 'Invalid moderation status.' });
@@ -1997,11 +2003,12 @@ export function createApp() {
       summary: `Set review ${review.id} moderationStatus to ${moderationStatus}`,
     });
 
+    await persistDb();
     res.json({ review, provider: provider || null });
   });
 
   // Dynamic Category Builder CRUD + Safe Archive
-  app.post('/api/admin/categories', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories', requireAdmin, async (req: AuthedRequest, res) => {
     const {
       nameBn,
       nameEn,
@@ -2056,10 +2063,11 @@ export function createApp() {
       entityId: cat.id,
       summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
     });
+    await persistDb();
     res.status(201).json({ category: cat });
   });
 
-  app.put('/api/admin/categories/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/admin/categories/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -2101,10 +2109,11 @@ export function createApp() {
       entityId: cat.id,
       summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
-  app.post('/api/admin/categories/:id/archive', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/categories/:id/archive', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const cat = db.categories.find((c) => c.id === req.params.id);
     if (!cat) return res.status(404).json({ error: 'Category not found.' });
@@ -2119,11 +2128,12 @@ export function createApp() {
       entityId: cat.id,
       summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
     });
+    await persistDb();
     res.json({ category: cat });
   });
 
   // Admin Location Management
-  app.post('/api/admin/locations', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/locations', requireAdmin, async (req: AuthedRequest, res) => {
     const { type, nameBn, nameEn, parentId, aliases, lat, lng } = req.body || {};
     if (!type || !nameBn || !nameEn) {
       return res.status(400).json({ error: 'লোকেশনের ধরন, বাংলা নাম ও ইংরেজি নাম দিন।' });
@@ -2170,10 +2180,11 @@ export function createApp() {
       entityId: loc.id,
       summary: `Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`,
     });
+    await persistDb();
     res.status(201).json({ location: loc });
   });
 
-  app.put('/api/admin/locations/:id', requireAdmin, (req:AuthedRequest,res)=>{
+  app.put('/api/admin/locations/:id', requireAdmin, async (req:AuthedRequest,res)=>{
     const db=getDb(), loc=db.locations.find(x=>x.id===req.params.id);if(!loc)return res.status(404).json({error:'Location not found'});
     const {nameBn,nameEn,parentId,aliases,status,lat,lng}=req.body||{};
     if(nameBn!==undefined)loc.nameBn=String(nameBn).trim();if(nameEn!==undefined)loc.nameEn=String(nameEn).trim();
@@ -2182,9 +2193,10 @@ export function createApp() {
     if(status==='active'||status==='inactive')loc.status=status;
     if(lat!==undefined)loc.lat=Number(lat)||loc.lat;if(lng!==undefined)loc.lng=Number(lng)||loc.lng;
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});
+    await persistDb();
     res.json({location:loc});
   });
-  app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((c) => c.id === req.params.id);
@@ -2209,6 +2221,7 @@ export function createApp() {
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} -> ${ticket.status}`,
     });
+    await persistDb();
     res.json({ ticket });
   });
 
@@ -2217,7 +2230,7 @@ export function createApp() {
     res.json({ items: db.auditLogs.slice(0, 100) });
   });
 
-  app.post('/api/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/settings', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const { aiEnabled, contactSharingPolicy, cancellationPolicyNote } = req.body || {};
     if (typeof aiEnabled === 'boolean') db.systemConfig.aiEnabled = aiEnabled;
@@ -2240,6 +2253,7 @@ export function createApp() {
       entityId: 'global',
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
+    await persistDb();
     res.json({ systemConfig: db.systemConfig });
   });
 
@@ -2259,7 +2273,7 @@ export function createApp() {
     res.json({ items });
   });
 
-  app.post('/api/notices', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/notices', requireAdmin, async (req: AuthedRequest, res) => {
     const { titleBn, titleEn, bodyBn, bodyEn, priority, isActive, pinned } = req.body || {};
     if (!titleBn || typeof titleBn !== 'string' || titleBn.trim().length < 3) {
       return res.status(400).json({ error: 'নোটিশের বাংলা শিরোনাম লিখুন (কমপক্ষে ৩ অক্ষর)।' });
@@ -2296,10 +2310,11 @@ export function createApp() {
       entityId: item.id,
       summary: `Created scrollable notice: ${item.titleBn}`,
     });
+    await persistDb();
     res.status(201).json({ notice: item });
   });
 
-  app.put('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.put('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const item = (db.notices || []).find((n) => n.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'Notice not found.' });
@@ -2332,10 +2347,11 @@ export function createApp() {
       entityId: item.id,
       summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
     });
+    await persistDb();
     res.json({ notice: item });
   });
 
-  app.delete('/api/notices/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.delete('/api/notices/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db = getDb();
     const idx = (db.notices || []).findIndex((n) => n.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Notice not found.' });
@@ -2349,6 +2365,7 @@ export function createApp() {
       entityId: removed.id,
       summary: `Deleted notice ${removed.titleBn}`,
     });
+    await persistDb();
     res.json({ ok: true, deletedId: removed.id });
   });
 

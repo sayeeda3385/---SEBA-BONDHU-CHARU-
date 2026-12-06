@@ -54,6 +54,56 @@ import {
 
 dotenv.config();
 
+type RoutingPoint = { lat: number; lng: number };
+const roadDistanceCache = new Map<string, number | null>();
+let lastRoutingRequestAt = 0;
+let routingQueue: Promise<void> = Promise.resolve();
+
+async function getRoadDistances(origin: RoutingPoint, destinations: RoutingPoint[]): Promise<(number | null)[]> {
+  const valid = (p: RoutingPoint) => Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
+    p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180 && !(p.lat === 0 && p.lng === 0);
+  if (!valid(origin)) return destinations.map(() => null);
+  const keys = destinations.map((p) => `${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}:${p.lat.toFixed(5)},${p.lng.toFixed(5)}`);
+  const output: (number | null)[] = destinations.map((_, i) => roadDistanceCache.get(keys[i]) ?? null);
+  const missing = destinations.map((p, i) => ({ p, i })).filter(({ p, i }) => valid(p) && !roadDistanceCache.has(keys[i]));
+  if (!missing.length) return output;
+  // The free FOSSGIS OSRM demo permits at most one request per second.
+  const run = async () => {
+    const waitMs = Math.max(0, 1100 - (Date.now() - lastRoutingRequestAt));
+    if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    lastRoutingRequestAt = Date.now();
+    const coords = [origin, ...missing.map(({ p }) => p)].map((p) => `${p.lng},${p.lat}`).join(';');
+    try {
+      const endpoint = process.env.ROUTING_API_URL || 'https://routing.openstreetmap.de/routed-car';
+      const response = await fetch(`${(endpoint.endsWith('/') ? endpoint.slice(0, -1) : endpoint)}/table/v1/driving/${coords}?sources=0&destinations=${missing.map((_, i) => i + 1).join(';')}&annotations=distance`, {
+        headers: { 'User-Agent': 'SebaBondhuCharu-Preview/1.0 (OpenStreetMap OSRM routing)' },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error(`Routing HTTP ${response.status}`);
+      const data = await response.json() as { code?: string; distances?: (number | null)[][] };
+      if (data.code !== 'Ok' || !Array.isArray(data.distances?.[0])) throw new Error('Invalid routing response');
+      missing.forEach(({ i }, index) => {
+        const meters = data.distances![0][index];
+        const km = typeof meters === 'number' && Number.isFinite(meters) && meters >= 0 ? Math.round((meters / 1000) * 10) / 10 : null;
+        roadDistanceCache.set(keys[i], km);
+        output[i] = km;
+      });
+    } catch {
+      // Do not cache service/network failures; a later request may succeed.
+      missing.forEach(({ i }) => { output[i] = null; });
+    }
+    if (roadDistanceCache.size > 5000) {
+      const oldest = roadDistanceCache.keys().next().value;
+      if (oldest) roadDistanceCache.delete(oldest);
+    }
+  };
+  const current = routingQueue.then(run, run);
+  routingQueue = current.then(() => undefined, () => undefined);
+  await current;
+  return output;
+}
+
+
 interface AuthedRequest extends Request {
   authUser?: {
     userId: string;
@@ -665,6 +715,15 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // DISCOVERY & PROFILES (Providers & Shops)
   // ---------------------------------------------------------------------------
+
+  app.post('/api/routes/distances', async (req, res) => {
+    const origin = req.body?.origin as RoutingPoint | undefined;
+    const destinations = Array.isArray(req.body?.destinations) ? req.body.destinations.slice(0, 80) as RoutingPoint[] : [];
+    if (!origin || destinations.length === 0) return res.status(400).json({ error: 'Origin and destination coordinates are required.' });
+    const distancesKm = await getRoadDistances(origin, destinations);
+    res.json({ distancesKm, source: 'OpenStreetMap / OSRM', profile: 'driving' });
+  });
+
   app.get('/api/providers/nearby', (req, res) => {
     const db = getDb();
     const q = normalizeSearchText(String(req.query.q || ''));

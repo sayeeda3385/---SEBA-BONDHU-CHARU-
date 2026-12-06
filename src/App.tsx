@@ -170,8 +170,33 @@ function MarketplaceApp() {
         lat: userCoords?.lat,
         lng: userCoords?.lng,
       });
+      const origin = userCoords || (selectedLocation ? {
+        lat: selectedLocation.location.lat,
+        lng: selectedLocation.location.lng,
+      } : null);
+      let routedItems = res.items.map((item) => ({ ...item, distanceKm: null as number | null }));
+      if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) &&
+        !(origin.lat === 0 && origin.lng === 0)) {
+        const routable = res.items.slice(0, 80);
+        const routeResult = routable.length ? await api.getRoadDistances(
+          origin,
+          routable.map((item) => ({ lat: item.lat, lng: item.lng }))
+        ) : { distancesKm: [] as (number | null)[] };
+        routedItems = res.items.map((item, index) => ({
+          ...item,
+          distanceKm: index < 80 ? (routeResult.distancesKm[index] ?? null) : null,
+        }));
+        routedItems.sort((left, right) => {
+          if (left.verificationStatus === 'verified' && right.verificationStatus !== 'verified') return -1;
+          if (right.verificationStatus === 'verified' && left.verificationStatus !== 'verified') return 1;
+          if (left.distanceKm !== null && right.distanceKm !== null) return left.distanceKm - right.distanceKm;
+          if (left.distanceKm !== null) return -1;
+          if (right.distanceKm !== null) return 1;
+          return right.ratingAvg - left.ratingAvg;
+        });
+      }
       if (requestId === providerSearchRequest.current) {
-        setProviders(res.items);
+        setProviders(routedItems);
         setDirectoryTotals(res.totals || { providers: 0, shops: 0 });
         if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId)) {
           setSelectedMapProviderId('');
@@ -196,14 +221,11 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     try {
       const res = await api.getLocationsHierarchy();
-      // Nearby-area suggestions should show villages and nearby alternative
-      // upazilas, not the customer's own upazila or unrelated city wards.
-      const distance = (aLat: number, aLng: number) => {
+      const straightLine = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
         const dLat = rad(aLat - lat);
         const dLng = rad(aLng - lng);
-        const value =
-          Math.sin(dLat / 2) ** 2 +
+        const value = Math.sin(dLat / 2) ** 2 +
           Math.cos(rad(lat)) * Math.cos(rad(aLat)) * Math.sin(dLng / 2) ** 2;
         const safeValue = Math.min(1, Math.max(0, value));
         return 6371 * 2 * Math.atan2(Math.sqrt(safeValue), Math.sqrt(1 - safeValue));
@@ -213,16 +235,14 @@ function MarketplaceApp() {
         !(location.lat === 0 && location.lng === 0);
       const nearestUpazila = res.items
         .filter(({ location }) => location.type === 'upazila' && validPoint(location))
-        .sort((a, b) => distance(a.location.lat, a.location.lng) - distance(b.location.lat, b.location.lng))[0]
+        .sort((a, b) => straightLine(a.location.lat, a.location.lng) - straightLine(b.location.lat, b.location.lng))[0]
         ?.location.id;
-      // Include city wards only when the customer is within 5 km of that city.
       const nearbyCityCorporations = new Set(
-        res.items
-          .filter(({ location }) => location.type === 'city_corporation' &&
-            validPoint(location) && distance(location.lat, location.lng) <= 5)
+        res.items.filter(({ location }) => location.type === 'city_corporation' &&
+          validPoint(location) && straightLine(location.lat, location.lng) <= 5)
           .map(({ location }) => location.id)
       );
-      const uniqueByLocality = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
+      const uniqueByLocality = new Map<string, LocationSearchResult>();
       for (const item of res.items) {
         const location = item.location;
         const primaryType = location.type === 'village' || location.type === 'ward' || location.type === 'upazila';
@@ -231,22 +251,27 @@ function MarketplaceApp() {
           (location.type === 'upazila' && location.id === nearestUpazila) ||
           (location.type === 'ward' && !nearbyCityCorporations.has(location.parentId || '')) ||
           !validPoint(location)) continue;
-        // Keep distinct named villages even when they share a centroid; collapse
-        // duplicate records for the same named locality to its nearest coordinate.
         const localityKey = `${location.type}:${location.nameBn.trim().normalize('NFC')}`;
-        const candidate = { item, distanceKm: distance(location.lat, location.lng) };
         const existing = uniqueByLocality.get(localityKey);
-        if (!existing || candidate.distanceKm < existing.distanceKm) {
-          uniqueByLocality.set(localityKey, candidate);
-        }
+        if (!existing || straightLine(location.lat, location.lng) <
+          straightLine(existing.location.lat, existing.location.lng)) uniqueByLocality.set(localityKey, item);
       }
-      const rankedAll = [...uniqueByLocality.values()].sort((a, b) => a.distanceKm - b.distanceKm);
-      const primaryRanked = rankedAll.filter(({ item }) =>
+      // Use straight-line distance only to select a small candidate set for the free router;
+      // it is never shown as the user's distance.
+      const candidates = [...uniqueByLocality.values()]
+        .sort((a, b) => straightLine(a.location.lat, a.location.lng) - straightLine(b.location.lat, b.location.lng))
+        .slice(0, 80);
+      const road = await api.getRoadDistances(
+        { lat, lng },
+        candidates.map(({ location }) => ({ lat: location.lat, lng: location.lng }))
+      );
+      const routed = candidates.map((item, index) => ({ item, distanceKm: road.distancesKm[index] }))
+        .filter((entry): entry is { item: LocationSearchResult; distanceKm: number } => entry.distanceKm !== null);
+      const primaryRanked = routed.filter(({ item }) =>
         item.location.type === 'village' || item.location.type === 'ward' || item.location.type === 'upazila');
-      const fallbackRanked = rankedAll.filter(({ item }) =>
+      const fallbackRanked = routed.filter(({ item }) =>
         item.location.type === 'union' || item.location.type === 'municipality');
-      const ranked = [...primaryRanked, ...fallbackRanked].slice(0, 3);
-      setNearbyAreas(ranked);
+      setNearbyAreas([...primaryRanked, ...fallbackRanked].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 3));
     } catch {
       setNearbyAreas([]);
     }
@@ -374,7 +399,7 @@ function MarketplaceApp() {
                     </button>
                   )) : (
                     <span className="text-[#789D8D]">
-                      {lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas'}
+                      {userCoords ? (lang === 'bn' ? 'রাস্তার দূরত্ব পাওয়া যায়নি' : 'Road distance unavailable') : (lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas')}
                     </span>
                   )}
                   <button

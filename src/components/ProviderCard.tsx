@@ -115,16 +115,18 @@ export function ProviderCard({
           <div className="flex items-center gap-2 text-[#9CC0B1]">
             <MapPin className="w-3.5 h-3.5 text-[#789D8D] shrink-0" />
             <span className="truncate">{provider.addressBn}</span>
-            {provider.distanceKm !== null && provider.distanceKm !== undefined && (
-              <span className="font-mono-tabular text-[#6EE7B7] shrink-0">
-                · ≈ {provider.distanceKm} কিমি
-              </span>
-            )}
+
           </div>
           <div className="flex items-center gap-2 text-[#9CC0B1]">
             <Clock className="w-3.5 h-3.5 text-[#789D8D] shrink-0" />
             <span className="truncate">{provider.openingHours}</span>
           </div>
+          {provider.distanceKm !== undefined && (
+            <div className="flex items-center gap-2 text-xs text-[#6EE7B7]">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span>{provider.distanceKm === null ? 'রাস্তার দূরত্ব পাওয়া যায়নি' : `রাস্তা দিয়ে প্রায় ${provider.distanceKm} কিমি`}</span>
+            </div>
+          )}
         </div>
       </div>
 

@@ -189,6 +189,7 @@ export interface ProviderCandidate {
   source: string;
   sourceUrl?: string;
   status: 'pending_review' | 'approved' | 'rejected';
+  assignedReviewerId?: string;
   notes: string;
   createdAt: string;
 }

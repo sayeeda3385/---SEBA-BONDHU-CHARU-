@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/preview-map-category-booking-security-audit-2026-12-01
 
 jobs:
   verify:

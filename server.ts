@@ -305,7 +305,7 @@ export function createApp() {
     if (requestedRole === 'provider' || requestedRole === 'shop_owner') {
       const loc = registrationLocation!;
       const newProv: ProviderProfile = {
-        id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+        id: `prv-${crypto.randomUUID()}`,
         userId: newUserId,
         entityKind: requestedRole === 'shop_owner' ? 'shop' : 'worker',
         displayName: userRecord.fullName,
@@ -954,7 +954,7 @@ export function createApp() {
         : [];
 
     const newProvider: ProviderProfile = {
-      id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+      id: `prv-${crypto.randomUUID()}`,
       userId: auth.role === 'provider' || auth.role === 'shop_owner' ? auth.userId : 'community-unclaimed',
       submittedByUserId: auth.userId,
       entityKind: kind,
@@ -2001,7 +2001,7 @@ export function createApp() {
     }
 
     const newProvider: ProviderProfile = {
-      id: `prv-${crypto.randomUUID().slice(0, 8)}`,
+      id: `prv-${crypto.randomUUID()}`,
       userId: user.id,
       entityKind: entityKind === 'shop' ? 'shop' : 'worker',
       displayName: String(displayName).trim(),

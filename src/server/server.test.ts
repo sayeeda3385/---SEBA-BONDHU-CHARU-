@@ -23,6 +23,9 @@ test('public crawler documents are not served by the SPA fallback', async () => 
 
     const health = await fetch(`${base}/api/health`);
     assert.equal(health.status, 200);
+    const healthBody = await health.json() as { ok: boolean; persistence: { healthy: boolean } };
+    assert.equal(healthBody.ok, true);
+    assert.equal(healthBody.persistence.healthy, true);
     assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(health.headers.get('x-frame-options'), 'DENY');
     assert.equal(health.headers.get('x-powered-by'), null);

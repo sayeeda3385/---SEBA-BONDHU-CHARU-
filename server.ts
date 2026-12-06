@@ -423,7 +423,7 @@ export function createApp() {
       role: 'super_admin' as const,
       phoneVerificationStatus: 'admin_verified' as const,
       accountStatus: 'active' as const,
-      locationId: null,
+      locationId: typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null,
       savedProviderIds: [],
       createdAt: now,
       updatedAt: now,
@@ -1628,7 +1628,7 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, email, password, role } = req.body || {};
+    const { fullName, phone, email, password, role, locationId } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }

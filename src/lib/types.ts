@@ -144,6 +144,12 @@ export interface ProviderProfile {
   lat: number;
   lng: number;
   coordinateAccuracy?: 'gps' | 'area' | 'unknown';
+  /** Legacy geocoder metadata retained on existing Preview records. */
+  mapLocationPrecision?: 'exact' | 'area' | 'unknown';
+  mapLocationSource?: string;
+  mapLocationLabel?: string;
+  mapGeocodeDetail?: string;
+  mapGeocodedAt?: string;
   serviceAreaIds: string[];
   maxTravelRadiusKm: number;
   travelFeeBase: number;

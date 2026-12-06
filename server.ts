@@ -531,7 +531,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, locationId } = req.body || {};
+    const { fullName, email, locationId, mobileNumbers } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -540,6 +540,26 @@ export function createApp() {
     }
     if (locationId === null || typeof locationId === 'string') {
       user.locationId = locationId || null;
+    }
+    if (mobileNumbers !== undefined) {
+      if (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4) {
+        return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+      }
+      const normalized: string[] = [];
+      for (const raw of mobileNumbers) {
+        if (typeof raw !== 'string' || !raw.trim()) continue;
+        const parsed = normalizeBdPhone(raw);
+        if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        const normalizedPhone = parsed.normalized;
+        if (normalizedPhone === user.phoneNormalized || normalized.includes(normalizedPhone)) {
+          return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+        }
+        const usedByUser = db.users.some((other) => other.id !== user.id && (other.phoneNormalized === normalizedPhone || (other.mobileNumbers || []).includes(normalizedPhone)));
+        const usedByProvider = db.providers.some((provider) => provider.userId !== user.id && (provider.phoneNormalized === normalizedPhone || (provider.additionalPhones || []).includes(normalizedPhone)));
+        if (usedByUser || usedByProvider) return res.status(409).json({ error: `এই মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে: ${normalizedPhone}` });
+        normalized.push(normalizedPhone);
+      }
+      user.mobileNumbers = normalized;
     }
     user.updatedAt = new Date().toISOString();
     persistDb();
@@ -1021,6 +1041,24 @@ export function createApp() {
         return res.status(400).json({ error: phoneRes.error });
       }
       provider.phoneNormalized = phoneRes.normalized;
+    }
+    if (req.body?.additionalPhones !== undefined) {
+      if (!Array.isArray(req.body.additionalPhones) || req.body.additionalPhones.length > 4) {
+        return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+      }
+      const normalized: string[] = [];
+      for (const raw of req.body.additionalPhones) {
+        if (typeof raw !== 'string' || !raw.trim()) continue;
+        const parsed = normalizeBdPhone(raw);
+        if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+        const normalizedPhone = parsed.normalized;
+        if (normalizedPhone === provider.phoneNormalized || normalized.includes(normalizedPhone)) return res.status(409).json({ error: 'একই প্রোফাইলে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+        const used = db.users.some((u) => u.id !== provider.userId && (u.phoneNormalized === normalizedPhone || (u.mobileNumbers || []).includes(normalizedPhone))) ||
+          db.providers.some((p) => p.id !== provider.id && (p.phoneNormalized === normalizedPhone || (p.additionalPhones || []).includes(normalizedPhone)));
+        if (used) return res.status(409).json({ error: 'এই মোবাইল নম্বরটি অন্য অ্যাকাউন্ট বা প্রোফাইলে ব্যবহৃত হচ্ছে।' });
+        normalized.push(normalizedPhone);
+      }
+      provider.additionalPhones = normalized;
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);

@@ -737,8 +737,8 @@ function MarketplaceApp() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <h2 className="text-base sm:text-lg font-bold text-[#F1F7F4]">
                       {lang === 'bn'
-                        ? `কাছাকাছি প্রোভাইডার ও দোকান (${providers.length})`
-                        : `Nearby Providers (${providers.length})`}
+                        ? `${userCoords || selectedLocation ? 'কাছাকাছি' : 'অনুসন্ধানে পাওয়া'} প্রোভাইডার ও দোকান (${providers.length})`
+                        : `${userCoords || selectedLocation ? 'Nearby Providers' : 'Matching Providers'} (${providers.length})`}
                     </h2>
                     <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#26785F] bg-[#0D261D] px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-[#B7F2DD]" aria-label="সর্বমোট প্রোভাইডার ও দোকানের সংখ্যা">
                       <span>সর্বমোট</span>

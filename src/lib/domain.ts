@@ -68,7 +68,7 @@ export function remapLegacyProviderCategoryIds(
     return { ...provider, categoryIds };
   });
 
-  return { providers: nextProviders, updatedCount };
+  return { providers: updatedCount > 0 ? nextProviders : providers, updatedCount };
 }
 
 // Older Preview records may contain aliases as null, a comma-separated string,

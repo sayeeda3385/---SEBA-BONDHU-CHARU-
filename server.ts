@@ -273,7 +273,8 @@ export function createApp() {
     if (requestedLocationId && !registrationLocation) {
       return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি। অনুগ্রহ করে আবার নির্বাচন করুন।' });
     }
-    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized)) || db.providers.find((p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized));
+    const primaryNormalizedPhone = phoneRes.normalized as string;
+    const existing = db.users.find((u) => u.phoneNormalized === primaryNormalizedPhone || (u.mobileNumbers || []).includes(primaryNormalizedPhone)) || db.providers.find((p) => p.phoneNormalized === primaryNormalizedPhone || (p.additionalPhones || []).includes(primaryNormalizedPhone));
     if (existing) {
       return res.status(409).json({
         error:
@@ -507,7 +508,8 @@ export function createApp() {
       });
     }
 
-    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized)) || db.providers.find((p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized));
+    const primaryNormalizedPhone = phoneRes.normalized as string;
+    const existing = db.users.find((u) => u.phoneNormalized === primaryNormalizedPhone || (u.mobileNumbers || []).includes(primaryNormalizedPhone)) || db.providers.find((p) => p.phoneNormalized === primaryNormalizedPhone || (p.additionalPhones || []).includes(primaryNormalizedPhone));
     if (existing) {
       return res.status(409).json({
         error: 'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট আছে। অন্য নম্বর দিন অথবা অ্যাডমিন লগইন ব্যবহার করুন।',

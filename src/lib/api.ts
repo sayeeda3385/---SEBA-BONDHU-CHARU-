@@ -486,7 +486,7 @@ export const api = {
       body: JSON.stringify({ role }),
     }),
 
-  adminCreateUser:(body:{fullName:string;phone:string;phoneNumbers?:string[];password:string;role:'customer'|'provider'|'shop_owner';profileImageUrl?:string})=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
+  adminCreateUser:(body:{fullName:string;phone:string;phoneNumbers?:string[];password:string;role:'customer'|'provider'|'shop_owner';profileImageUrl?:string;locationId?:string|null;divisionId?:string|null;districtId?:string|null;upazilaId?:string|null;policeStationId?:string|null;policeStationName?:string;municipalityId?:string|null;cityCorporationId?:string|null;unionOrAreaId?:string|null;wardId?:string|null;wardName?:string;localAreaName?:string;villageName?:string;stationName?:string;detailedAddress?:string;mapLat?:number|null;mapLng?:number|null})=>requestJson<{user:UserAccount}>('/api/admin/users',{method:'POST',body:JSON.stringify(body)}),
 
   adminCreateAdmin: (body: {
     fullName: string;
@@ -496,6 +496,7 @@ export const api = {
     password: string;
     role: 'admin' | 'super_admin';
     profileImageUrl?: string;
+    locationId?:string|null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; mapLat?:number|null; mapLng?:number|null;
   }) =>
     requestJson<{ user: UserAccount }>('/api/admin/admins', {
       method: 'POST',

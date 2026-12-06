@@ -170,8 +170,33 @@ function MarketplaceApp() {
         lat: userCoords?.lat,
         lng: userCoords?.lng,
       });
+      const origin = userCoords || (selectedLocation ? {
+        lat: selectedLocation.location.lat,
+        lng: selectedLocation.location.lng,
+      } : null);
+      let routedItems = res.items.map((item) => ({ ...item, distanceKm: null as number | null }));
+      if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) &&
+        !(origin.lat === 0 && origin.lng === 0)) {
+        const routable = res.items.slice(0, 80);
+        const routeResult = routable.length ? await api.getRoadDistances(
+          origin,
+          routable.map((item) => ({ lat: item.lat, lng: item.lng }))
+        ) : { distancesKm: [] as (number | null)[] };
+        routedItems = res.items.map((item, index) => ({
+          ...item,
+          distanceKm: index < 80 ? (routeResult.distancesKm[index] ?? null) : null,
+        }));
+        routedItems.sort((left, right) => {
+          if (left.verificationStatus === 'verified' && right.verificationStatus !== 'verified') return -1;
+          if (right.verificationStatus === 'verified' && left.verificationStatus !== 'verified') return 1;
+          if (left.distanceKm !== null && right.distanceKm !== null) return left.distanceKm - right.distanceKm;
+          if (left.distanceKm !== null) return -1;
+          if (right.distanceKm !== null) return 1;
+          return right.ratingAvg - left.ratingAvg;
+        });
+      }
       if (requestId === providerSearchRequest.current) {
-        setProviders(res.items);
+        setProviders(routedItems);
         setDirectoryTotals(res.totals || { providers: 0, shops: 0 });
         if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId)) {
           setSelectedMapProviderId('');

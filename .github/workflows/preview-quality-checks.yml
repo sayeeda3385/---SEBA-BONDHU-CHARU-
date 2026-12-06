@@ -6,7 +6,7 @@ on:
       - phase-0-1-preview-foundation
   pull_request:
     branches:
-      - main
+      - phase-0-1-preview-foundation
 
 jobs:
   verify:

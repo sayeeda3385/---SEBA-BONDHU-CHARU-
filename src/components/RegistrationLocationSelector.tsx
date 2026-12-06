@@ -26,7 +26,7 @@ interface Props {
   onChange: (location: LocationSearchResult | null) => void;
   onAddressChange?: (parts: RegistrationAddressParts) => void;
   initialParts?: RegistrationAddressParts;
-  onCoordinatesChange?: (point: { lat: number; lng: number }) => void;
+  onCoordinatesChange?: (point: { lat: number; lng: number }, precision: 'exact' | 'area') => void;
   initialCoordinates?: { lat: number; lng: number } | null;
 }
 const empty: RegistrationAddressParts = {
@@ -83,7 +83,7 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
         if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || point.lat < 20.5 || point.lat > 26.8 || point.lng < 88 || point.lng > 93) {
           setGpsError('বর্তমান GPS অবস্থান বাংলাদেশের সীমার বাইরে। ঠিকানা বা ম্যাপ পিন দিয়ে অবস্থান নির্বাচন করুন.');
-        } else { setGpsPoint(point); onCoordinatesChange?.(point); setGpsError('ডিভাইসের GPS অবস্থান নেওয়া হয়েছে। সংরক্ষণ করলে এটি ব্যবহার হবে।'); }
+        } else { setGpsPoint(point); onCoordinatesChange?.(point, 'exact'); setGpsError('ডিভাইসের GPS অবস্থান নেওয়া হয়েছে। সংরক্ষণ করলে এটি ব্যবহার হবে।'); }
         setDeviceGpsLoading(false);
       },
       error => { setGpsError(error.code === error.PERMISSION_DENIED ? 'GPS ব্যবহারের অনুমতি দিন, অথবা ঠিকানা থেকে আনুমানিক অবস্থান খুঁজুন।' : 'GPS অবস্থান পাওয়া যায়নি। আবার চেষ্টা করুন।'); setDeviceGpsLoading(false); },
@@ -234,9 +234,9 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
         <span className="self-center text-[11px] text-[#A9C9BC]">অনুসন্ধান: ঠিকানার প্রশাসনিক অংশ</span>
       </div>
       {gpsError && <p className="text-xs text-amber-200">{gpsError}</p>}
-      {gpsCandidates.map((candidate,index)=><button key={index} type="button" onClick={()=>{setGpsPoint({lat:candidate.lat,lng:candidate.lng});onCoordinatesChange?.({lat:candidate.lat,lng:candidate.lng});}} className="w-full rounded-lg border border-cyan-500/30 p-2 text-left text-xs text-white">সম্ভাব্য অবস্থান {index+1}: {candidate.displayName}<span className="block text-[10px] text-emerald-200">Lat {candidate.lat.toFixed(6)} · Lng {candidate.lng.toFixed(6)} — ম্যাপে যাচাই করুন</span></button>)}
+      {gpsCandidates.map((candidate,index)=><button key={index} type="button" onClick={()=>{setGpsPoint({lat:candidate.lat,lng:candidate.lng});onCoordinatesChange?.({lat:candidate.lat,lng:candidate.lng}, 'area');}} className="w-full rounded-lg border border-cyan-500/30 p-2 text-left text-xs text-white">সম্ভাব্য অবস্থান {index+1}: {candidate.displayName}<span className="block text-[10px] text-emerald-200">Lat {candidate.lat.toFixed(6)} · Lng {candidate.lng.toFixed(6)} — ম্যাপে যাচাই করুন</span></button>)}
       {gpsPoint && <div className="grid grid-cols-2 gap-2 text-xs text-emerald-200"><div>Latitude: {gpsPoint.lat.toFixed(7)}</div><div>Longitude: {gpsPoint.lng.toFixed(7)}</div></div>}
-      {showMapPicker && <MapPinPicker initialPoint={gpsPoint} onSelect={(point) => { setGpsPoint(point); onCoordinatesChange?.(point); setShowMapPicker(false); }} />}
+      {showMapPicker && <MapPinPicker initialPoint={gpsPoint} onSelect={(point) => { setGpsPoint(point); onCoordinatesChange?.(point, 'exact'); setShowMapPicker(false); }} />}
     </div>
     {field('বিভাগ', parts.divisionId, divisions, false, 'বিভাগ নির্বাচন করুন', x => commit({ ...empty, divisionId: x?.location.id || '' }, x))}
     {field('জেলা', parts.districtId, districts, !parts.divisionId, 'আগে বিভাগ নির্বাচন করুন', x => commit({ ...parts, districtId: x?.location.id || '', upazilaId: '', policeStationId: '', policeStationName: '', cityCorporationId: '', unionOrAreaId: '', municipalityId: '', wardId: '', wardName: '', localAreaName: '', villageName: '', stationName: '' }, x))}

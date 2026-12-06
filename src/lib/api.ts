@@ -295,7 +295,8 @@ export const api = {
     entityKind: 'worker' | 'shop';
     displayName: string;
     ownerName?: string;
-    phone: string;
+    phone?: string;
+    isPublicInstitution?: boolean;
     phoneNumbers?: string[];
     altPhone?: string;
     categoryIds: string[];

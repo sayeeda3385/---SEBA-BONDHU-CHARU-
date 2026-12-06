@@ -321,7 +321,6 @@ export function createApp() {
       profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
       phoneNormalized: phoneRes.normalized || '',
       phoneNumbers: normalizedPhoneNumbers,
-      isPublicInstitution,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -588,7 +587,8 @@ export function createApp() {
     const creatorRecord = {
       id: newUserId,
       fullName: fullName.trim(),
-      phoneNormalized: phoneRes.normalized,
+      phoneNormalized: phoneRes.normalized || '',
+      isPublicInstitution,
       phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
@@ -1109,10 +1109,10 @@ export function createApp() {
       return res.status(400).json({ error: 'কর্মী বা প্রতিষ্ঠানের নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
     }
     const kind = entityKind === 'shop' ? 'shop' : 'worker';
-    if (kind === 'shop' && (typeof ownerName !== 'string' || ownerName.trim().length < 2)) {
+    const isPublicInstitution = publicInstitutionFlag === true;
+    if (kind === 'shop' && !isPublicInstitution && (typeof ownerName !== 'string' || ownerName.trim().length < 2)) {
       return res.status(400).json({ error: 'প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম কমপক্ষে ২ অক্ষরে লিখুন।' });
     }
-    const isPublicInstitution = publicInstitutionFlag === true;
     const phoneRes = typeof phone === 'string' && phone.trim()
       ? normalizeBdPhone(phone)
       : { valid: isPublicInstitution, normalized: isPublicInstitution ? '' : null, error: 'মোবাইল নম্বর দিন অথবা সরকারি/জনসেবা প্রতিষ্ঠান হিসেবে চিহ্নিত করুন।' };

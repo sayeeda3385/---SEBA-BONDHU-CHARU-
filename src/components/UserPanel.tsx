@@ -194,7 +194,7 @@ export function UserPanel({
       if (!phone.trim() && !isPublicInstitution) {
         throw new Error('মোবাইল নম্বর দিন অথবা সরকারি/জনসেবা প্রতিষ্ঠান হিসেবে চিহ্নিত করুন।');
       }
-      if (entityKind === 'shop' && ownerName.trim().length < 2) {
+      if (entityKind === 'shop' && !isPublicInstitution && ownerName.trim().length < 2) {
         throw new Error('প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম লিখুন।');
       }
       const fullAddressBn = [
@@ -604,13 +604,13 @@ export function UserPanel({
             {entityKind === 'shop' && (
               <div>
                 <label htmlFor="comm-owner-name" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                  মালিক / দায়িত্বপ্রাপ্ত ব্যক্তির নাম *
+                  মালিক / দায়িত্বপ্রাপ্ত ব্যক্তির নাম {isPublicInstitution ? '(ঐচ্ছিক)' : '*'}
                 </label>
                 <input
                   id="comm-owner-name"
                   type="text"
-                  required
-                  minLength={2}
+                  required={!isPublicInstitution}
+                  minLength={isPublicInstitution ? undefined : 2}
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="যেমন: মোঃ আব্দুল করিম"

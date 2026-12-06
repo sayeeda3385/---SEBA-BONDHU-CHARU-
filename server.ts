@@ -588,7 +588,6 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized || '',
-      isPublicInstitution,
       phoneNumbers: normalizedPhoneNumbers,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
@@ -1177,7 +1176,8 @@ export function createApp() {
       profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) ? profileImageUrl : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       ownerName: kind === 'shop' && typeof ownerName === 'string' ? ownerName.trim().slice(0, 120) || undefined : undefined,
-      phoneNormalized: phoneRes.normalized,
+      phoneNormalized: phoneRes.normalized || '',
+      isPublicInstitution,
       phoneNumbers: normalizedPhoneNumbers,
       altPhone: normalizedPhoneNumbers[1],
       bioBn:

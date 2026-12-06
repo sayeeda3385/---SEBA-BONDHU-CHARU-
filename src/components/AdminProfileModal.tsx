@@ -18,6 +18,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editingUser, setEditingUser] = useState(false);
   const [editName, setEditName] = useState(user?.fullName || '');
   const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
+  const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [savingUser, setSavingUser] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -26,6 +27,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   useEffect(() => {
     setEditName(user?.fullName || '');
     setEditPhone(user?.phoneNormalized || '');
+    setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     setEditEmail(user?.email || '');
     setEditingUser(false);
     setSaveError('');
@@ -42,6 +44,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
       const result = await api.adminUpdateUser(user.id, {
         fullName: editName.trim(),
         phone: editPhone.trim(),
+        mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: editEmail.trim() || undefined,
       });
       onUserUpdated(result.user);
@@ -96,6 +99,15 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">মোবাইল নম্বর
                     <input required type="tel" value={editPhone} onChange={(event) => setEditPhone(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
+                  <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <p className="sm:col-span-2 text-xs font-semibold text-[#BBD6CB]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>
+                    {editMobileNumbers.map((value, index) => (
+                      <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                        onChange={(event) => setEditMobileNumbers((old) => old.map((item, i) => i === index ? event.target.value : item))}
+                        placeholder={`বিকল্প নম্বর ${index + 1}`}
+                        className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                    ))}
+                  </div>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
                     <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>

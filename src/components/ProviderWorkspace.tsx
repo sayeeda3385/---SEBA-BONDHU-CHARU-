@@ -21,6 +21,7 @@ export function ProviderWorkspace({
   const [displayName, setDisplayName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [bioBn, setBioBn] = useState('');
+  // The primary login number is fixed here; this editor manages up to four alternate contacts.
   const [phoneNumbersText, setPhoneNumbersText] = useState('');
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [baseRate, setBaseRate] = useState('400');

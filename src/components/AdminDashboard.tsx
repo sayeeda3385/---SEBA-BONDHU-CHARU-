@@ -333,7 +333,7 @@ export function AdminDashboard({
   const [mergeTargetId,setMergeTargetId]=useState('');
   const [mergeConfirmation,setMergeConfirmation]=useState('');
   const [mergeBusy,setMergeBusy]=useState(false);
-  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',phoneNumbersText:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:''});
+  const [providerDraft,setProviderDraft]=useState({displayName:'',ownerName:'',phone:'',altPhone:'',phoneNumbersText:'',addressBn:'',addressEn:'',baseRate:'0',travelFeeBase:'0',serviceMode:'home' as ServiceLocationType,categoryIds:'',locationId:'',bioBn:'',bioEn:'',experienceYears:'0',skills:'',openingHours:'',availableNow:true,maxTravelRadiusKm:'0',profileImageUrl:'',travelFeePolicy:'',quotationPolicy:'',appointmentRequired:false,workingDays:'',branches:'[]',staffNames:'',mapLat:'',mapLng:'',mapLocationPrecision:'area' as 'exact'|'area'});
   const [providerBranchRows,setProviderBranchRows]=useState<Array<{id:string;name:string;address:string;locationId:string;openingHours:string;lat:string;lng:string}>>([]);
   const [providerSelectedLocation,setProviderSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
@@ -680,7 +680,7 @@ export function AdminDashboard({
     setProviderPostOffice({name:'',code:''});
     const savedPhones=p.phoneNumbers?.length?p.phoneNumbers:[p.phoneNormalized,...(p.altPhone?[p.altPhone]:[])];
     const savedAltPhone=p.altPhone||savedPhones[1]||'';
-    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:savedAltPhone,phoneNumbersText:savedPhones.filter((value,index)=>index>0&&value!==savedAltPhone).join('\n'),addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:'[]',staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):''});
+    setProviderDraft({displayName:p.displayName||'',ownerName:p.ownerName||'',phone:p.phoneNormalized||'',altPhone:savedAltPhone,phoneNumbersText:savedPhones.filter((value,index)=>index>0&&value!==savedAltPhone).join('\n'),addressBn:p.addressBn||'',addressEn:p.addressEn||'',baseRate:String(p.baseRate??0),travelFeeBase:String(p.travelFeeBase??0),serviceMode:p.serviceMode||'home',categoryIds:(p.categoryIds||[]).join(','),locationId:selectedId,bioBn:p.bioBn||'',bioEn:p.bioEn||'',experienceYears:String(p.experienceYears??0),skills:(p.skills||[]).join(', '),openingHours:p.openingHours||'',availableNow:!!p.availableNow,maxTravelRadiusKm:String(p.maxTravelRadiusKm??0),profileImageUrl:p.profileImageUrl||'',travelFeePolicy:p.travelFeePolicy||'',quotationPolicy:p.quotationPolicy||'',appointmentRequired:!!p.appointmentRequired,workingDays:(p.workingDays||[]).join(', '),branches:'[]',staffNames:(p.staffNames||[]).join(', '),mapLat:typeof p.lat==='number'?String(p.lat):'',mapLng:typeof p.lng==='number'?String(p.lng):'',mapLocationPrecision:p.mapLocationPrecision||'area'});
   }
   async function handleFindProviderMapLocation(){
     setError('');setNotice('');setGeocodeCandidates([]);
@@ -702,7 +702,7 @@ export function AdminDashboard({
     finally{setGeocodeBusy(false);}
   }
   function handleChooseGeocodeCandidate(item:{lat:number;lng:number;displayName:string;importance:number}){
-    setProviderDraft(d=>({...d,mapLat:String(item.lat),mapLng:String(item.lng)}));
+    setProviderDraft(d=>({...d,mapLat:String(item.lat),mapLng:String(item.lng),mapLocationPrecision:'area'}));
     setNotice('সম্ভাব্য অবস্থান বসানো হয়েছে। এটি এলাকার আনুমানিক ফল—প্রকৃত দোকান/বাড়ির অবস্থান মানচিত্রে যাচাই করে তারপর সংরক্ষণ করুন।');
   }
 
@@ -741,7 +741,7 @@ export function AdminDashboard({
   },[mapPickerOpen]);
   function confirmMapPickerPoint(){
     if(!mapPickerPoint||!mapPickerTouched)return;
-    setProviderDraft(d=>({...d,mapLat:String(mapPickerPoint.lat),mapLng:String(mapPickerPoint.lng)}));
+    setProviderDraft(d=>({...d,mapLat:String(mapPickerPoint.lat),mapLng:String(mapPickerPoint.lng),mapLocationPrecision:'exact'}));
     setMapPickerOpen(false);
     setNotice('ম্যাপ থেকে আপনার নির্বাচিত GPS বসানো হয়েছে। পিনটি বাড়ি/দোকানের সঠিক স্থানে আছে কি না নিশ্চিত করে তথ্য সংরক্ষণ করুন।');
   }
@@ -759,7 +759,7 @@ export function AdminDashboard({
         divisionId:providerAddressParts.divisionId,districtId:providerAddressParts.districtId,upazilaId:providerAddressParts.upazilaId||null,policeStationId:providerAddressParts.policeStationId||null,policeStationName:providerAddressParts.policeStationName,
         municipalityId:providerAddressParts.municipalityId||null,cityCorporationId:providerAddressParts.cityCorporationId||null,unionOrAreaId:providerAddressParts.unionOrAreaId||null,wardId:providerAddressParts.wardId||null,wardName:providerAddressParts.wardName,localAreaName:providerAddressParts.localAreaName,villageName:providerAddressParts.villageName,stationName:providerAddressParts.stationName,
         locationId:providerSelectedLocation?.location.id||providerDraft.locationId||undefined,
-        mapLat:providerDraft.mapLat.trim()===''?null:Number(providerDraft.mapLat),mapLng:providerDraft.mapLng.trim()===''?null:Number(providerDraft.mapLng),
+        mapLat:providerDraft.mapLat.trim()===''?null:Number(providerDraft.mapLat),mapLng:providerDraft.mapLng.trim()===''?null:Number(providerDraft.mapLng),mapLocationPrecision:providerDraft.mapLocationPrecision,
         baseRate:Math.max(0,Number(providerDraft.baseRate)||0),travelFeeBase:Math.max(0,Number(providerDraft.travelFeeBase)||0),maxTravelRadiusKm:Math.max(0,Number(providerDraft.maxTravelRadiusKm)||0),
         bioBn:providerDraft.bioBn,bioEn:providerDraft.bioEn,profileImageUrl:providerDraft.profileImageUrl,experienceYears:Math.max(0,Number(providerDraft.experienceYears)||0),
         skills:providerDraft.skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:providerDraft.openingHours,availableNow:providerDraft.availableNow,
@@ -2604,7 +2604,7 @@ export function AdminDashboard({
                       {categories.filter(cat => cat.status === 'active' || providerDraft.categoryIds.split(',').map(id=>id.trim()).includes(cat.id)).length === 0 && <p className="col-span-full text-xs text-amber-200">কোনো সক্রিয় ক্যাটাগরি পাওয়া যায়নি। আগে Category Management থেকে ক্যাটাগরি যোগ করুন।</p>}
                     </div>
                   </div>
-                  <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);if(loc?.location.id)setProviderDraft(d=>({...d,locationId:loc.location.id}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts} initialCoordinates={providerDraft.mapLat&&providerDraft.mapLng?{lat:Number(providerDraft.mapLat),lng:Number(providerDraft.mapLng)}:null} onCoordinatesChange={point=>setProviderDraft(d=>({...d,mapLat:String(point.lat),mapLng:String(point.lng)}))}/>
+                  <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);if(loc?.location.id)setProviderDraft(d=>({...d,locationId:loc.location.id}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts} initialCoordinates={providerDraft.mapLat&&providerDraft.mapLng?{lat:Number(providerDraft.mapLat),lng:Number(providerDraft.mapLng)}:null} onCoordinatesChange={(point, precision)=>setProviderDraft(d=>({...d,mapLat:String(point.lat),mapLng:String(point.lng),mapLocationPrecision:precision}))}/>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="text-xs text-[#C7DFD4]">পোস্ট অফিসের নাম<input value={providerPostOffice.name} onChange={e=>setProviderPostOffice({...providerPostOffice,name:e.target.value})} className={inputClass}/></label>
                     <label className="text-xs text-[#C7DFD4]">পোস্ট কোড<input value={providerPostOffice.code} onChange={e=>setProviderPostOffice({...providerPostOffice,code:e.target.value})} className={inputClass}/></label>

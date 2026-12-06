@@ -2454,7 +2454,7 @@ export function createApp() {
     if (assignmentsChanged) await persistDb();
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
-      .filter((provider) => actor.role === 'super_admin' || !provider.reviewAssignedToUserId || provider.reviewAssignedToUserId === actor.userId)
+      .filter((provider) => actor.role === 'super_admin' || actor.role === 'admin')
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });

@@ -1948,7 +1948,7 @@ export function AdminDashboard({
               </div>
               <div className="rounded-xl border border-[#235643] p-3 space-y-2">
                 <div className="text-xs font-bold text-emerald-200">প্রশাসনিক ঠিকানা ও GPS নির্বাচন (সকল ব্যবহারকারীর একই পদ্ধতি)</div>
-                <RegistrationLocationSelector selected={null} onChange={(item)=>{setEditUserLocationId(item?.location?.id||'');}} initialParts={editUserParts} onAddressChange={setEditUserParts} onCoordinatesChange={setEditUserGps}/>
+                <RegistrationLocationSelector selected={null} onChange={(item)=>{setEditUserLocationId(item?.location?.id||'');}} initialParts={editUserParts} onAddressChange={setEditUserParts} initialCoordinates={editUserGps || (editingUser.mapLat!=null && editingUser.mapLng!=null ? {lat:Number(editingUser.mapLat),lng:Number(editingUser.mapLng)} : null)} onCoordinatesChange={setEditUserGps}/>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-100">
                   <span>Latitude: {editUserGps?.lat.toFixed(7) || (editingUser.mapLat!=null?Number(editingUser.mapLat).toFixed(7):'নির্বাচিত নয়')}</span>
                   <span>Longitude: {editUserGps?.lng.toFixed(7) || (editingUser.mapLng!=null?Number(editingUser.mapLng).toFixed(7):'নির্বাচিত নয়')}</span>

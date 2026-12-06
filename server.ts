@@ -427,7 +427,7 @@ export function createApp() {
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
 
-  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/auth/logout', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
     const session = req.authUser ? db.sessions[req.authUser.sessionId] : null;
     if (session) {
@@ -435,6 +435,7 @@ export function createApp() {
       persistDb();
     }
     if (req.authUser) appendAuditLog({ actorId: req.authUser.userId, actorName: req.authUser.fullName, actorRole: req.authUser.role, action: 'AUTH_LOGOUT', entity: 'session', entityId: req.authUser.sessionId, summary: `Logout by ${req.authUser.fullName} (${req.authUser.role})` });
+    await flushPersistentStore();
     res.clearCookie('sb_refresh', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

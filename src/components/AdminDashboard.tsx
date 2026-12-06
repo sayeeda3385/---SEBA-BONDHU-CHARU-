@@ -827,7 +827,6 @@ export function AdminDashboard({
         displayName: wrkName,
         ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
-        isPublicInstitution: wrkPublicInstitution,
         mapLat: wrkGps?.lat,
         mapLng: wrkGps?.lng,
         mapLocationPrecision: wrkGps?.precision,

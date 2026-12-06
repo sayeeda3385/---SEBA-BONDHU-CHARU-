@@ -319,8 +319,9 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       profileImageUrl: typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined,
-      phoneNormalized: phoneRes.normalized,
+      phoneNormalized: phoneRes.normalized || '',
       phoneNumbers: normalizedPhoneNumbers,
+      isPublicInstitution,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -1101,6 +1102,7 @@ export function createApp() {
       openingHours,
       bioBn,
       profileImageUrl,
+      isPublicInstitution: publicInstitutionFlag,
     } = req.body || {};
 
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
@@ -1110,8 +1112,11 @@ export function createApp() {
     if (kind === 'shop' && (typeof ownerName !== 'string' || ownerName.trim().length < 2)) {
       return res.status(400).json({ error: 'প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম কমপক্ষে ২ অক্ষরে লিখুন।' });
     }
-    const phoneRes = normalizeBdPhone(String(phone || ''));
-    if (!phoneRes.valid || !phoneRes.normalized) {
+    const isPublicInstitution = publicInstitutionFlag === true;
+    const phoneRes = typeof phone === 'string' && phone.trim()
+      ? normalizeBdPhone(phone)
+      : { valid: isPublicInstitution, normalized: isPublicInstitution ? '' : null, error: 'মোবাইল নম্বর দিন অথবা সরকারি/জনসেবা প্রতিষ্ঠান হিসেবে চিহ্নিত করুন।' };
+    if (!phoneRes.valid || (!phoneRes.normalized && !isPublicInstitution)) {
       return res.status(400).json({ error: phoneRes.error });
     }
     let normalizedAltPhone: string | undefined;
@@ -1130,9 +1135,9 @@ export function createApp() {
     }
 
     const db = getDb();
-    const duplicate = db.providers.find(
+    const duplicate = phoneRes.normalized ? db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
-    );
+    ) : undefined;
     if (duplicate) {
       return res.status(409).json({
         error: `এই মোবাইল নম্বরে (${phoneRes.normalized}) ইতোমধ্যে '${duplicate.displayName}' যুক্ত রয়েছে।`,
@@ -1300,6 +1305,7 @@ export function createApp() {
       mapLat,
       mapLng,
       mapLocationPrecision,
+      isPublicInstitution: publicInstitutionFlag,
     } = req.body || {};
 
     if (entityKind === 'worker' || entityKind === 'shop') {
@@ -1311,16 +1317,24 @@ export function createApp() {
       if (provider.entityKind === 'shop') provider.shopName = provider.displayName;
     }
     if (provider.entityKind === 'shop' && typeof ownerName === 'string') provider.ownerName = ownerName.trim().slice(0, 120) || undefined;
+    if (publicInstitutionFlag !== undefined) provider.isPublicInstitution = publicInstitutionFlag === true;
     if (typeof phone === 'string' && phone.trim()) {
       const phoneRes = normalizeBdPhone(phone);
       if (!phoneRes.valid || !phoneRes.normalized) {
         return res.status(400).json({ error: phoneRes.error });
       }
       provider.phoneNormalized = phoneRes.normalized;
+    } else if (provider.isPublicInstitution && typeof phone === 'string') {
+      provider.phoneNormalized = '';
+      provider.phoneNumbers = [];
+      provider.altPhone = undefined;
+    } else if (publicInstitutionFlag === false && !provider.phoneNormalized) {
+      return res.status(400).json({ error: 'মোবাইল নম্বর দিন অথবা সরকারি/জনসেবা প্রতিষ্ঠান হিসেবে চিহ্নিত করুন।' });
     }
     if (Array.isArray(phoneNumbers)) {
       const cleanPhones: string[] = [];
       for (const raw of phoneNumbers.slice(0, 5)) {
+        if (provider.isPublicInstitution && !String(raw || '').trim()) continue;
         const parsed = normalizeBdPhone(String(raw || ''));
         if (!parsed.valid || !parsed.normalized) {
           return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });

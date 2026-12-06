@@ -109,6 +109,7 @@ export const api = {
     shopName?: string;
     profileImageUrl?: string;
     phone: string;
+    isPublicInstitution?: boolean;
     phoneNumbers?: string[];
     password: string;
     confirmPassword: string;
@@ -316,7 +317,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; phoneNumbers?: string[]; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number | null; mapLng?: number | null }
+    body: Partial<ProviderProfile> & { phone?: string; isPublicInstitution?: boolean; phoneNumbers?: string[]; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number | null; mapLng?: number | null }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',

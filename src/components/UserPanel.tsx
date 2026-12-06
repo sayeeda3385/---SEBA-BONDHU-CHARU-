@@ -64,6 +64,7 @@ export function UserPanel({
   const [displayName, setDisplayName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [isPublicInstitution, setIsPublicInstitution] = useState(false);
   const [altPhone, setAltPhone] = useState('');
   const [providerExtraPhonesText, setProviderExtraPhonesText] = useState('');
   const [profileExtraPhonesText, setProfileExtraPhonesText] = useState('');
@@ -137,6 +138,7 @@ export function UserPanel({
     setDisplayName('');
     setOwnerName('');
     setPhone('');
+    setIsPublicInstitution(false);
     setAltPhone('');
     setProviderExtraPhonesText('');
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
@@ -162,7 +164,8 @@ export function UserPanel({
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');
-    setPhone(item.phoneNormalized);
+    setPhone(item.phoneNormalized || '');
+    setIsPublicInstitution(item.isPublicInstitution === true);
     const savedPhones = item.phoneNumbers?.length ? item.phoneNumbers : [item.phoneNormalized, ...(item.altPhone ? [item.altPhone] : [])];
     const savedAltPhone = item.altPhone || savedPhones[1] || '';
     setAltPhone(savedAltPhone);
@@ -188,6 +191,9 @@ export function UserPanel({
     setNotice('');
     setSubmittingProvider(true);
     try {
+      if (!phone.trim() && !isPublicInstitution) {
+        throw new Error('মোবাইল নম্বর দিন অথবা সরকারি/জনসেবা প্রতিষ্ঠান হিসেবে চিহ্নিত করুন।');
+      }
       if (entityKind === 'shop' && ownerName.trim().length < 2) {
         throw new Error('প্রতিষ্ঠান / দোকানের মালিক বা দায়িত্বপ্রাপ্ত ব্যক্তির নাম লিখুন।');
       }
@@ -215,6 +221,7 @@ export function UserPanel({
           displayName,
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : { ownerName: '' }),
           phone,
+          isPublicInstitution,
           altPhone: altPhone.trim() || undefined,
           phoneNumbers: [phone.trim(), altPhone.trim(), ...providerExtraPhonesText.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
           categoryIds: selectedCatIds,
@@ -239,6 +246,7 @@ export function UserPanel({
           displayName,
           ...(entityKind === 'shop' ? { ownerName: ownerName.trim() } : {}),
           phone,
+          isPublicInstitution,
           altPhone: altPhone.trim() || undefined,
           phoneNumbers: [phone.trim(), altPhone.trim(), ...providerExtraPhonesText.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean)].filter(Boolean).slice(0,5),
           categoryIds: selectedCatIds,
@@ -613,17 +621,21 @@ export function UserPanel({
 
             <div>
               <label htmlFor="comm-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                যোগাযোগের মোবাইল নম্বর *
+                যোগাযোগের মোবাইল নম্বর {isPublicInstitution ? '(ঐচ্ছিক)' : '*'}
               </label>
               <input
                 id="comm-phone"
                 type="tel"
-                required
+                required={!isPublicInstitution}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="017XXXXXXXX"
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
               />
+              <label className="mt-2 flex items-start gap-2 text-xs text-[#C7DFD4]">
+                <input type="checkbox" checked={isPublicInstitution} onChange={(e) => { setIsPublicInstitution(e.target.checked); if (e.target.checked) { setPhone(''); setAltPhone(''); setProviderExtraPhonesText(''); } }} className="mt-0.5 accent-emerald-400" />
+                <span>এটি সরকারি / জনসেবা প্রতিষ্ঠান (যেমন কমিউনিটি ক্লিনিক, স্বাস্থ্য ও পরিবার কল্যাণ কেন্দ্র); প্রকাশিত মোবাইল নম্বর নেই</span>
+              </label>
             </div>
             <div>
               <label htmlFor="comm-alt-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিকল্প মোবাইল নম্বর (ঐচ্ছিক)</label>

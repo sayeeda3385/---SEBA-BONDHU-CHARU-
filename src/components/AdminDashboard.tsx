@@ -362,6 +362,10 @@ export function AdminDashboard({
   const [editUserParts,setEditUserParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [editUserGps,setEditUserGps]=useState<{lat:number;lng:number}|null>(null);
   const [editUserLocationId,setEditUserLocationId]=useState<string>('');
+  const [newAccountLocationId,setNewAccountLocationId]=useState('');
+  const [newAccountParts,setNewAccountParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [newAccountGps,setNewAccountGps]=useState<{lat:number;lng:number}|null>(null);
+  const [newAccountDetailedAddress,setNewAccountDetailedAddress]=useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Notice Board CRUD state
@@ -1828,10 +1832,11 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newAccountLocationId||null,...newAccountParts,detailedAddress:newAccountDetailedAddress,mapLat:newAccountGps?.lat??null,mapLng:newAccountGps?.lng??null});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNewAccountLocationId('');setNewAccountParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewAccountGps(null);setNewAccountDetailedAddress('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} />
             <UnifiedRegistrationFields name={newUserName} onNameChange={setNewUserName} nameId="admin-new-user-name" nameLabel="পূর্ণ নাম *" namePlaceholder="পূর্ণ নাম" phone={newUserPhone} onPhoneChange={setNewUserPhone} phoneId="admin-new-user-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="মোবাইল 01XXXXXXXXX" extraPhonesText={newUserExtraPhonesText} onExtraPhonesChange={setNewUserExtraPhonesText} extraPhonesId="admin-new-user-extra-phones" containerClassName="grid sm:grid-cols-3 gap-2" inputClassName={inputClass} textareaClassName={inputClass} labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
+            <PhonebookContactButton onSelectContact={({name,phone})=>{setNewUserName(v=>name||v);setNewUserPhone(v=>phone||v);}}/><div className="rounded-xl border border-[#235643] p-3 space-y-2"><div className="text-xs font-bold text-emerald-200">একই ঠিকানা ও GPS ফর্ম</div><RegistrationLocationSelector selected={null} onChange={item=>setNewAccountLocationId(item?.location?.id||'')} initialParts={newAccountParts} onAddressChange={setNewAccountParts} initialCoordinates={newAccountGps} onCoordinatesChange={setNewAccountGps}/><label className="block text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা<textarea rows={2} value={newAccountDetailedAddress} onChange={e=>setNewAccountDetailedAddress(e.target.value)} className={inputClass}/></label><div className="text-[11px] text-[#9CC0B1]">GPS: {newAccountGps?`${newAccountGps.lat.toFixed(6)}, ${newAccountGps.lng.toFixed(6)}`:'নির্ধারিত নয় — কোনো ডিফল্ট স্থান বসানো হবে না'}</div></div>
             <div className="grid sm:grid-cols-4 gap-2">
               
               
@@ -1902,13 +1907,14 @@ export function AdminDashboard({
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
+                    locationId:newAccountLocationId||null,...newAccountParts,detailedAddress:newAccountDetailedAddress,mapLat:newAccountGps?.lat??null,mapLng:newAccountGps?.lng??null,
                   });
                   setAdmName('');
                   setAdmPhone('');
                   setAdmExtraPhonesText('');
                   setAdmProfileImage('');
                   setAdmEmail('');
-                  setAdmPassword('');
+                  setAdmPassword('');setNewAccountLocationId('');setNewAccountParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewAccountGps(null);setNewAccountDetailedAddress('');
                   setNotice('নতুন অ্যাডমিন / ক্রিয়েটর অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।');
                   loadAdminData();
                 } catch (err: unknown) {
@@ -1923,6 +1929,7 @@ export function AdminDashboard({
               </h3>
               <ProfileImagePicker value={admProfileImage} onChange={setAdmProfileImage} label="অ্যাডমিন / ক্রিয়েটরের প্রোফাইল ছবি" />
               <UnifiedRegistrationFields name={admName} onNameChange={setAdmName} nameId="admin-create-name" nameLabel="পূর্ণ নাম *" namePlaceholder="পূর্ণ নাম *" phone={admPhone} onPhoneChange={setAdmPhone} phoneId="admin-create-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="মোবাইল 01XXXXXXXXX *" extraPhonesText={admExtraPhonesText} onExtraPhonesChange={setAdmExtraPhonesText} extraPhonesId="admin-create-extra-phones" containerClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" inputClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
+            <PhonebookContactButton onSelectContact={({name,phone})=>{setAdmName(v=>name||v);setAdmPhone(v=>phone||v);}}/><div className="rounded-xl border border-[#235643] p-3 space-y-2"><div className="text-xs font-bold text-emerald-200">একই ঠিকানা ও GPS ফর্ম</div><RegistrationLocationSelector selected={null} onChange={item=>setNewAccountLocationId(item?.location?.id||'')} initialParts={newAccountParts} onAddressChange={setNewAccountParts} initialCoordinates={newAccountGps} onCoordinatesChange={setNewAccountGps}/><label className="block text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা<textarea rows={2} value={newAccountDetailedAddress} onChange={e=>setNewAccountDetailedAddress(e.target.value)} className={inputClass}/></label><div className="text-[11px] text-[#9CC0B1]">GPS: {newAccountGps?`${newAccountGps.lat.toFixed(6)}, ${newAccountGps.lng.toFixed(6)}`:'নির্ধারিত নয় — কোনো ডিফল্ট স্থান বসানো হবে না'}</div></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 
                 

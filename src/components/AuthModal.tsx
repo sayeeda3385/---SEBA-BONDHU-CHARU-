@@ -30,6 +30,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [role, setRole] = useState<UserRole>('customer');
   const [location, setLocation] = useState<LocationSearchResult | null>(null);
   const [registrationGps, setRegistrationGps] = useState<{lat:number;lng:number}|null>(null);
+  const [registrationGpsPrecision, setRegistrationGpsPrecision] = useState<'exact'|'area'>('area');
   const [addressParts, setAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [detailedAddress, setDetailedAddress] = useState('');
   const [startingWage, setStartingWage] = useState('');
@@ -120,6 +121,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         locationId: location?.location.id || null,
         mapLat: registrationGps?.lat ?? null,
         mapLng: registrationGps?.lng ?? null,
+        mapLocationPrecision: registrationGps ? registrationGpsPrecision : undefined,
         divisionId: addressParts.divisionId || null,
         districtId: addressParts.districtId || null,
         upazilaId: addressParts.upazilaId || null,
@@ -439,7 +441,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                 selected={location}
                 onChange={(nextLocation) => setLocation(nextLocation)}
                 onAddressChange={(parts) => setAddressParts(parts)}
-                onCoordinatesChange={setRegistrationGps}
+                onCoordinatesChange={(point, precision)=>{setRegistrationGps(point);setRegistrationGpsPrecision(precision);}}
               />
               <div>
                 <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিস্তারিত ঠিকানা</label>

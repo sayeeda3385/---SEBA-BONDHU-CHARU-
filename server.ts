@@ -2280,7 +2280,7 @@ export function createApp() {
   app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res) => {
     const { fullName, phone, phoneNumbers, password, role, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng } = req.body || {};
     const accountLat = mapLat == null || mapLat === '' ? null : Number(mapLat); const accountLng = mapLng == null || mapLng === '' ? null : Number(mapLng);
-    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
+    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || accountLng === null || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
     if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error:'নাম লিখুন।' });
     const pn = normalizeBdPhone(String(phone || ''));
     if (!pn.valid || !pn.normalized) return res.status(400).json({ error:pn.error });
@@ -2307,7 +2307,7 @@ export function createApp() {
     }
     const { fullName, phone, phoneNumbers, email, password, role, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng } = req.body || {};
     const accountLat = mapLat == null || mapLat === '' ? null : Number(mapLat); const accountLng = mapLng == null || mapLng === '' ? null : Number(mapLng);
-    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
+    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || accountLng === null || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }

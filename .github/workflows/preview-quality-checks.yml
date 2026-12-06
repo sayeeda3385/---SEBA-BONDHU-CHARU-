@@ -1,10 +1,14 @@
 name: Preview quality checks
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
       - phase-0-1-preview-foundation
       - fix/preview-map-category-booking-security-audit-2026-12-01
+      - audit/remove-unused-firebase-temp-2026-12-06
   pull_request:
     branches:
       - main
@@ -20,6 +24,17 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install
+      - name: Regenerate npm lock after removing unused Firebase
+        if: github.ref == 'refs/heads/audit/remove-unused-firebase-temp-2026-12-06'
+        run: npm uninstall firebase --package-lock-only --ignore-scripts
+      - name: Commit regenerated lockfiles and Firebase cleanup
+        if: github.ref == 'refs/heads/audit/remove-unused-firebase-temp-2026-12-06'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: remove unused Firebase client and regenerate locks"
+          git push origin HEAD
       - name: Dependency vulnerability report
         run: |
           npm audit --json > npm-audit.json || true

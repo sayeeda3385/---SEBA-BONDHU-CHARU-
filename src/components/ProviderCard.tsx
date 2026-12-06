@@ -30,10 +30,12 @@ export function ProviderCard({
         : 'বাসা ও দোকান উভয়ই';
 
   const initials = provider.displayName
-    .split(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0])
-    .join('');
+    .map((word) => word[0])
+    .join('') || 'সে';
 
   return (
     <article className="bg-[#0D261D] border border-[#1B4636] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#34D399]/60 transition-colors">

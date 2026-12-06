@@ -811,6 +811,7 @@ export function UserPanel({
                   <div key={item.id} className="py-4 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="font-bold text-[#F1F7F4] text-sm">{item.displayName}</div>
+                      <div className="text-[10px] font-mono text-[#6EE7B7] break-all">প্রোফাইল ID: {item.id}</div>
                       <div className="text-xs text-[#9CC0B1] flex flex-wrap items-center gap-1.5">
                         <span>{item.entityKind === 'shop' ? 'প্রতিষ্ঠান / দোকান' : 'ব্যক্তি / কর্মী'}</span>
                         <span aria-hidden="true">·</span>

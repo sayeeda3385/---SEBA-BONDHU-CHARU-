@@ -1475,3 +1475,200 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 এই Requirement Documentation-এ যুক্ত হওয়া মানেই Registration Linking বা Private Notes UI/API বাস্তবায়িত হয়েছে—এমন নয়। বাস্তবায়নের পরে Server-side authorization, Database persistence, Encryption, IDOR, Cross-role isolation, Mobile UI এবং Reload/Restart persistence পরীক্ষা করে Evidence-সহ PASS/FAIL/PARTIAL/NOT TESTED জানাতে হবে। Preview-first নিয়ম বজায় থাকবে; Main/Production/PRINT CHARU পরিবর্তন করা যাবে না।
 
 **বিস্তারিত Specification:** [docs/REGISTRATION_PROFILE_LINKING_PRIVATE_NOTES_ADDENDUM_v1.0_BN.md](docs/REGISTRATION_PROFILE_LINKING_PRIVATE_NOTES_ADDENDUM_v1.0_BN.md)
+
+
+---
+
+## ৩২. ৩০ নভেম্বর–৬ ডিসেম্বর ২০২৬: সমন্বিত নতুন ও স্পষ্টীকৃত মাস্টার রিকোয়ারমেন্ট
+
+এই অধ্যায়ে ৩০ নভেম্বর থেকে ৬ ডিসেম্বর ২০২৬ পর্যন্ত Creator-এর দেওয়া নির্দেশনা, সংশোধন, ডেটা-সংক্রান্ত চাহিদা, UI/UX সমস্যা এবং Preview প্রকাশের শর্তগুলো পূর্ববর্তী ১–৩১ অধ্যায়ের সঙ্গে মিলিয়ে একত্র করা হয়েছে। আগের কোনো Requirement বাতিল না করে এই অধ্যায় সেগুলোকে আরও নির্দিষ্ট ও পরীক্ষাযোগ্য করে। একই বিষয়ে পুরোনো ও নতুন নির্দেশনার মধ্যে পার্থক্য থাকলে নতুন তারিখের স্পষ্ট নির্দেশনা প্রাধান্য পাবে; তবে OTP নিষিদ্ধ, Preview-first, Neon ব্যবহার এবং Production/PRINT CHARU অপরিবর্তিত রাখার মতো স্থায়ী সীমাবদ্ধতা বহাল থাকবে।
+
+**গুরুত্বপূর্ণ:** নিচের সংখ্যা (২৭ ক্যাটাগরি, ২৭ প্রোফাইল, ৫৭১ অন্যান্য রেকর্ড, ৭৮ এন্ট্রি, ১৬ স্থানান্তর, ৪১৭ ও ৯৫ Pending) হলো Creator-এর দেওয়া Audit Scope/রেফারেন্স সংখ্যা। বাস্তব ডেটাবেসে বর্তমান সংখ্যা যাচাই না করে এগুলোকে বর্তমান Live Count বলা যাবে না। প্রতিটি Audit-এ সময়, Query/Filter, Unique ID এবং Before/After Count সংরক্ষণ করতে হবে।
+
+### ৩২.১ Repository, Branch ও Change-Control নীতি
+
+- Canonical Repository: `sayeeda3385/---SEBA-BONDHU-CHARU-`। একই নামে বা কাছাকাছি নামে অন্য Repository-কে অনুমান করে Source of Truth ধরা যাবে না।
+- বর্তমান Preview কাজের লক্ষ্য Branch: `phase-0-1-preview-foundation`; Preview deployment-এর সঙ্গে সংযুক্ত Branch/Commit বাস্তবে যাচাই করতে হবে।
+- **নতুন Branch-এর নিয়ম:** “প্রয়োজন হলে নতুন ব্রাঞ্চ তৈরি করে কাজ শেষ করে সাথে সাথে মার্জ এর কাজ সম্পন্ন করবে কিন্তু অপ্রয়োজনীয় কোন নতুন ব্রাঞ্চ তৈরি করা যাবে না”।
+- অর্থাৎ, বিদ্যমান Preview Branch-এ নিরাপদে কাজ করা গেলে নতুন Branch তৈরি করা যাবে না। আলাদা কাজ সমান্তরালভাবে করা, ঝুঁকিপূর্ণ পরিবর্তন বিচ্ছিন্ন রাখা, অথবা Review/Testing-এর প্রয়োজন থাকলেই কেবল নতুন Branch তৈরি করা যাবে।
+- নতুন Branch তৈরি করলে সেটিকে নির্দিষ্ট কাজ/উদ্দেশ্যসহ নাম দিতে হবে; কাজ সম্পন্ন, Review ও প্রয়োজনীয় Test পাস হওয়ার পর অযথা ফেলে না রেখে উপযুক্ত লক্ষ্য Branch-এ Merge/PR সম্পন্ন করতে হবে। Merge conflict হলে অন্ধভাবে Resolve বা Force Push নয়—দুই পাশের পরিবর্তন পর্যালোচনা করে সমাধান করতে হবে।
+- Merge সম্পন্ন হওয়ার পর লক্ষ্য Branch-এর সর্বশেষ Commit, পরিবর্তিত File, Build/Test ফলাফল এবং Merge Status যাচাই করতে হবে। কাজ অসম্পূর্ণ বা Test ব্যর্থ হলে “সম্পন্ন” বলা যাবে না।
+- অপ্রয়োজনীয় Branch, Duplicate Branch বা কেবল Branch সংখ্যা বাড়ানোর জন্য Branch তৈরি করা নিষিদ্ধ। কোনো Branch Delete করতে হলে সেটি আর প্রয়োজন নেই এবং কোনো অমার্জড কাজ নেই—এটি যাচাই করে অনুমোদিত Change-Control অনুসরণ করতে হবে।
+- Main/Production Branch, Production Database/Service এবং PRINT CHARU Repository-তে এই Preview কাজের অংশ হিসেবে কোনো পরিবর্তন করা যাবে না। Creator-এর পৃথক স্পষ্ট অনুমোদন ছাড়া Production-এ Merge/Deploy নয়।
+- README, Source Code, Database Schema, Deployment Configuration ও Test Evidence পরস্পরের সঙ্গে সামঞ্জস্যপূর্ণ রাখতে হবে। Documentation আপডেট মানেই Feature Implemented নয়।
+
+### ৩২.২ বিদ্যমান ডেটা সংরক্ষণ: ২৭ ক্যাটাগরি, ২৭ প্রোফাইল ও ৫৭১ অন্যান্য রেকর্ড
+
+- আগে হাতে/বিশেষভাবে যুক্ত করা ২৭টি Service Category এবং ২৭টি Provider/Shop/Person Profile-কে Protected Audit Set হিসেবে বিবেচনা করতে হবে।
+- Preview Publish, Branch Merge, Migration, Seed, Import, Deduplication, Category Reassignment বা Data Cleanup-এর আগে ওই ২৭+২৭ রেকর্ডের Unique ID, নাম, ধরন, Category, Address, Latitude/Longitude, Status এবং সম্পর্কিত Reference-এর Snapshot/Export নিতে হবে।
+- Publish/Update-এর পরে একই Unique ID দিয়ে Before/After মিলিয়ে নিশ্চিত করতে হবে—কোনো রেকর্ড Delete, Duplicate, Reset, Overwrite বা ভুল Category-তে স্থানান্তর হয়নি।
+- ২৭টি Category ও ২৭টি Profile পুনরায় Seed করে Duplicate তৈরি করা যাবে না। Seed/Import অবশ্যই Idempotent হতে হবে; Unique ID/Stable Key/নিরাপদ Natural Key দিয়ে Existing Record শনাক্ত করতে হবে।
+- উল্লিখিত ২৭+২৭ সেট বাদে বাকি ৫৭১টি রেকর্ড আলাদাভাবে Audit করতে হবে। Profile Type, Category, Subcategory, Service, Address Hierarchy, GPS Coordinates, Duplicate Status, Owner/Creator, Verification/Review Status এবং Data Source যাচাই করতে হবে।
+- ৫৭১ সংখ্যাটিকে যাচাই ছাড়া মোট ডেটাবেস রেকর্ডের সংখ্যা বলা যাবে না; ২৭+২৭ সেটের সঙ্গে Overlap আছে কি না এবং Record/Category/Profile গণনার একক কী—তা Audit Report-এ স্পষ্ট করতে হবে।
+- কোনো Data Cleanup-এ Delete-এর বদলে প্রয়োজনমতো Correct, Merge/Link, Archive বা Review Queue ব্যবহার করতে হবে। Audit Trail ছাড়া স্থায়ীভাবে ডেটা মুছে ফেলা যাবে না।
+- Backup/Restore ও Preview Publish-এর আগে এবং পরে Record Count, Unique ID Set এবং সম্পর্কিত Foreign-Key/Reference Integrity পরীক্ষা বাধ্যতামূলক।
+
+### ৩২.৩ ৭৮টি এন্ট্রি ও ১৬টি ভুল Category সংশোধন
+
+- Creator-এর নির্দেশনায় উল্লেখিত ৭৮টি নতুন/পূর্ববর্তী এন্ট্রিকে একত্রে Audit করে সঠিক Profile Type এবং Service Category অনুযায়ী সাজাতে হবে।
+- “অন্যান্য সেবা” Category-তে থাকা নির্দিষ্ট ১৬টি এন্ট্রি যাচাই করে প্রতিটির প্রকৃত সেবা অনুযায়ী যথাযথ বিদ্যমান Category/Subcategory-তে স্থানান্তর করতে হবে।
+- প্রয়োজনীয় Category না থাকলে Category Builder দিয়ে নতুন Category/Subcategory তৈরি করতে হবে; একই অর্থের Duplicate Category তৈরি করা যাবে না।
+- প্রতিটি স্থানান্তরের আগে/পরে Entry ID, পুরোনো Category, নতুন Category, সংশোধনের কারণ ও সময় সংরক্ষণ করতে হবে। Profile-এর Booking, Review, Favourite, Service, Owner এবং অন্য সম্পর্কিত Data অক্ষত রাখতে হবে।
+- “৭৮টি” এবং “১৬টি” সেটের মধ্যে Overlap, Duplicate বা বাতিল Entry থাকলে তা আলাদা করে দেখাতে হবে; শুধু সংখ্যা মেলানোর জন্য কৃত্রিম Record তৈরি করা যাবে না।
+
+### ৩২.৪ সেবা/প্রতিষ্ঠান ডেটা সংগ্রহ ও সম্প্রসারণ
+
+- পূর্বে নির্দেশিত উত্তরা এলাকা এবং বাংলাদেশের সকল সেনানিবাসের আশেপাশের এলাকায় সেবা প্রদানকারী ব্যক্তি, Worker, প্রতিষ্ঠান, দোকান ও অন্যান্য প্রয়োজনীয় Service Provider খুঁজে Category অনুযায়ী যুক্ত করার কাজ সমর্থন করতে হবে।
+- একটি এলাকায় যথেষ্ট ফল না পাওয়া গেলে পরবর্তী এলাকা/অঞ্চলে অনুসন্ধান সম্প্রসারণ করতে হবে; অনুসন্ধান কেবল একটি এলাকার মধ্যে আটকে থাকবে না।
+- প্রয়োজনীয় Category আগে না থাকলে যাচাইযোগ্য Service Type অনুযায়ী নতুন Category/Subcategory তৈরি করে Entry সাজাতে হবে।
+- Publicly available Online Directory/প্রতিষ্ঠানের প্রকাশিত তথ্য থেকে পাওয়া তথ্য যুক্ত করা যেতে পারে; Creator-এর নির্দেশনা অনুযায়ী প্রাথমিক তালিকাভুক্তির জন্য মালিকানা বা লাইসেন্স যাচাই বাধ্যতামূলক নয়। তবে তথ্যকে “সরকারি/লাইসেন্স যাচাইকৃত” বলে দেখানো যাবে না, যদি তা সত্যিই যাচাই না করা হয়।
+- প্রতিটি Entry-তে যতটুকু নির্ভরযোগ্যভাবে পাওয়া যায়—নাম, Service Type, Phone, পূর্ণ ঠিকানা/Area, Source/Reference এবং Latitude/Longitude—সংরক্ষণ করতে হবে।
+- একই প্রতিষ্ঠান/ব্যক্তির একাধিক Listing পাওয়া গেলে নতুন Duplicate তৈরি না করে Existing Profile-এর সঙ্গে Match/Review/Link করতে হবে।
+- অনিশ্চিত তথ্য, বিশেষ করে সুনির্দিষ্ট অবস্থান, বানিয়ে পূরণ করা যাবে না; Location Missing বা Needs Review দেখাতে হবে।
+- তথ্য সংগ্রহের Source ও সংগ্রহের সময় Audit/Provenance-এ রাখা উচিত; ভুল বা পুরোনো তথ্য সংশোধনের ব্যবস্থা থাকতে হবে।
+
+### ৩২.৫ GPS, Address Geocoding ও OpenStreetMap-এর নির্দিষ্ট নিয়ম
+
+এই অংশ Section 29.1-এর Map/Location নিয়মকে আরও নির্দিষ্ট করে; উভয় অংশ একসঙ্গে প্রযোজ্য।
+
+- **GPS ON:** ব্যবহারকারী স্পষ্টভাবে বর্তমান GPS Location ব্যবহার করলে Browser/Device-এর অনুমতিপ্রাপ্ত Current Latitude/Longitude নিতে হবে। Permission Denied, Timeout বা Unavailable হলে পুরোনো/ডিফল্ট স্থানাঙ্ককে Current GPS বলে দেখানো যাবে না।
+- **GPS OFF:** Provider/Shop-এর সংরক্ষিত ঠিকানা ও Location Hierarchy থেকে Geocoding করে অবস্থান নির্ধারণ করতে হবে। ঠিকানা সংশোধন হলে সংশোধিত ঠিকানা দিয়ে পুনরায় Geocode করতে হবে।
+- Address পরিবর্তনের পরে পুরোনো Saved GPS Coordinates স্বয়ংক্রিয়ভাবে নতুন ঠিকানার ওপর প্রাধান্য পাবে না। Coordinate-এর সঙ্গে Source, Updated At এবং প্রয়োজনে Address Version/Geocode Status রাখতে হবে, যাতে পুরোনো Coordinate শনাক্ত ও Re-Geocode করা যায়।
+- OpenStreetMap/Nominatim বা অনুমোদিত Geocoding Source ব্যবহার করলে তার Usage Policy, Rate Limit, Attribution ও Error Handling মানতে হবে। Geocoding ব্যর্থ হলে ভুয়া Coordinate তৈরি করা যাবে না।
+- Latitude/Longitude অবশ্যই বৈধ Range-এ হতে হবে; (0,0), Null, Empty, Invalid বা Default Dhaka/Patiya/অন্য কোনো অনুমানভিত্তিক Coordinate-কে বাস্তব অবস্থান হিসেবে ব্যবহার করা নিষিদ্ধ।
+- ঠিকানা থেকে একাধিক সম্ভাব্য স্থান পাওয়া গেলে নির্ভরযোগ্য Match নিশ্চিত না হওয়া পর্যন্ত “Location Missing”/“অবস্থান যাচাই প্রয়োজন” দেখাতে হবে; ভুল Pin দেখানোর চেয়ে Missing দেখানো গ্রহণযোগ্য।
+- Creator-এর পূর্বে যুক্ত করা ২৭টি Profile এবং ভবিষ্যতের সব GPS/Address-ভিত্তিক Profile—দুটির ক্ষেত্রেই একই নিয়ম প্রযোজ্য।
+- একই Profile-এর নির্ভরযোগ্য Coordinate Home Page, “সেবা খুঁজুন”, Nearby Provider, Map, List, Profile Details ও Distance Sorting—সব জায়গায় একই হতে হবে। এক পেজে GPS এবং অন্য পেজে পুরোনো Address Coordinate ব্যবহার করা যাবে না।
+- Distance Sorting কেবল বৈধ ও নির্ভরযোগ্য Coordinate-সহ Entry-তে চালাতে হবে। Location Missing Entry-কে মিথ্যা দূরত্ব দিয়ে কাছাকাছি দেখানো যাবে না।
+- User GPS ও Provider Business Location আলাদা ধারণা হিসেবে সংরক্ষণ করতে হবে; ব্যবহারকারীর বর্তমান অবস্থান Provider-এর স্থায়ী ঠিকানা হিসেবে Save করা যাবে না।
+- Address/Coordinate Update হলে Map Marker, List, Search Index ও Cache যথাযথভাবে Refresh/Invalidate করতে হবে; stale cache দিয়ে ভুল অবস্থান দেখানো যাবে না।
+
+### ৩২.৬ সকল Role-এর জন্য সর্বোচ্চ ৫টি Mobile Number
+
+- Creator, Admin, Customer, Worker, Person/Individual Provider এবং Company/Shop/Institution—প্রতিটি Account/Profile-এ সর্বোচ্চ ৫টি Mobile Number রাখা যাবে।
+- একটি Primary Number নির্ধারণ করতে হবে; বাকি নম্বরগুলো Alternate/Contact Number হিসেবে সংরক্ষণ করতে হবে।
+- অনুমোদিত Role/Permission অনুযায়ী Number Add, Edit, Remove, Primary Change ও Display/Hide করা যাবে।
+- সর্বোচ্চ ৫টির বেশি Number Save করা যাবে না। Duplicate/একই normalized Number, Invalid Number ও Role/Ownership Conflict যাচাই করতে হবে।
+- Login Identifier হিসেবে নির্ধারিত Primary/Login Number-এর নিয়ম Section 31 ও Authentication Requirement অনুযায়ী চলবে; অতিরিক্ত Contact Number যোগ করলেই নতুন Login Account তৈরি হবে না।
+- Public Profile-এ কোন নম্বর দৃশ্যমান হবে তা Privacy/Consent Setting দ্বারা নিয়ন্ত্রিত হবে। Private Number অনুমতি ছাড়া প্রকাশ করা যাবে না।
+- Number Update Database-এ Persist হবে এবং Save → Reload → Login Again পরীক্ষায় অক্ষত থাকতে হবে। প্রয়োজনীয় Audit Trail রাখতে হবে।
+
+### ৩২.৭ Pending Review Inbox ও ৪১৭/৯৫ Pending Audit
+
+- “নতুন প্রতিষ্ঠান ও সেবা দাতা যাচাই” তালিকায় Creator-এর উল্লেখ করা ৪১৭টি Pending এবং “Pending Review Inbox”-এ উল্লেখ করা ৯৫টি Pending—দুই সংখ্যার প্রকৃত উৎস, Query, Filter, Status এবং Overlap পরীক্ষা করতে হবে।
+- এই সংখ্যা দুটি একই Record Set-এর অংশ, আলাদা Queue, নাকি Duplicate Count—তা Database Query ও Unique ID দিয়ে নির্ধারণ করতে হবে। যাচাই ছাড়া যোগ করে ৫১২ Pending বলা যাবে না।
+- Pending Queue-তে Profile Type (Worker/Person/Shop/Company/Institution), Category, Submitter, Submission Time, Assigned Reviewer, Review Status এবং Last Updated দেখাতে হবে।
+- Worker এবং Shop/Institution Review আলাদা করে Filter/Assign করা যাবে। Creator/Admin নির্দিষ্ট Reviewer বা Super Admin-কে Review দায়িত্ব দিতে পারবেন—Role Permission অনুযায়ী।
+- Reviewer Approve, Reject, Request Changes বা Escalate করতে পারবেন। Reject/Request Changes-এর ক্ষেত্রে কারণ, Reviewer ID এবং Timestamp সংরক্ষণ করতে হবে।
+- একই Submission একাধিক Queue-তে Duplicate হিসেবে গণনা করা যাবে না; একটি canonical Submission/Profile ID বজায় রাখতে হবে।
+- Approved Profile-এর Status ও Public Visibility নির্দিষ্ট Workflow অনুযায়ী হবে; শুধু UI থেকে Approve দেখিয়ে Database Status অপরিবর্তিত রাখা যাবে না।
+- Pending Count Dashboard, Inbox ও Institution Verification Page-এ একই Filter/Status Definition ব্যবহার করে গণনা করতে হবে।
+- পুরোনো ৪১৭/৯৫ Pending Record-এর Backlog Audit করতে হবে; বৈধ Pending, Duplicate, Already Approved, Rejected, Orphaned বা ভুল Status—প্রতিটি আলাদা করে শ্রেণিবদ্ধ করতে হবে। Creator-এর অনুমতি ছাড়া bulk approve/reject/delete নয়।
+
+### ৩২.৮ Creator Control Panel ও Admin Mobile UI
+
+- Creator/Admin Dashboard-এর প্রধান Control Panel-এর শিরোনাম হবে **“Creator Control Panel”**।
+- Creator Control Panel-এর প্রধান Visual Theme হবে Green/সবুজ-ভিত্তিক, পরিষ্কার, আধুনিক ও পেশাদার। পূর্বে চিহ্নিত Dark Navy/Gold Theme-কে এই নির্দিষ্ট Control Panel-এর Default হিসেবে ব্যবহার করা যাবে না।
+- Desktop, Tablet ও Android Mobile—সব Screen Size-এ Responsive Layout, ব্যবহারযোগ্য Navigation, স্পষ্ট Action Button, Readable Table/Card, Form Validation, Loading/Empty/Error State থাকতে হবে।
+- Mobile-এ Horizontal Overflow, কাটা পড়া Button, একে অপরের ওপর উঠে যাওয়া Field, অকার্যকর Dropdown/Modal বা অস্পষ্ট Save Action থাকা যাবে না।
+- Dashboard-এ Role/Permission অনুযায়ী Module Management, Notification Centre, Backup & Restore, Branch Editor, AI Management, Booking Workflow, Review Inbox, User/Profile Management এবং প্রয়োজনীয় System Health/Activity Summary প্রবেশযোগ্য হতে হবে।
+- Mobile Admin Control Center-এ গুরুত্বপূর্ণ কাজ অল্প ধাপে করা যাবে; Desktop-এর সব Table মোবাইলে জোর করে একইভাবে দেখানোর বদলে উপযুক্ত Card/Responsive Table ব্যবহার করতে হবে।
+- UI Theme বা Layout পরিবর্তন কোনোভাবেই Role Permission, Data Access বা Security Control দুর্বল করতে পারবে না।
+
+### ৩২.৯ Android Camera ও File Manager দিয়ে Profile Photo
+
+- Android Mobile-এ Creator, Admin, Customer, Worker, Person/Individual Provider এবং Shop/Company Profile-এর Photo যুক্ত/পরিবর্তনের জন্য Camera Capture এবং Device File Manager/Gallery থেকে File Select—দুই পদ্ধতিই থাকতে হবে।
+- Browser/OS Permission অনুযায়ী Camera ও File Picker চালু হবে; Permission না থাকলে পরিষ্কার নির্দেশনা ও বিকল্প Upload Path দিতে হবে।
+- ছবি Preview, Crop/Adjust (যেখানে সমর্থিত), Save, Replace ও Remove করার ব্যবস্থা থাকবে।
+- Upload-এর File Type, Size, Dimensions এবং Security Validation Server-side-এ করতে হবে; অনিরাপদ File গ্রহণ করা যাবে না।
+- ছবি Database/অনুমোদিত Persistent Object Storage-এ এমনভাবে সংরক্ষণ করতে হবে যাতে নতুন Login, Page Reload, Server Restart বা নতুন Deployment-এর পরও Photo হারিয়ে না যায়।
+- Temporary Render Filesystem-এ একমাত্র কপি রেখে Profile Photo সংরক্ষণ করা যাবে না।
+- Photo Update-এর পর সংশ্লিষ্ট Card, Profile Details, Creator/Admin View ও অন্যান্য অনুমোদিত View-এ একই নতুন Photo দেখাতে হবে।
+
+### ৩২.১০ Homepage-এ Nearby এবং Total Provider/Shop Count
+
+- Homepage-এ কাছাকাছি পাওয়া Provider/Shop-এর সংখ্যা এবং সফটওয়্যারে থাকা সর্বমোট Provider/Shop-এর সংখ্যা পৃথকভাবে দেখাতে হবে।
+- Nearby Count ব্যবহারকারীর বর্তমান GPS ON থাকলে Current GPS এবং GPS OFF থাকলে ব্যবহারকারীর নির্বাচিত/সংরক্ষিত Search Location অনুযায়ী গণনা হবে।
+- Total Count নির্ধারিত Active/Visible Status ও Profile Type অনুযায়ী গণনা হবে; Pending, Rejected, Duplicate, Deleted বা Hidden Profile ভুলভাবে Public Total-এ যোগ করা যাবে না।
+- Nearby Radius/Distance Rule UI-তে স্পষ্ট হতে হবে এবং Map, List ও Homepage-এ একই Filter Logic ব্যবহার করতে হবে।
+- Count-এর পাশে প্রয়োজনে “কাছাকাছি” ও “সর্বমোট” লেবেল স্পষ্টভাবে দেখাতে হবে; Loading/Error/No Result অবস্থাও পরিচালনা করতে হবে।
+- Count কেবল Frontend-এ Hardcode করা যাবে না; Server/Database-এর প্রকৃত Record থেকে হিসাব হবে।
+
+### ৩২.১১ Creator পরিচিতি ও সরাসরি যোগাযোগ
+
+- Contact & Support Page-এ Creator-এর ছবি, **“সফটওয়্যার স্থপতি ও ক্রিয়েটর”** পরিচিতি এবং Creator-এর অনুমোদিত Contact Information প্রদর্শনের ব্যবস্থা থাকবে।
+- ব্যবহারকারী সরাসরি Call এবং WhatsApp-এর মাধ্যমে যোগাযোগ করতে পারবেন; Mobile-এ সঠিক `tel:` ও WhatsApp Deep Link/URL ব্যবহার করতে হবে।
+- Creator-এর Photo, Designation, Phone/WhatsApp Link Admin/Creator-controlled Setting থেকে Update করা যাবে; Source Code-এ স্থায়ীভাবে Hardcode করা যাবে না।
+- Customer Care/Technical Support Request এবং Creator-এর সরাসরি Contact—দুটি পৃথক কিন্তু সহজে খুঁজে পাওয়া যায় এমন ব্যবস্থা হবে।
+- কোনো ব্যক্তিগত Contact Information প্রকাশের আগে Creator-এর অনুমোদিত তথ্যই ব্যবহার করতে হবে; অনুমান করে নম্বর/লিংক তৈরি করা যাবে না।
+
+### ৩২.১২ Floating ও Movable AI Assistant এবং Documentation Knowledge
+
+- AI Assistant-কে Floating Widget হিসেবে Home ও প্রয়োজনীয় Application Page-এ দেখানো যাবে; এটি ব্যবহারকারীর কাজ বা গুরুত্বপূর্ণ Button ঢেকে রাখবে না।
+- ব্যবহারকারী Assistant-টিকে Drag/Move করে Screen-এর সুবিধাজনক স্থানে নিতে পারবেন; Mobile Touch ও Desktop Pointer উভয় Input সমর্থন করতে হবে।
+- Assistant Open/Close, Minimize/Expand, Chat History/Context, Loading/Error এবং Keyboard/Screen Reader Accessibility যথাযথভাবে কাজ করবে।
+- AI-এর Knowledge Base-এ অনুমোদিত Master Requirements, README, Software Documentation, Help/FAQ, Module Guide ও প্রকাশিত Workflow অন্তর্ভুক্ত করার ব্যবস্থা থাকতে হবে।
+- Documentation পরিবর্তিত হলে Knowledge Base Refresh/Re-index করার নিয়ন্ত্রিত ব্যবস্থা থাকতে হবে; পুরোনো তথ্যকে সর্বশেষ বলে দেখানো যাবে না।
+- AI Assistant বাস্তব Database/Service Data না দেখে Provider, Booking, Pending Count বা Location বানিয়ে বলতে পারবে না। উত্তর অনিশ্চিত হলে তা জানাবে এবং প্রয়োজনে Human Support-এ পাঠাবে।
+- Creator-এর Private Notes/Private Documents (Section 31.4) কোনোভাবেই AI Knowledge Base বা সাধারণ AI Context-এ অন্তর্ভুক্ত করা যাবে না।
+- AI কোনো Booking Confirm, Payment, Approval, Data Delete, Role Change বা Production Action Creator/অনুমোদিত User-এর স্পষ্ট অনুমোদন ছাড়া সম্পন্ন করতে পারবে না।
+
+### ৩২.১৩ Customer-Added Listing ও পরবর্তী Owner Registration-এর Merge/Claim
+
+- Customer আগে কোনো Provider/Shop/Person/Institution-এর Listing যুক্ত করলে এবং পরে প্রকৃত Owner/Provider নিজে Registration করলে নতুন Duplicate Profile তৈরি না করে Existing Listing Claim/Link করার নিরাপদ Workflow দিতে হবে।
+- Claim Candidate শনাক্তকরণে Name, Normalized Phone, Address, Category ও অন্যান্য তথ্য সহায়ক হতে পারে; কেবল নাম বা ফোনের মিলকে Ownership Proof ধরা যাবে না।
+- সম্ভাব্য একাধিক Profile থাকলে Manual Review/Creator Approval প্রয়োজন হবে; ভুল Profile Auto-Merge করা যাবে না।
+- Approved Claim-এ Existing Profile-এর Stable Profile ID, Reviews, Bookings, Quotations, Photos, Category, Location ও History সংরক্ষণ করতে হবে; User Account ID/Owner Link আলাদাভাবে যুক্ত হবে।
+- Merge-এর আগে ও পরে Field Conflict দেখাতে হবে; কোন তথ্য Existing Listing, Customer Contribution বা Owner Submission থেকে এসেছে তা Audit-এ রাখতে হবে।
+- Merge/Claim ব্যর্থ হলে Original Profile বা সম্পর্কিত Data Delete/Overwrite করা যাবে না। Rollback/Recovery Path থাকতে হবে।
+- এই অংশ Section 31-এর Registration/Profile Linking নিয়মের সম্প্রসারণ; দুই অধ্যায়ের Security, Role Isolation ও Audit Requirement একসঙ্গে প্রযোজ্য।
+
+### ৩২.১৪ Profile ID, Admin Edit ও Persistence Verification
+
+- Customer, Person, Worker, Provider, Shop/Company এবং Institution-সহ প্রতিটি Profile Card-এ অনুমোদিত Unique Profile ID দৃশ্যমান বা সহজে খুঁজে পাওয়ার মতো হতে হবে।
+- Profile ID স্থায়ী, globally unique এবং পুনর্ব্যবহার-অযোগ্য হবে; Display Name/Phone/Address পরিবর্তন হলে Profile ID বদলাবে না।
+- Profile ID ও Login User ID পৃথক পরিচয়; এক User-এর একাধিক অনুমোদিত Profile থাকতে পারে, এবং একটি Profile-এর সঙ্গে Owner/User Link পরিবর্তন হলেও Profile ID অক্ষত থাকবে।
+- অনুমোদিত Admin/Creator Customer, Person, Worker ও Shop/Company Profile-এর প্রয়োজনীয় Field Edit করতে পারবেন। Role/Permission অনুযায়ী কোন Field কে পরিবর্তন করতে পারবেন তা Server-side-এ যাচাই করতে হবে।
+- Edit → Save → Page Reload → পুনরায় Login/Session Restart পরীক্ষায় প্রতিটি পরিবর্তন Database থেকে পুনরায় Load হয়ে থাকতে হবে; শুধু Frontend State-এ থাকা পরিবর্তন গ্রহণযোগ্য নয়।
+- Edit-এর আগে/পরে Unique ID, Changed Fields, Actor এবং Timestamp Audit-এ রাখতে হবে; Sensitive Data Log-এ প্রকাশ করা যাবে না।
+
+### ৩২.১৫ Mobile Form, Navigation ও Session-এর Acceptance
+
+- Registration, Login, Profile Edit, Category Builder, Provider/Shop Submission, Review Assignment, Booking এবং Admin Forms Android Mobile-এ বাস্তব Device/Browser-এ পরীক্ষা করতে হবে।
+- Dropdown/Select-এর Option Undefined/Null হলে UI Crash করা যাবে না; Category Builder-এ `Cannot read properties of undefined (reading 'join')` ধরনের Runtime Error প্রতিরোধে Input/Array Normalization ও Safe Empty State থাকতে হবে।
+- প্রতিটি Form-এ Required/Optional Field, Validation Error, Save/Cancel, Loading এবং Success/Failure Feedback স্পষ্ট হবে।
+- Save করার পর Page Refresh, App Reopen ও Session Restore-এ সঠিক Data ফিরে আসতে হবে। Session Expired হলে নিরাপদ Login/Recovery Flow দেখাতে হবে; অনিরাপদভাবে User-কে অন্য Account-এ পাঠানো যাবে না।
+- Logout, Session Expiry, Browser Refresh ও Server Restart-এর পরে Authentication ও Data Persistence আলাদাভাবে পরীক্ষা করতে হবে।
+- UI-তে কোনো Error হলে ব্যবহারকারীকে Retry/Support পথ দিতে হবে; Stack Trace/Secret/Database Detail Public UI-তে দেখানো যাবে না।
+
+### ৩২.১৬ Preview Publish ও Data-Safety Gate
+
+- Preview Publish/Deploy-এর আগে সংশ্লিষ্ট Git Commit, Branch, Build Configuration, Environment Variables (Secret Value প্রকাশ না করে Presence/Name), Database Connection Target এবং Migration Status যাচাই করতে হবে।
+- Preview Service-কে Preview Neon Database-এই সংযুক্ত থাকতে হবে; Production Database URL/Secret Preview-তে বা Preview Data Production-এ মিশে যাওয়া যাবে না।
+- Preview Publish-এর আগে Database Backup/Snapshot এবং ২৭ Category + ২৭ Profile + ৫৭১ অন্যান্য রেকর্ডের Audit Snapshot নিতে হবে।
+- Publish-এর পরে Login, Role Permission, Category, Provider/Shop Profile, Search, GPS, Map/List, Booking, Review Inbox, Image Persistence, Notification, AI এবং Dashboard Smoke/Regression Test করতে হবে।
+- ২৭+২৭ Protected Set-এর Unique ID ও Record Count Before/After মিলতে হবে; অনাকাঙ্ক্ষিত পরিবর্তন পাওয়া গেলে Publish সফল বলে গণ্য করা যাবে না এবং Recovery Plan চালু করতে হবে।
+- Render Build/Deploy Success একা Software Ready/Feature Complete হওয়ার প্রমাণ নয়। Runtime Health, Database Connectivity, Migration, Core Workflow এবং User-facing UI পরীক্ষা করতে হবে।
+- Production/Live প্রকাশের জন্য পৃথক অনুমোদন, Backup, Migration Review, Data Preservation Plan ও Rollback Plan বাধ্যতামূলক।
+
+### ৩২.১৭ Requirement Traceability ও Test Evidence
+
+- এই অধ্যায়ের প্রতিটি Requirement-কে Issue/Task/Test ID দিয়ে Source Code, Database Migration, UI/API এবং Test Evidence-এর সঙ্গে Traceable করতে হবে।
+- প্রতিটি কাজের অবস্থা **PASS / FAIL / PARTIAL / NOT TESTED** হিসেবে জানাতে হবে; “কোড লেখা হয়েছে” বা “Build হয়েছে” মানেই PASS নয়।
+- Data Audit-এর ক্ষেত্রে Query/Filter, Snapshot Time, Unique ID, Before/After Count এবং Exception List সংরক্ষণ করতে হবে।
+- UI Test-এর ক্ষেত্রে Android বাস্তব Device/Viewport, Desktop/Tablet, Form Submission, Reload এবং Error State অন্তর্ভুক্ত করতে হবে।
+- GPS Test-এ GPS ON, GPS OFF, Permission Denied, Timeout, Corrected Address, Stale Coordinate, Invalid Coordinate, Location Missing এবং একই Profile-এর Home/Search/Map/List consistency পরীক্ষা করতে হবে।
+- Branch/Merge Test-এ Source/Target Branch, Commit SHA, Changed Files, Conflict Resolution, Build/Test Result এবং Merge Commit সংরক্ষণ করতে হবে।
+- Documentation-এ Requirement যোগ হলেই বাস্তবায়ন সম্পন্ন হয়েছে বলে দাবি করা যাবে না। অসম্পন্ন Feature স্পষ্টভাবে Outstanding হিসেবে রাখতে হবে।
+
+### ৩২.১৮ পূর্ববর্তী স্থায়ী সীমাবদ্ধতার পুনর্নিশ্চিতকরণ
+
+- Login: Mobile Number + Password; কোনো OTP/SMS OTP/Phone OTP Flow চালু করা যাবে না।
+- Database: SEBA BONDHU CHARU Preview-এর নির্ধারিত Neon PostgreSQL ব্যবহার অব্যাহত থাকবে; Supabase Migration করা যাবে না।
+- Deployment: প্রথমে Preview; Production পরিবর্তন/প্রকাশ আলাদা অনুমোদন ছাড়া নয়।
+- PRINT CHARU একটি পৃথক Project; তার Repository, Database, Deployment বা Data এই কাজের অংশ নয়।
+- Gemini/API Secret কেবল Server-side Secret Store/Environment Variable-এ থাকবে; GitHub README/Source Code/Client Bundle-এ Secret Value রাখা যাবে না।
+- User Data, Provider Data, Booking, Review, Photo, Category ও Location—কোনো কিছু Branch Merge/Deploy/Seed/Reset-এর কারণে অনুমতি ছাড়া হারানো বা Duplicate করা যাবে না।
+- Security, RBAC, Tenant/Owner Isolation, Audit Logging, Backup/Restore এবং Privacy Requirement পূর্ববর্তী অধ্যায় অনুযায়ী বহাল থাকবে।
+
+---

@@ -153,7 +153,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
-function createSessionForUser(userId: string, role: UserRole) {
+async function createSessionForUser(userId: string, role: UserRole) {
   const db = getDb();
   const sessionId = crypto.randomUUID();
   const refreshToken = crypto.randomBytes(32).toString('hex');
@@ -167,6 +167,7 @@ function createSessionForUser(userId: string, role: UserRole) {
     expiresAt: refreshExp,
   };
   persistDb();
+  await flushPersistentStore();
 
   const accessToken = signAccessToken({ sessionId, userId, role, exp: accessExp });
   return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
@@ -352,7 +353,7 @@ export function createApp() {
     }
 
     persistDb();
-    const tokens = createSessionForUser(userRecord.id, userRecord.role);
+    const tokens = await createSessionForUser(userRecord.id, userRecord.role);
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
@@ -421,7 +422,7 @@ export function createApp() {
     }
     // Rotate token
     existingSession.revokedAt = Date.now();
-    const nextTokens = createSessionForUser(user.id, user.role);
+    const nextTokens = await createSessionForUser(user.id, user.role);
     setRefreshCookie(res, nextTokens);
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
@@ -1769,7 +1770,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Updated profile details for ${target.id}; phoneChanged=${phoneChanged}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ user: sanitizeUser(target) });
   });
 

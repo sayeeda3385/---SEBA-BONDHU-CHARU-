@@ -132,6 +132,8 @@ export const api = {
     detailedAddress?: string;
     startingWage?: number | null;
     acceptedTerms: boolean;
+    mapLat?: number | null;
+    mapLng?: number | null;
   }) =>
     requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
       '/api/auth/register',
@@ -149,7 +151,7 @@ export const api = {
   me: () =>
     requestJson<{ user: UserAccount; providerProfile: ProviderProfile | null }>('/api/auth/me'),
 
-  updateMe: (body: { fullName?: string; phoneNumbers?: string[]; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string }) =>
+  updateMe: (body: { fullName?: string; phoneNumbers?: string[]; email?: string; locationId?: string | null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; profileImageUrl?: string; mapLat?:number|null; mapLng?:number|null }) =>
     requestJson<{ user: UserAccount }>('/api/auth/me', {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -313,7 +315,7 @@ export const api = {
 
   updateProvider: (
     id: string,
-    body: Partial<ProviderProfile> & { phone?: string; phoneNumbers?: string[]; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number; mapLng?: number }
+    body: Partial<ProviderProfile> & { phone?: string; phoneNumbers?: string[]; locationId?: string; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; villageName?:string; stationName?:string; mapLat?: number | null; mapLng?: number | null }
   ) =>
     requestJson<{ provider: ProviderProfile }>(`/api/providers/${id}`, {
       method: 'PUT',

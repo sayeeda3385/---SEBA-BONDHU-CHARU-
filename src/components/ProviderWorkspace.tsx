@@ -2,6 +2,7 @@ import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { ProviderProfile, ServiceCategory, ServiceLocationType, UserAccount } from '../lib/types';
+import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 
 interface ProviderWorkspaceProps {
   currentUser: UserAccount | null;
@@ -29,6 +30,9 @@ export function ProviderWorkspace({
   const [openingHours, setOpeningHours] = useState('');
   const [availableNow, setAvailableNow] = useState(true);
   const [selectedCats, setSelectedCats] = useState<string[]>([]);
+  const [providerLocationId, setProviderLocationId] = useState('');
+  const [providerGps, setProviderGps] = useState<{lat:number;lng:number}|null>(null);
+  const [providerAddressParts, setProviderAddressParts] = useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -45,6 +49,9 @@ export function ProviderWorkspace({
     setOpeningHours(providerProfile.openingHours);
     setAvailableNow(providerProfile.availableNow);
     setSelectedCats(providerProfile.categoryIds);
+    setProviderLocationId('');
+    setProviderGps(providerProfile.lat != null && providerProfile.lng != null ? {lat:providerProfile.lat,lng:providerProfile.lng} : null);
+    setProviderAddressParts({divisionId:providerProfile.divisionId||'',districtId:providerProfile.districtId||'',upazilaId:providerProfile.upazilaId||'',policeStationId:providerProfile.policeStationId||'',policeStationName:providerProfile.policeStationName||'',cityCorporationId:providerProfile.cityCorporationId||'',unionOrAreaId:providerProfile.unionOrAreaId||'',municipalityId:providerProfile.municipalityId||'',wardId:providerProfile.wardId||'',wardName:providerProfile.wardName||'',localAreaName:providerProfile.localAreaName||'',villageName:providerProfile.villageName||'',stationName:providerProfile.stationName||''});
   }, [providerProfile]);
 
   if (!currentUser) {
@@ -94,6 +101,10 @@ export function ProviderWorkspace({
         openingHours,
         availableNow,
         categoryIds: selectedCats.length > 0 ? selectedCats : providerProfile.categoryIds,
+        locationId: providerLocationId || undefined,
+        ...providerAddressParts,
+        mapLat: providerGps?.lat ?? null,
+        mapLng: providerGps?.lng ?? null,
       });
       setMsg('প্রোফাইল ও সেবার ধরন সফলভাবে সংরক্ষিত হয়েছে।');
       onUpdated();
@@ -149,6 +160,11 @@ export function ProviderWorkspace({
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রতিষ্ঠান / দোকান মালিকের নাম</label>
           <input type="text" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="মালিকের পূর্ণ নাম" className="w-full px-3.5 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
         </div>}
+        <div className="rounded-xl border border-[#235643] bg-[#081D16] p-3 space-y-2">
+          <h3 className="text-sm font-semibold text-emerald-200">প্রোফাইলের ঠিকানা ও GPS অবস্থান</h3>
+          <RegistrationLocationSelector selected={null} onChange={(item)=>setProviderLocationId(item?.location?.id || '')} initialParts={providerAddressParts} onAddressChange={setProviderAddressParts} initialCoordinates={providerGps} onCoordinatesChange={setProviderGps} />
+          <p className="text-[11px] text-[#9CC0B1]">{providerGps ? `সংরক্ষণের জন্য GPS: ${providerGps.lat.toFixed(6)}, ${providerGps.lng.toFixed(6)}` : 'GPS না নিলে ঠিকানা থেকে আনুমানিক অবস্থান খুঁজুন।'}</p>
+        </div>
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-[#C7DFD4]">প্রধান নম্বর (লগইন / প্রোফাইল নম্বর)</label>
           <input type="tel" readOnly value={providerProfile.phoneNormalized} className="w-full px-3.5 py-2 text-sm bg-[#102D22] border border-[#235643] rounded-xl text-[#8BB3A3]" />

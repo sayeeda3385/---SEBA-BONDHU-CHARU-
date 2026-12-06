@@ -27,6 +27,7 @@ interface Props {
   onAddressChange?: (parts: RegistrationAddressParts) => void;
   initialParts?: RegistrationAddressParts;
   onCoordinatesChange?: (point: { lat: number; lng: number }) => void;
+  initialCoordinates?: { lat: number; lng: number } | null;
 }
 const empty: RegistrationAddressParts = {
   divisionId: '', districtId: '', upazilaId: '', policeStationId: '', policeStationName: '',
@@ -34,9 +35,10 @@ const empty: RegistrationAddressParts = {
   wardName: '', localAreaName: '', villageName: '', stationName: '', postOfficeId: '', postOfficeName: '', postOfficeCode: '',
 };
 
-export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts, onCoordinatesChange }: Props) {
+export function RegistrationLocationSelector({ selected, onChange, onAddressChange, initialParts, onCoordinatesChange, initialCoordinates }: Props) {
   const [showMapPicker, setShowMapPicker] = useState(false);
-  const [gpsPoint, setGpsPoint] = useState<{lat:number;lng:number}|null>(null);
+  const [gpsPoint, setGpsPoint] = useState<{lat:number;lng:number}|null>(initialCoordinates || null);
+  const [deviceGpsLoading, setDeviceGpsLoading] = useState(false);
   const [gpsQuery, setGpsQuery] = useState('');
   const [gpsCandidates, setGpsCandidates] = useState<Array<{lat:number;lng:number;displayName:string}>>([]);
   const [gpsSearching, setGpsSearching] = useState(false);
@@ -68,6 +70,26 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
   useEffect(() => {
     if (initialParts) setParts({ ...empty, ...initialParts });
   }, [initialParts]);
+
+  useEffect(() => {
+    setGpsPoint(initialCoordinates || null);
+  }, [initialCoordinates?.lat, initialCoordinates?.lng]);
+
+  function captureDeviceGps() {
+    if (!navigator.geolocation) { setGpsError('এই ডিভাইসে GPS সুবিধা পাওয়া যাচ্ছে না।'); return; }
+    setDeviceGpsLoading(true); setGpsError('');
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || point.lat < 20.5 || point.lat > 26.8 || point.lng < 88 || point.lng > 93) {
+          setGpsError('বর্তমান GPS অবস্থান বাংলাদেশের সীমার বাইরে। ঠিকানা বা ম্যাপ পিন দিয়ে অবস্থান নির্বাচন করুন.');
+        } else { setGpsPoint(point); onCoordinatesChange?.(point); setGpsError('ডিভাইসের GPS অবস্থান নেওয়া হয়েছে। সংরক্ষণ করলে এটি ব্যবহার হবে।'); }
+        setDeviceGpsLoading(false);
+      },
+      error => { setGpsError(error.code === error.PERMISSION_DENIED ? 'GPS ব্যবহারের অনুমতি দিন, অথবা ঠিকানা থেকে আনুমানিক অবস্থান খুঁজুন।' : 'GPS অবস্থান পাওয়া যায়নি। আবার চেষ্টা করুন।'); setDeviceGpsLoading(false); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
 
   useEffect(() => {
     if (!selected) return;
@@ -203,6 +225,8 @@ export function RegistrationLocationSelector({ selected, onChange, onAddressChan
     <div className="sm:col-span-2 space-y-2 rounded-xl border border-emerald-500/30 bg-[#0A241B] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-emerald-200">সঠিক GPS লোকেশন নির্বাচন</p><p className="text-[11px] text-[#A9C9BC]">ঠিকানার এলাকার আনুমানিক পিন নয়—ম্যাপে বাড়ি/দোকানের জায়গা নিজে ঠিক করুন।</p></div><button type="button" onClick={() => setShowMapPicker(v => !v)} className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs font-semibold text-emerald-200">{showMapPicker ? 'ম্যাপ বন্ধ করুন' : 'ম্যাপ খুলে লোকেশন বাছুন'}</button></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button type="button" onClick={captureDeviceGps} disabled={deviceGpsLoading} className="sm:col-span-2 w-full rounded-lg border border-emerald-500/50 bg-emerald-950/40 px-3 py-2.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{deviceGpsLoading ? 'GPS লোকেশন নেওয়া হচ্ছে...' : 'এই জায়গার সঠিক GPS লোকেশন নিন'}</button>
+        <p className="sm:col-span-2 text-[11px] text-[#A9C9BC]">GPS না নিলে ঠিকানার প্রশাসনিক অংশ ও এলাকা দিয়ে আনুমানিক অবস্থান খুঁজুন; অনিশ্চিত হলে কোনো ভুল অবস্থান সংরক্ষণ হবে না।</p>
         <label className="block text-xs text-[#C7DFD4] sm:col-span-2">ঠিকানার প্রশাসনিক অংশ / অতিরিক্ত ঠিকানা
           <input className={cls} value={gpsQuery} onChange={e=>setGpsQuery(e.target.value)} placeholder="গ্রাম, পাড়া, বাজার বা বাড়ির ঠিকানা লিখুন" />
         </label>

@@ -89,6 +89,7 @@ export function UserPanel({
   const [profileImageUrl, setProfileImageUrl] = useState('');
   const [profileLocation, setProfileLocation] = useState<LocationSearchResult | null>(null);
   const [profileAddressParts,setProfileAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
+  const [profileGps,setProfileGps]=useState<{lat:number;lng:number}|null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password Update State
@@ -109,6 +110,7 @@ export function UserPanel({
     setProfileExtraPhonesText((currentUser.phoneNumbers?.length ? currentUser.phoneNumbers : [currentUser.phoneNormalized]).filter(value=>value!==currentUser.phoneNormalized).join('\n'));
     setProfileEmail(currentUser.email || '');
     setProfileImageUrl(currentUser.profileImageUrl || '');
+    setProfileGps(currentUser.mapLat != null && currentUser.mapLng != null ? {lat:Number(currentUser.mapLat),lng:Number(currentUser.mapLng)} : null);
     setProfileAddressParts({divisionId:currentUser.divisionId||'',districtId:currentUser.districtId||'',upazilaId:currentUser.upazilaId||'',policeStationId:currentUser.policeStationId||'',policeStationName:currentUser.policeStationName||'',municipalityId:currentUser.municipalityId||'',cityCorporationId:currentUser.cityCorporationId||'',unionOrAreaId:currentUser.unionOrAreaId||'',wardId:currentUser.wardId||'',wardName:currentUser.wardName||'',localAreaName:currentUser.localAreaName||'',villageName:currentUser.villageName||'',stationName:currentUser.stationName||''});
     if (currentUser.locationId) api.getLocationsHierarchy().then(result=>setProfileLocation(result.items.find(item=>item.location.id===currentUser.locationId)||null)).catch(()=>setProfileLocation(null));
     loadMyContributions();
@@ -309,6 +311,8 @@ export function UserPanel({
         locationId: profileLocation?.location.id ?? currentUser?.locationId ?? null,
         ...(profileAddressParts.divisionId ? profileAddressParts : {}),
         profileImageUrl,
+        mapLat: profileGps?.lat ?? null,
+        mapLng: profileGps?.lng ?? null,
       });
       onUserUpdated(res.user);
       setNotice('আপনার ইউজার প্রোফাইল তথ্য হালনাগাদ হয়েছে।');
@@ -933,7 +937,7 @@ export function UserPanel({
               <span className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                 এলাকা / থানা / ইউনিয়ন পরিবর্তন
               </span>
-              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} initialParts={profileAddressParts} />
+              <RegistrationLocationSelector selected={profileLocation} onChange={setProfileLocation} onAddressChange={setProfileAddressParts} initialParts={profileAddressParts} initialCoordinates={profileGps} onCoordinatesChange={setProfileGps} />
             </div>
             <button
               type="submit"

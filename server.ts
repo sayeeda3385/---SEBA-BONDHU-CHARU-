@@ -2808,7 +2808,7 @@ export function createApp() {
     res.json({ items: items.slice().sort((a, b) => String(a.status || '').localeCompare(String(b.status || '')) || String(a.displayName || '').localeCompare(String(b.displayName || ''))) });
   });
 
-  app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/provider-candidates/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const { status, notes } = req.body || {};
     if (!['pending_review', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'অবৈধ যাচাই স্ট্যাটাস।' });
@@ -2828,6 +2828,7 @@ export function createApp() {
       entityId: candidate.id,
       summary: `Set candidate ${candidate.displayName} status to ${candidate.status}`,
     });
+    await persistDb();
     res.json({ item: candidate });
   });
 
@@ -3040,7 +3041,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({location:loc});
   });
 
-    app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+    app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((c) => c.id === req.params.id);
@@ -3065,6 +3066,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} -> ${ticket.status}`,
     });
+    await persistDb();
     res.json({ ticket });
   });
 

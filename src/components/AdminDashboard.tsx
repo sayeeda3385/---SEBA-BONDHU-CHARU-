@@ -2555,9 +2555,9 @@ export function AdminDashboard({
               </div>
 
               <div className="bg-[#081D16] border border-[#1B4636] rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-[#F1F7F4]">৩. Firebase + Google Cloud Run (ফ্রি কোটা)</div>
+                <div className="font-bold text-[#F1F7F4]">৩. Render Preview + Neon PostgreSQL</div>
                 <p className="text-[#9CC0B1] leading-relaxed">
-                  প্রজেক্টে Firebase Firestore rules ডিপ্লয় করা আছে (<span className="font-mono-tabular text-[#6EE7B7]">ai-studio-applet-webapp-c5f30</span>)। GCP বিলিং অ্যাকাউন্ট লিংক করা থাকলে AI Studio-র Publish বাটন দিয়ে এক ক্লিকেই Cloud Run-এ পাবলিশ করা যায়।
+                  সেবা বন্ধু (চারু)-এর বর্তমান Preview পরিবেশ Render-এ চলে এবং স্থায়ী ডেটা Neon PostgreSQL-এ সংরক্ষিত হয়। DATABASE_URL ও GEMINI_API_KEY শুধু Render Environment-এ রাখুন; Frontend বা GitHub-এ কোনো Secret প্রকাশ করবেন না।
                 </p>
               </div>
             </div>

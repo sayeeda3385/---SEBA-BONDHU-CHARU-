@@ -174,20 +174,23 @@ function MarketplaceApp() {
         lat: selectedLocation.location.lat,
         lng: selectedLocation.location.lng,
       } : null);
-      let routedItems = res.items.map((item) => ({ ...item, distanceKm: null as number | null }));
+      let routedItems = res.items;
       if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) &&
         !(origin.lat === 0 && origin.lng === 0)) {
         const roadDistances: (number | null)[] = [];
-        // OSRM table requests are capped at 80 destinations; process every
-        // provider in sequential batches so no profile silently loses its road distance.
+        // Routing is best-effort: a routing outage must not hide provider search results.
         for (let offset = 0; offset < res.items.length; offset += 80) {
           if (requestId !== providerSearchRequest.current) break;
           const batch = res.items.slice(offset, offset + 80);
-          const routeResult = await api.getRoadDistances(
-            origin,
-            batch.map((item) => ({ lat: item.lat, lng: item.lng }))
-          );
-          roadDistances.push(...routeResult.distancesKm);
+          try {
+            const routeResult = await api.getRoadDistances(
+              origin,
+              batch.map((item) => ({ lat: item.lat, lng: item.lng }))
+            );
+            roadDistances.push(...routeResult.distancesKm);
+          } catch {
+            roadDistances.push(...batch.map(() => null));
+          }
         }
         routedItems = res.items.map((item, index) => ({
           ...item,

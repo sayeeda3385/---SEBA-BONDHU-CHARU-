@@ -225,7 +225,6 @@ export function UserPanel({
           mapLat: providerGps?.lat,
           mapLng: providerGps?.lng,
           mapLocationPrecision: providerGps ? providerGpsPrecision : undefined,
-          mapLocationPrecision: providerGps ? providerGpsPrecision : undefined,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
           openingHours,
@@ -255,6 +254,7 @@ export function UserPanel({
           profileImageUrl: providerImageUrl || undefined,
           mapLat: providerGps?.lat,
           mapLng: providerGps?.lng,
+          mapLocationPrecision: providerGps ? providerGpsPrecision : undefined,
         });
         setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান জমা হয়েছে। অ্যাডমিন যাচাই ও অনুমোদনের পর এটি সার্চে প্রদর্শিত হবে।');
       }

@@ -28,6 +28,7 @@ import { ProfileImagePicker } from './ProfileImagePicker';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { CategoryImage } from './CategoryImage';
 import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+import { AccountLocationFields } from './AccountLocationFields';
 
 
 declare global {
@@ -363,6 +364,7 @@ export function AdminDashboard({
   const [editUserGps,setEditUserGps]=useState<{lat:number;lng:number}|null>(null);
   const [editUserLocationId,setEditUserLocationId]=useState<string>('');
   const [newAccountLocationId,setNewAccountLocationId]=useState('');
+  const [newAccountSelectedLocation,setNewAccountSelectedLocation]=useState<LocationSearchResult|null>(null);
   const [newAccountParts,setNewAccountParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [newAccountGps,setNewAccountGps]=useState<{lat:number;lng:number}|null>(null);
   const [newAccountDetailedAddress,setNewAccountDetailedAddress]=useState('');
@@ -1832,11 +1834,11 @@ export function AdminDashboard({
 
       {section === 'users' && (
         <div className="space-y-6">
-          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newAccountLocationId||null,...newAccountParts,detailedAddress:newAccountDetailedAddress,mapLat:newAccountGps?.lat??null,mapLng:newAccountGps?.lng??null});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNewAccountLocationId('');setNewAccountParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewAccountGps(null);setNewAccountDetailedAddress('');setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
+          <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newAccountLocationId||null,...newAccountParts,detailedAddress:newAccountDetailedAddress,mapLat:newAccountGps?.lat??null,mapLng:newAccountGps?.lng??null});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNewAccountLocationId('');setNewAccountParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewAccountGps(null);setNewAccountDetailedAddress('');setNewAccountSelectedLocation(null);setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} />
             <UnifiedRegistrationFields name={newUserName} onNameChange={setNewUserName} nameId="admin-new-user-name" nameLabel="পূর্ণ নাম *" namePlaceholder="পূর্ণ নাম" phone={newUserPhone} onPhoneChange={setNewUserPhone} phoneId="admin-new-user-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="মোবাইল 01XXXXXXXXX" extraPhonesText={newUserExtraPhonesText} onExtraPhonesChange={setNewUserExtraPhonesText} extraPhonesId="admin-new-user-extra-phones" containerClassName="grid sm:grid-cols-3 gap-2" inputClassName={inputClass} textareaClassName={inputClass} labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
-            <PhonebookContactButton onSelectContact={({name,phone})=>{setNewUserName(v=>name||v);setNewUserPhone(v=>phone||v);}}/><div className="rounded-xl border border-[#235643] p-3 space-y-2"><div className="text-xs font-bold text-emerald-200">একই ঠিকানা ও GPS ফর্ম</div><RegistrationLocationSelector selected={null} onChange={item=>setNewAccountLocationId(item?.location?.id||'')} initialParts={newAccountParts} onAddressChange={setNewAccountParts} initialCoordinates={newAccountGps} onCoordinatesChange={setNewAccountGps}/><label className="block text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা<textarea rows={2} value={newAccountDetailedAddress} onChange={e=>setNewAccountDetailedAddress(e.target.value)} className={inputClass}/></label><div className="text-[11px] text-[#9CC0B1]">GPS: {newAccountGps?`${newAccountGps.lat.toFixed(6)}, ${newAccountGps.lng.toFixed(6)}`:'নির্ধারিত নয় — কোনো ডিফল্ট স্থান বসানো হবে না'}</div></div>
+            <PhonebookContactButton onSelectContact={({name,phone})=>{setNewUserName(v=>name||v);setNewUserPhone(v=>phone||v);}}/><AccountLocationFields selected={newAccountSelectedLocation} onSelectedChange={item=>{setNewAccountSelectedLocation(item);setNewAccountLocationId(item?.location?.id||'');}} addressParts={newAccountParts} onAddressPartsChange={setNewAccountParts} coordinates={newAccountGps} onCoordinatesChange={setNewAccountGps} detailedAddress={newAccountDetailedAddress} onDetailedAddressChange={setNewAccountDetailedAddress} inputClassName={inputClass}/>
             <div className="grid sm:grid-cols-4 gap-2">
               
               
@@ -1987,15 +1989,7 @@ export function AdminDashboard({
                 <input value={editUserPostCode} onChange={e=>setEditUserPostCode(e.target.value)} placeholder="পোস্ট কোড" className={inputClass}/>
                 <input value={editUserAddress} onChange={e=>setEditUserAddress(e.target.value)} placeholder="বিস্তারিত ঠিকানা" className={inputClass}/>
               </div>
-              <div className="rounded-xl border border-[#235643] p-3 space-y-2">
-                <div className="text-xs font-bold text-emerald-200">প্রশাসনিক ঠিকানা ও GPS নির্বাচন (সকল ব্যবহারকারীর একই পদ্ধতি)</div>
-                <RegistrationLocationSelector selected={null} onChange={(item)=>{setEditUserLocationId(item?.location?.id||'');}} initialParts={editUserParts} onAddressChange={setEditUserParts} initialCoordinates={editUserGps || (editingUser.mapLat!=null && editingUser.mapLng!=null ? {lat:Number(editingUser.mapLat),lng:Number(editingUser.mapLng)} : null)} onCoordinatesChange={setEditUserGps}/>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-100">
-                  <span>Latitude: {editUserGps?.lat.toFixed(7) || (editingUser.mapLat!=null?Number(editingUser.mapLat).toFixed(7):'নির্বাচিত নয়')}</span>
-                  <span>Longitude: {editUserGps?.lng.toFixed(7) || (editingUser.mapLng!=null?Number(editingUser.mapLng).toFixed(7):'নির্বাচিত নয়')}</span>
-                  <button type="button" onClick={()=>setEditUserGps(null)} className="text-rose-200 underline">GPS মুছুন</button>
-                </div>
-              </div>
+              <AccountLocationFields selected={null} onSelectedChange={item=>setEditUserLocationId(item?.location?.id||'')} addressParts={editUserParts} onAddressPartsChange={setEditUserParts} coordinates={editUserGps || (editingUser.mapLat!=null && editingUser.mapLng!=null ? {lat:Number(editingUser.mapLat),lng:Number(editingUser.mapLng)} : null)} onCoordinatesChange={setEditUserGps} detailedAddress={editUserAddress} onDetailedAddressChange={setEditUserAddress} inputClassName={inputClass}/>
               <div className="flex gap-2"><button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">পরিবর্তন সংরক্ষণ</button><button type="button" onClick={()=>setEditingUser(null)} className="px-4 py-2 rounded-lg border border-[#47715F] text-xs text-white">বাতিল</button></div>
             </form>
           )}

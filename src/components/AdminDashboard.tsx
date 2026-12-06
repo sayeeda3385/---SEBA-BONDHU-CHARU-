@@ -104,6 +104,7 @@ export function AdminDashboard({
   // Create Admin/Creator Form (super_admin)
   const [admName, setAdmName] = useState('');
   const [admPhone, setAdmPhone] = useState('');
+  const [admMobileNumbers, setAdmMobileNumbers] = useState<string[]>(['', '', '', '']);
   const [admEmail, setAdmEmail] = useState('');
   const [admPassword, setAdmPassword] = useState('');
   const [admConfirmPassword, setAdmConfirmPassword] = useState('');
@@ -971,6 +972,7 @@ export function AdminDashboard({
                   await api.adminCreateAdmin({
                     fullName: admName,
                     phone: admPhone,
+                    mobileNumbers: admMobileNumbers.map((value) => value.trim()).filter(Boolean),
                     email: admEmail.trim() || undefined,
                     password: admPassword,
                     role: admRole,
@@ -978,6 +980,7 @@ export function AdminDashboard({
                   });
                   setAdmName('');
                   setAdmPhone('');
+                  setAdmMobileNumbers(['', '', '', '']);
                   setAdmEmail('');
                   setAdmPassword('');
                   setAdmConfirmPassword('');
@@ -998,6 +1001,14 @@ export function AdminDashboard({
                 <input type="text" required value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="পূর্ণ নাম *" className={inputClass}/>
                 <input type="tel" required value={admPhone} onChange={(e) => setAdmPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX *" className={inputClass}/>
                 <input type="email" value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} placeholder="ইমেইল (ঐচ্ছিক)" className={inputClass}/>
+                <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <p className="sm:col-span-2 text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, সর্বোচ্চ ৪টি; মূল নম্বরসহ ৫টি)</p>
+                  {admMobileNumbers.map((value, index) => (
+                    <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                      onChange={(e) => setAdmMobileNumbers((old) => old.map((item, i) => i === index ? e.target.value : item))}
+                      placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`} className={inputClass}/>
+                  ))}
+                </div>
                 <input type="password" required minLength={6} value={admPassword} onChange={(e) => setAdmPassword(e.target.value)} placeholder="পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
                 <input type="password" required minLength={6} value={admConfirmPassword} onChange={(e) => setAdmConfirmPassword(e.target.value)} placeholder="পাসওয়ার্ড নিশ্চিত করুন *" className={inputClass}/>
                 <select value={admRole} onChange={(e) => setAdmRole(e.target.value as 'admin' | 'super_admin')} className={inputClass}><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select>

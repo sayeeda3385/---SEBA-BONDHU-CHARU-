@@ -391,7 +391,7 @@ export function createApp() {
 
     clearLoginFailures(phoneRes.normalized);
     appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'AUTH_LOGIN_SUCCESS', entity: 'session', entityId: user.id, summary: `Successful login for ${user.fullName} (${user.role})` });
-    const tokens = createSessionForUser(user.id, user.role);
+    const tokens = await createSessionForUser(user.id, user.role);
     setRefreshCookie(res, tokens);
     res.json({
       user: sanitizeUser(user),
@@ -550,7 +550,7 @@ export function createApp() {
       summary: `Creator/Super Admin account created (${creatorRecord.phoneNormalized})`,
     });
 
-    const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
+    const tokens = await createSessionForUser(creatorRecord.id, creatorRecord.role);
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(creatorRecord),
@@ -1793,7 +1793,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Set accountStatus=${target.accountStatus} for ${target.fullName}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ user: sanitizeUser(target) });
   });
 
@@ -1806,7 +1806,7 @@ export function createApp() {
     const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
     const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
     const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
+    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await flushPersistentStore();
     res.status(201).json({user:sanitizeUser(user)});
   });
   app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
@@ -1874,7 +1874,7 @@ export function createApp() {
       entityId: newAdmin.id,
       summary: `Super Admin created ${assignedRole}: ${newAdmin.fullName} (${newAdmin.phoneNormalized})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.status(201).json({ user: sanitizeUser(newAdmin) });
   });
 
@@ -1905,7 +1905,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Changed role of ${target.fullName} from ${prevRole} to ${role}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ user: sanitizeUser(target) });
   });
 
@@ -1936,7 +1936,7 @@ export function createApp() {
       entityId: target.id,
       summary: `Admin issued temporary password (no OTP) for ${target.phoneNormalized}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ ok: true, user: sanitizeUser(target) });
   });
 
@@ -2055,7 +2055,7 @@ export function createApp() {
       summary: `Created ${newProvider.entityKind} ${newProvider.displayName} (deduplicated=${deduplicated})`,
     });
 
-    await persistDb();
+    await flushPersistentStore();
     res.status(201).json({ provider: newProvider, deduplicated });
   });
 
@@ -2092,7 +2092,7 @@ export function createApp() {
     if(openingHours!==undefined)p.openingHours=String(openingHours);if(bioBn!==undefined)p.bioBn=String(bioBn);if(experienceYears!==undefined)p.experienceYears=Math.max(0,Number(experienceYears)||0);if(Array.isArray(skills))p.skills=skills.map(String).slice(0,50);if(typeof availableNow==='boolean')p.availableNow=availableNow;if(maxTravelRadiusKm!==undefined)p.maxTravelRadiusKm=p.serviceMode==='shop'?0:Math.max(0,Number(maxTravelRadiusKm)||0);
     p.updatedAt=new Date().toISOString();
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'PROVIDER_UPDATED',entity:'provider_profile',entityId:p.id,summary:`Updated provider/shop ${p.displayName}`});
-    await persistDb();
+    await flushPersistentStore();
     res.json({provider:p});
   });
 
@@ -2116,7 +2116,7 @@ export function createApp() {
       entityId: provider.id,
       summary: `Updated ${provider.displayName} verificationStatus to ${verificationStatus}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ provider });
   });
 
@@ -2164,7 +2164,7 @@ export function createApp() {
       entityId: candidate.id,
       summary: `Set candidate ${candidate.displayName} status to ${candidate.status}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ item: candidate });
   });
 
@@ -2208,7 +2208,7 @@ export function createApp() {
       summary: `Set review ${review.id} moderationStatus to ${moderationStatus}`,
     });
 
-    await persistDb();
+    await flushPersistentStore();
     res.json({ review, provider: provider || null });
   });
 
@@ -2268,7 +2268,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Created dynamic category ${cat.nameBn} (${cat.nameEn})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.status(201).json({ category: cat });
   });
 
@@ -2314,7 +2314,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Updated category ${cat.nameBn} (status=${cat.status})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ category: cat });
   });
 
@@ -2333,7 +2333,7 @@ export function createApp() {
       entityId: cat.id,
       summary: `Toggled category ${cat.nameBn} to ${cat.status} (safe archive)`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ category: cat });
   });
 
@@ -2385,7 +2385,7 @@ export function createApp() {
       entityId: loc.id,
       summary: `Added ${loc.type}: ${loc.nameBn} (${loc.nameEn})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.status(201).json({ location: loc });
   });
 
@@ -2398,7 +2398,7 @@ export function createApp() {
     if(status==='active'||status==='inactive')loc.status=status;
     if(lat!==undefined)loc.lat=Number(lat)||loc.lat;if(lng!==undefined)loc.lng=Number(lng)||loc.lng;
     appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'LOCATION_UPDATED',entity:'location',entityId:loc.id,summary:`Updated location ${loc.nameBn}`});
-    await persistDb();
+    await flushPersistentStore();
     res.json({location:loc});
   });
   app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
@@ -2426,7 +2426,7 @@ export function createApp() {
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} -> ${ticket.status}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ ticket });
   });
 
@@ -2458,7 +2458,7 @@ export function createApp() {
       entityId: 'global',
       summary: `Updated system settings (aiEnabled=${db.systemConfig.aiEnabled})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ systemConfig: db.systemConfig });
   });
 
@@ -2515,7 +2515,7 @@ export function createApp() {
       entityId: item.id,
       summary: `Created scrollable notice: ${item.titleBn}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.status(201).json({ notice: item });
   });
 
@@ -2552,7 +2552,7 @@ export function createApp() {
       entityId: item.id,
       summary: `Updated notice ${item.titleBn} (active=${item.isActive})`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ notice: item });
   });
 
@@ -2570,7 +2570,7 @@ export function createApp() {
       entityId: removed.id,
       summary: `Deleted notice ${removed.titleBn}`,
     });
-    await persistDb();
+    await flushPersistentStore();
     res.json({ ok: true, deletedId: removed.id });
   });
 

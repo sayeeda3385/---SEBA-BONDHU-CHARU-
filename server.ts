@@ -230,7 +230,18 @@ export function createApp() {
   // Health
   app.get('/api/health', (_req, res) => {
     const persistence = getPersistenceStatus();
-    res.json({ ok: !persistence.lastError, service: 'seba-bondhu-charu', persistence: { backend: persistence.backend, revision: persistence.revision, healthy: !persistence.lastError } });
+    const healthy =
+      !persistence.lastError &&
+      (process.env.NODE_ENV !== 'production' || persistence.backend === 'neon');
+    res.status(healthy ? 200 : 503).json({
+      ok: healthy,
+      service: 'seba-bondhu-charu',
+      persistence: {
+        backend: persistence.backend,
+        revision: persistence.revision,
+        healthy,
+      },
+    });
   });
 
   // These must be declared before the SPA fallback so crawlers never receive index.html.

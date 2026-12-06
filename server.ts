@@ -2808,7 +2808,7 @@ export function createApp() {
     res.json({ items: items.slice().sort((a, b) => String(a.status || '').localeCompare(String(b.status || '')) || String(a.displayName || '').localeCompare(String(b.displayName || ''))) });
   });
 
-  app.patch('/api/admin/provider-candidates/:id', requireAdmin, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/provider-candidates/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const { status, notes } = req.body || {};
     if (!['pending_review', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'অবৈধ যাচাই স্ট্যাটাস।' });
@@ -2828,6 +2828,7 @@ export function createApp() {
       entityId: candidate.id,
       summary: `Set candidate ${candidate.displayName} status to ${candidate.status}`,
     });
+    await persistDb();
     res.json({ item: candidate });
   });
 

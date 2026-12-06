@@ -202,7 +202,7 @@ export function AdminDashboard({
     const nameEn = window.prompt('English নাম', cat.nameEn); if(nameEn===null)return;
     const descriptionBn = window.prompt('বিস্তারিত বিবরণ', cat.descriptionBn||''); if(descriptionBn===null)return;
     const markerColor = window.prompt('ম্যাপ মার্কারের রং (Hex)', cat.markerColor||'#C2410C'); if(markerColor===null)return;
-    const allowed = window.prompt('Allowed modes: home,shop,both (কমা দিয়ে)', cat.allowedServiceModes.join(',')); if(allowed===null)return;
+    const allowed = window.prompt('Allowed modes: home,shop,both (কমা দিয়ে)', (Array.isArray(cat.allowedServiceModes) ? cat.allowedServiceModes : ['home', 'shop', 'both']).join(',')); if(allowed===null)return;
     const mandatory = window.prompt('Mandatory mode: home/shop অথবা খালি', cat.mandatoryServiceMode||''); if(mandatory===null)return;
     const sortOrder = window.prompt('ক্রম (Sort order)', String(cat.sortOrder||0)); if(sortOrder===null)return;
     const slug=window.prompt('Slug',cat.slug);if(slug===null)return;
@@ -248,7 +248,7 @@ export function AdminDashboard({
     const rate=window.prompt('সেবা মূল্য',String(p.baseRate));if(rate===null)return;
     const travel=window.prompt('যাতায়াত ফি',String(p.travelFeeBase));if(travel===null)return;
     const mode=window.prompt('Service mode: home/shop/both',p.serviceMode);if(mode===null)return;
-    const category=window.prompt('Category ID',p.categoryIds.join(','));if(category===null)return;
+    const category=window.prompt('Category ID',(Array.isArray(p.categoryIds) ? p.categoryIds : []).join(','));if(category===null)return;
     const loc=window.prompt('Location ID (বর্তমান: '+(p.serviceAreaIds[0]||'')+')',p.serviceAreaIds[0]||'');if(loc===null)return;
     const bio=window.prompt('বিস্তারিত পরিচিতি',p.bioBn||'');if(bio===null)return;
     const years=window.prompt('অভিজ্ঞতা (বছর)',String(p.experienceYears||0));if(years===null)return;
@@ -580,7 +580,7 @@ export function AdminDashboard({
                       <div className="text-[#8BB3A3]">{cat.nameEn}</div></div></div>
                     </td>
                     <td className="px-4 py-3 text-[#C7DFD4]">
-                      {cat.allowedServiceModes.join(', ')}
+                      {(Array.isArray(cat.allowedServiceModes) ? cat.allowedServiceModes : []).join(', ')}
                       {cat.mandatoryServiceMode ? ` (বাধ্যতামূলক: ${cat.mandatoryServiceMode})` : ''}
                     </td>
                     <td className="px-4 py-3">

@@ -2060,9 +2060,27 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,phone,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng}=req.body||{};
+    const {displayName,phone,additionalPhones,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
+    if(additionalPhones!==undefined){
+      if(!Array.isArray(additionalPhones)||additionalPhones.length>4)return res.status(400).json({error:'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।'});
+      const normalizedExtras:string[]=[];
+      for(const raw of additionalPhones){
+        if(typeof raw!=='string'||!raw.trim())continue;
+        const parsed=normalizeBdPhone(raw);
+        if(!parsed.valid||!parsed.normalized)return res.status(400).json({error:parsed.error||'বিকল্প মোবাইল নম্বর সঠিক নয়।'});
+        const value=parsed.normalized;
+        if(value===p.phoneNormalized||normalizedExtras.includes(value))return res.status(409).json({error:'একই প্রোফাইলে একই নম্বর একাধিকবার দেওয়া যাবে না।'});
+        const usedByUser=db.users.some(u=>u.id!==p.userId&&(u.phoneNormalized===value||(u.mobileNumbers||[]).includes(value)));
+        const usedByProvider=db.providers.some(other=>other.id!==p.id&&(other.phoneNormalized===value||(other.additionalPhones||[]).includes(value)));
+        if(usedByUser||usedByProvider)return res.status(409).json({error:'এই বিকল্প নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।'});
+        normalizedExtras.push(value);
+      }
+      p.additionalPhones=normalizedExtras;
+      const linked=db.users.find(u=>u.id===p.userId);
+      if(linked)linked.mobileNumbers=normalizedExtras;
+    }
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
     if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?loc.lat:Number.NaN;p.lng=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?loc.lng:Number.NaN;p.coordinateAccuracy=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?'area':'unknown';}

@@ -374,7 +374,7 @@ function MarketplaceApp() {
                     </button>
                   )) : (
                     <span className="text-[#789D8D]">
-                      {lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas'}
+                      {userCoords ? (lang === 'bn' ? 'রাস্তার দূরত্ব পাওয়া যায়নি' : 'Road distance unavailable') : (lang === 'bn' ? 'নিকটতম এলাকা দেখতে GPS চালু করুন' : 'Enable GPS to see nearby areas')}
                     </span>
                   )}
                   <button

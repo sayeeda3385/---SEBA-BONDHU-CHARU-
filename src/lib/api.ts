@@ -104,6 +104,7 @@ export const api = {
   register: (body: {
     fullName: string;
     phone: string;
+    mobileNumbers?: string[];
     password: string;
     confirmPassword: string;
     role: string;
@@ -155,6 +156,7 @@ export const api = {
   setupCreator: (body: {
     fullName: string;
     phone: string;
+    mobileNumbers?: string[];
     email?: string;
     password: string;
     confirmPassword: string;

@@ -110,8 +110,10 @@ export function UserPanel({
     try {
       const res = await api.getMyProviders();
       setMyContributions(res.items);
-    } catch {
-      setMyContributions([]);
+    } catch (err: unknown) {
+      // Keep the last successful list visible and show the actual loading error.
+      // Silently replacing it with [] made saved contributions look deleted.
+      setError(err instanceof Error ? err.message : 'আপনার যুক্ত করা তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setLoadingList(false);
     }

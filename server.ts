@@ -1094,6 +1094,7 @@ export function createApp() {
       addressBn,
       mapLat,
       mapLng,
+      mapLocationPrecision,
       baseRate,
       skills,
       travelFeeBase,

@@ -1681,3 +1681,26 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 **[Requirement Compliance Audit — 2026-12-07 (Bangla)](docs/REQUIREMENT_COMPLIANCE_AUDIT_2026-12-07_BN.md)**
 
 এই Audit Report-এ কোনো Requirement FAIL/PARTIAL থাকলে সেটিকে বাস্তবায়িত বলে গণ্য করা যাবে না। বিশেষত Customer-added Listing Owner Claim/Merge, Preview Data Safety Gate এবং পূর্ণ Test Evidence সম্পন্ন না হওয়া পর্যন্ত সংশ্লিষ্ট কাজ Outstanding থাকবে।
+
+
+### ৩২.২০ OTP-বিহীন নিরাপদ Password Recovery
+
+- Login-এ **“পাসওয়ার্ড ভুলে গেছেন?”** প্রবেশপথ থাকবে; বর্তমান Mobile Number + Password Login অপরিবর্তিত থাকবে এবং কোনো SMS/Email/Phone/Mock OTP বা OTP Provider/API যোগ করা যাবে না।
+- ব্যবহারকারী Account তৈরি/প্রথম Login-এর পর ১০টি Cryptographically Random, High-Entropy, Single-use Recovery Code তৈরি ও একবার দেখতে পারবেন; PDF/Print করে অফলাইনে নিরাপদে রাখার নির্দেশনা থাকবে। কোড না বানালেও অ্যাকাউন্ট ব্যবহার বন্ধ হবে না।
+- Recovery Code-এর Plaintext কেবল তৈরির সময় দেখানো হবে; Server/Database-এ শুধু Strong Salted Hash থাকবে। Admin/Creator/AI/Support কেউ কোড দেখতে বা উদ্ধার করতে পারবে না। প্রতিটি কোড একবারে atomically consume হবে; authenticated user current password দিয়ে re-authenticate করে code rotate করলে আগের সব unused code revoke হবে।
+- কোড না থাকলে ব্যবহারকারী registered mobile/account identifier দিয়ে Human-assisted Recovery Request করবেন। Public response account enumeration ঠেকাতে generic হবে; rate-limit ও brute-force protection বাধ্যতামূলক।
+- Request একটি restricted **Password Recovery Inbox**-এ যাবে; Creator Control Panel এবং অনুমোদিত Admin Dashboard-এ masked mobile, stable User ID, account/role, request time, status, assigned reviewer ও audit history দেখা যাবে। Password/hash, Recovery Code, reset token বা session token কখনো দেখানো যাবে না।
+- Customer/Worker/Person Provider/Shop Owner/Staff-এর পরিচয় স্বাধীনভাবে যাচাইয়ের পর Authorized Admin অনুমোদন করতে পারবেন; Creator oversight/override থাকবে। Manager/Admin/Super Admin-এর Recovery-তে Creator Approval বাধ্যতামূলক; কোনো Admin নিজের Recovery নিজে অনুমোদন করতে পারবেন না।
+- Creator Account Recovery আলাদা break-glass ownership verification পদ্ধতিতে হবে; Creator নিজে নিজের Recovery approve করতে পারবেন না। নিরাপদ যাচাই/ডেলিভারি চ্যানেল না থাকলে supervised independently authenticated handoff ছাড়া কোনো temporary password বা reset secret দেওয়া যাবে না।
+- অনুমোদনের পর স্বল্পমেয়াদি, single-use, নির্দিষ্ট User-bound reset grant/link দেওয়া হবে; token-এর hash-ই সংরক্ষণ, expiry ও use-এর পর invalidation বাধ্যতামূলক। এটি OTP নয় এবং numeric verification code হিসেবে SMS/Email-এ পাঠানো যাবে না।
+- Password Reset সফল হলে সব active session/refresh token revoke হবে; নতুন password দিয়ে পুনরায় Login করতে হবে। Password hashing, password policy, rate limit, CSRF/session security এবং নিরাপদ notification বজায় থাকবে।
+- Recovery Inbox Status: Submitted, Under Review, Need More Evidence, Approved, Rejected, Expired, Completed, Cancelled। প্রতিটি view/assignment/verification/decision/reset-এর actor, target User ID, timestamp, outcome ও correlation ID Audit Log-এ থাকবে; secret বা identity document content log করা যাবে না।
+- AI Assistant-কে এই অনুমোদিত Recovery Policy, FAQ ও Versioned Documentation দিয়ে train/index করতে হবে; Documentation update হলে controlled re-index করতে হবে। AI দুই পদ্ধতি ব্যাখ্যা ও UI navigation-এ সাহায্য করবে, কিন্তু Password/Recovery Code/Reset Token/Identity Document চাইবে না, account existence প্রকাশ করবে না, Recovery approve বা Password reset করবে না, RBAC bypass করবে না।
+- **Privacy Boundary:** Creator-এর Private Notes/Private Documents (Section 31.4) AI Knowledge Base বা সাধারণ AI Context-এ কখনো যাবে না। এই Recovery Policy একটি অনুমোদিত non-private project specification; শুধু এই নথি/FAQ AI-তে index করা যাবে, ব্যক্তিগত নোটের সম্পূর্ণ কনটেন্ট নয়।
+- UI: Login recovery link; “Recovery Code আছে” / “Creator/Admin সহায়তা প্রয়োজন”; secure code entry; status tracking; Security Settings-এ Generate/Show once/Download/Print/Rotate/Revoke; Recovery Inbox-এর verification checklist ও audit history। Mobile-first Bangla UI বাধ্যতামূলক।
+- Preview Acceptance Test-এ code generation/hash-only storage/one-time use/rotation, generic error/account enumeration, rate limit, reset grant expiry, session revocation, role approval matrix, Creator break-glass, tenant isolation, audit secrecy, AI boundary, OTP absence, database persistence, mobile UI, reload/restart ও regression test PASS/FAIL/PARTIAL/NOT TESTED evidence-সহ যাচাই করতে হবে।
+- বাস্তব implementation না হওয়া পর্যন্ত এটিকে **Requirement / Implementation Pending** হিসেবে গণ্য করতে হবে; README-তে যুক্ত হওয়া বা AI index করা Feature Complete হওয়ার প্রমাণ নয়।
+
+**Detailed Specification:** [docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md](docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md)
+
+**Change Control:** শুধু `phase-0-1-preview-foundation` Preview Branch ও বিদ্যমান Preview Neon Database-এ বাস্তবায়ন; unrelated branch merge, main/Production, PRINT CHARU বা Supabase migration নয়। Preview Database migration-এর আগে backup বাধ্যতামূলক।

@@ -220,7 +220,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', (req, res) => {
-    const { fullName, phone, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
+    const { fullName, phone, mobileNumbers, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -244,6 +244,23 @@ export function createApp() {
     const requestedRole: UserRole = allowedSelfRoles.includes(role) ? role : 'customer';
 
     const db = getDb();
+    if (mobileNumbers !== undefined && (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4)) {
+      return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+    }
+    const normalizedAdditionalPhones: string[] = [];
+    for (const raw of Array.isArray(mobileNumbers) ? mobileNumbers : []) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const parsed = normalizeBdPhone(raw);
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+      const value = parsed.normalized;
+      if (value === phoneRes.normalized || normalizedAdditionalPhones.includes(value)) {
+        return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+      }
+      const usedByUser = db.users.some((u) => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value));
+      const usedByProvider = db.providers.some((p) => p.phoneNormalized === value || (p.additionalPhones || []).includes(value));
+      if (usedByUser || usedByProvider) return res.status(409).json({ error: 'এই বিকল্প মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
+      normalizedAdditionalPhones.push(value);
+    }
     const requestedLocationId = typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null;
     const registrationLocation = requestedLocationId
       ? db.locations.find((l) => l.id === requestedLocationId) || null
@@ -256,7 +273,7 @@ export function createApp() {
     if (requestedLocationId && !registrationLocation) {
       return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি। অনুগ্রহ করে আবার নির্বাচন করুন।' });
     }
-    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized)) || db.providers.find((p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized));
     if (existing) {
       return res.status(409).json({
         error:
@@ -270,6 +287,7 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
+      mobileNumbers: normalizedAdditionalPhones,
       passwordHash: hashPassword(password),
       role: requestedRole,
       phoneVerificationStatus: 'unverified' as const,
@@ -291,6 +309,7 @@ export function createApp() {
         displayName: userRecord.fullName,
         shopName: requestedRole === 'shop_owner' ? userRecord.fullName : undefined,
         phoneNormalized: userRecord.phoneNormalized,
+        additionalPhones: normalizedAdditionalPhones,
         bioBn: 'নতুন নিবন্ধিত প্রোভাইডার প্রোফাইল — অনুগ্রহ করে দক্ষতা ও সেবার এলাকা আপডেট করুন।',
         bioEn: 'Newly registered provider profile.',
         categoryIds: ['cat-other'],
@@ -436,7 +455,7 @@ export function createApp() {
   });
 
   app.post('/api/auth/setup-creator', (req, res) => {
-    const { fullName, phone, email, password, confirmPassword, setupCode } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -453,6 +472,23 @@ export function createApp() {
     }
 
     const db = getDb();
+    if (mobileNumbers !== undefined && (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4)) {
+      return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+    }
+    const normalizedAdditionalPhones: string[] = [];
+    for (const raw of Array.isArray(mobileNumbers) ? mobileNumbers : []) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const parsed = normalizeBdPhone(raw);
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+      const value = parsed.normalized;
+      if (value === phoneRes.normalized || normalizedAdditionalPhones.includes(value)) {
+        return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+      }
+      const usedByUser = db.users.some((u) => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value));
+      const usedByProvider = db.providers.some((p) => p.phoneNormalized === value || (p.additionalPhones || []).includes(value));
+      if (usedByUser || usedByProvider) return res.status(409).json({ error: 'এই বিকল্প মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
+      normalizedAdditionalPhones.push(value);
+    }
     const configuredCode = process.env.ADMIN_SETUP_CODE?.trim() || '';
 
     if (configuredCode) {
@@ -471,7 +507,7 @@ export function createApp() {
       });
     }
 
-    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    const existing = db.users.find((u) => u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized)) || db.providers.find((p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized));
     if (existing) {
       return res.status(409).json({
         error: 'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট আছে। অন্য নম্বর দিন অথবা অ্যাডমিন লগইন ব্যবহার করুন।',
@@ -484,6 +520,7 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
+      mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
       role: 'super_admin' as const,

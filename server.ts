@@ -3041,7 +3041,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
     res.json({location:loc});
   });
 
-    app.post('/api/admin/complaints/:id/reply', requireAdmin, (req: AuthedRequest, res) => {
+    app.post('/api/admin/complaints/:id/reply', requireAdmin, async (req: AuthedRequest, res) => {
     const { message, status } = req.body || {};
     const db = getDb();
     const ticket = db.complaints.find((c) => c.id === req.params.id);
@@ -3066,6 +3066,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
       entityId: ticket.id,
       summary: `Updated complaint ${ticket.ticketNo} -> ${ticket.status}`,
     });
+    await persistDb();
     res.json({ ticket });
   });
 

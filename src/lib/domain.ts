@@ -39,6 +39,38 @@ export function normalizeSearchText(input: string): string {
     .trim();
 }
 
+/**
+ * Remap legacy category IDs without mutating the source provider list.
+ * Returns the number of provider records whose category references changed.
+ */
+export function remapLegacyProviderCategoryIds(
+  providers: ProviderProfile[],
+  legacyCategoryId: string,
+  replacementCategoryId: string
+): { providers: ProviderProfile[]; updatedCount: number } {
+  if (!legacyCategoryId || !replacementCategoryId || legacyCategoryId === replacementCategoryId) {
+    return { providers, updatedCount: 0 };
+  }
+
+  let updatedCount = 0;
+  const nextProviders = providers.map((provider) => {
+    if (!Array.isArray(provider.categoryIds) || !provider.categoryIds.includes(legacyCategoryId)) {
+      return provider;
+    }
+    const categoryIds = [...new Set(provider.categoryIds.map((id) =>
+      id === legacyCategoryId ? replacementCategoryId : id
+    ))];
+    if (categoryIds.length === provider.categoryIds.length &&
+      categoryIds.every((id, index) => id === provider.categoryIds[index])) {
+      return provider;
+    }
+    updatedCount += 1;
+    return { ...provider, categoryIds };
+  });
+
+  return { providers: nextProviders, updatedCount };
+}
+
 // Older Preview records may contain aliases as null, a comma-separated string,
 // or a keyed object. Normalize at every domain boundary before iteration.
 export function normalizeLocationAliases(value: unknown): string[] {

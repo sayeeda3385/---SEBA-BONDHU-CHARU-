@@ -396,10 +396,10 @@ export const api = {
   adminProviderCandidates: () =>
     requestJson<{ items: ProviderCandidate[]; summary?: { total: number; pending: number; approved: number; rejected: number; matchedExistingProfiles: number } }>('/api/admin/provider-candidates'),
 
-  adminReviewProviderCandidate: (id: string, status: ProviderCandidate['status'], notes?: string) =>
+  adminReviewProviderCandidate: (id: string, status: ProviderCandidate['status'], notes?: string, assignedReviewerId?: string) =>
     requestJson<{ item: ProviderCandidate }>(`/api/admin/provider-candidates/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status, notes }),
+      body: JSON.stringify({ status, notes, assignedReviewerId }),
     }),
 
   adminReviews: () =>

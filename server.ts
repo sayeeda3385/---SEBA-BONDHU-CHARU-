@@ -16,6 +16,7 @@ import {
   normalizeSearchText,
   searchLocations,
   resolveProviderMapCoordinates,
+  resolveProviderSearchRadiusKm,
   validateReviewSubmission,
 } from './src/lib/domain';
 import type {
@@ -912,7 +913,6 @@ export function createApp() {
     const maxPrice = Number(req.query.max_price || 0);
     const lat = req.query.lat ? Number(req.query.lat) : null;
     const lng = req.query.lng ? Number(req.query.lng) : null;
-    const radiusKm = req.query.radius_km ? Number(req.query.radius_km) : null;
 
     const selectedLocation = locationId ? db.locations.find((l) => l.id === locationId) || null : null;
     const selectedPointIsValid = Boolean(selectedLocation &&
@@ -923,9 +923,14 @@ export function createApp() {
     const selectedPoint = selectedPointIsValid ? selectedLocation : null;
     const refLat = lat ?? selectedPoint?.lat ?? null;
     const refLng = lng ?? selectedPoint?.lng ?? null;
-    // A selected address should return its nearby providers by default, not only
-    // providers whose hierarchy ID is an exact match.
-    const effectiveRadiusKm = radiusKm ?? (selectedLocation ? 25 : null);
+    // A selected address defaults to 25 km unless the user explicitly chooses
+    // "any distance". Invalid radius values are rejected instead of silently
+    // producing an empty result set.
+    const radiusResult = resolveProviderSearchRadiusKm(req.query.radius_km, Boolean(selectedLocation));
+    if (!radiusResult.valid) {
+      return res.status(400).json({ error: 'দূরত্ব ১ থেকে ৫০০ কিমির মধ্যে দিন, অথবা যেকোনো দূরত্ব নির্বাচন করুন।' });
+    }
+    const effectiveRadiusKm = radiusResult.radiusKm;
 
     const matchingLocIds = q
       ? new Set(searchLocations(db.locations, q).map((r) => r.location.id))

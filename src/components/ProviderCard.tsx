@@ -75,6 +75,8 @@ export function ProviderCard({
             <div className="text-xs text-[#9CC0B1] flex flex-wrap items-center gap-1.5 mt-0.5">
               <span>{provider.entityKind === 'shop' ? 'দোকান / প্রতিষ্ঠান' : 'স্বতন্ত্র কর্মী'}</span>
               <span aria-hidden="true">·</span>
+              <span className="font-mono text-[10px] text-[#6EE7B7]" title="স্থায়ী Profile ID">ID: {provider.id}</span>
+              <span aria-hidden="true">·</span>
               <span>{catNames || 'স্থানীয় সেবা'}</span>
               {provider.verificationStatus === 'verified' ? (
                 <>

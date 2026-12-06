@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildLast30DaysKeys,
   calculateDistanceKm,
+  getUsableProviderCoordinates,
   calculateProviderRatingStats,
   calculateQuotationTotal,
   hasBookingSlotConflict,
@@ -270,3 +271,29 @@ test('computeAdminAnalytics aggregates 30d booking trends, top categories, and c
   assert.equal(nov28?.cumulativeUsers, 4);
 });
 
+test('getUsableProviderCoordinates supports legacy geocoder metadata and rejects invalid or unknown points', () => {
+  assert.deepEqual(
+    getUsableProviderCoordinates({ lat: 23.8, lng: 90.4, coordinateAccuracy: undefined, mapLocationPrecision: 'exact' }),
+    { lat: 23.8, lng: 90.4 }
+  );
+  assert.deepEqual(
+    getUsableProviderCoordinates({ lat: 23.8, lng: 90.4, coordinateAccuracy: undefined, mapLocationPrecision: 'area' }),
+    { lat: 23.8, lng: 90.4 }
+  );
+  assert.deepEqual(
+    getUsableProviderCoordinates({ lat: 23.8, lng: 90.4, coordinateAccuracy: 'gps', mapLocationPrecision: undefined }),
+    { lat: 23.8, lng: 90.4 }
+  );
+  assert.equal(
+    getUsableProviderCoordinates({ lat: 23.8, lng: 90.4, coordinateAccuracy: 'unknown', mapLocationPrecision: 'unknown' }),
+    null
+  );
+  assert.equal(
+    getUsableProviderCoordinates({ lat: 0, lng: 0, coordinateAccuracy: 'gps', mapLocationPrecision: 'exact' }),
+    null
+  );
+  assert.equal(
+    getUsableProviderCoordinates({ lat: 91, lng: 90.4, coordinateAccuracy: 'gps', mapLocationPrecision: 'exact' }),
+    null
+  );
+});

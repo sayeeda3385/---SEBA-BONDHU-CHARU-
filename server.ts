@@ -129,7 +129,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
-function createSessionForUser(userId: string, role: UserRole) {
+async function createSessionForUser(userId: string, role: UserRole) {
   const db = getDb();
   const sessionId = crypto.randomUUID();
   const refreshToken = crypto.randomBytes(32).toString('hex');
@@ -142,7 +142,7 @@ function createSessionForUser(userId: string, role: UserRole) {
     refreshTokenHash: hashToken(refreshToken),
     expiresAt: refreshExp,
   };
-  persistDb();
+  await persistDb();
 
   const accessToken = signAccessToken({ sessionId, userId, role, exp: accessExp });
   return { accessToken, refreshToken, sessionId, expiresInSec: 43200 };
@@ -420,7 +420,7 @@ export function createApp() {
     }
 
     await persistDb();
-    const tokens = createSessionForUser(userRecord.id, userRecord.role);
+    const tokens = await createSessionForUser(userRecord.id, userRecord.role);
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(userRecord),
@@ -428,7 +428,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/login', requireRequestBudget('auth-login', 12, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/auth/login', requireRequestBudget('auth-login', 12, 10 * 60 * 1000), async (req, res) => {
     const { phone, password } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -458,7 +458,7 @@ export function createApp() {
     }
 
     clearLoginFailures(phoneRes.normalized);
-    const tokens = createSessionForUser(user.id, user.role);
+    const tokens = await createSessionForUser(user.id, user.role);
     setRefreshCookie(res, tokens);
     res.json({
       user: sanitizeUser(user),
@@ -466,7 +466,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/refresh', (req, res) => {
+  app.post('/api/auth/refresh', async (req, res) => {
     const cookieTokens = readRefreshCookie(req);
     const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
     const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
@@ -489,7 +489,7 @@ export function createApp() {
     }
     // Rotate token
     existingSession.revokedAt = Date.now();
-    const nextTokens = createSessionForUser(user.id, user.role);
+    const nextTokens = await createSessionForUser(user.id, user.role);
     setRefreshCookie(res, nextTokens);
     res.json({ user: sanitizeUser(user), ...nextTokens });
   });
@@ -522,7 +522,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), async (req, res) => {
     const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -608,7 +608,7 @@ export function createApp() {
       summary: `Creator/Super Admin account created (${creatorRecord.phoneNormalized})`,
     });
 
-    const tokens = createSessionForUser(creatorRecord.id, creatorRecord.role);
+    const tokens = await createSessionForUser(creatorRecord.id, creatorRecord.role);
     setRefreshCookie(res, tokens);
     res.status(201).json({
       user: sanitizeUser(creatorRecord),
@@ -3417,7 +3417,7 @@ const locationParentTypes: Record<LocationType, LocationType[]> = {division:[],d
   return app;
 }
 
-function repairVerifiedLocationEntityMismatches() {
+async function repairVerifiedLocationEntityMismatches() {
   const db = getDb();
   const verifiedUnionIds = ['bd-area-1322', 'bd-area-3592', 'bd-area-4229', 'bd-area-4296'];
   let changed = false;
@@ -3513,13 +3513,13 @@ function repairVerifiedLocationEntityMismatches() {
       item.districtId = districtId;
       item.upazilaId = upazilaId;
     }
-    persistDb();
+    await persistDb();
   }
 }
 
 async function startServer() {
   await initializePersistentStore();
-  repairVerifiedLocationEntityMismatches();
+  await repairVerifiedLocationEntityMismatches();
   const app = createApp();
   const PORT = Number(process.env.PORT) || 3000;
 

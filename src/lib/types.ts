@@ -105,6 +105,7 @@ export interface UserAccount {
   id: string;
   fullName: string;
   phoneNormalized: string;
+  mobileNumbers?: string[];
   email?: string;
   role: UserRole;
   phoneVerificationStatus: PhoneVerificationStatus;
@@ -126,6 +127,7 @@ export interface ProviderProfile {
   shopType?: string;
   phoneNormalized: string;
   altPhone?: string;
+  additionalPhones?: string[];
   bioBn: string;
   bioEn: string;
   categoryIds: string[];

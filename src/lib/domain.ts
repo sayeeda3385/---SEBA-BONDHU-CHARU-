@@ -71,6 +71,25 @@ export function remapLegacyProviderCategoryIds(
   return { providers: updatedCount > 0 ? nextProviders : providers, updatedCount };
 }
 
+/**
+ * Resolve the provider-search radius. The explicit "all" option disables
+ * distance filtering; an omitted value defaults to 25 km for a selected area.
+ */
+export function resolveProviderSearchRadiusKm(
+  radiusParam: unknown,
+  hasSelectedLocation: boolean
+): { valid: boolean; radiusKm: number | null } {
+  if (radiusParam === 'all') return { valid: true, radiusKm: null };
+  if (radiusParam === undefined || radiusParam === null || radiusParam === '') {
+    return { valid: true, radiusKm: hasSelectedLocation ? 25 : null };
+  }
+  const radiusKm = Number(radiusParam);
+  if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 500) {
+    return { valid: false, radiusKm: null };
+  }
+  return { valid: true, radiusKm };
+}
+
 // Older Preview records may contain aliases as null, a comma-separated string,
 // or a keyed object. Normalize at every domain boundary before iteration.
 export function normalizeLocationAliases(value: unknown): string[] {

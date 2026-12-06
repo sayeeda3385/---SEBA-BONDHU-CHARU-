@@ -299,7 +299,7 @@ function MarketplaceApp() {
       (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) {
           setGpsStatus('GPS থেকে সঠিক স্থানাঙ্ক পাওয়া যায়নি — ম্যানুয়াল এলাকা নির্বাচন করুন।');
           return;
         }

@@ -423,7 +423,6 @@ export function createApp() {
       role: 'super_admin' as const,
       phoneVerificationStatus: 'admin_verified' as const,
       accountStatus: 'active' as const,
-      locationId: typeof locationId === 'string' && locationId.trim() ? locationId.trim() : null,
       savedProviderIds: [],
       createdAt: now,
       updatedAt: now,

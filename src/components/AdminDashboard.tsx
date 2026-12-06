@@ -106,6 +106,9 @@ export function AdminDashboard({
   const [admPhone, setAdmPhone] = useState('');
   const [admEmail, setAdmEmail] = useState('');
   const [admPassword, setAdmPassword] = useState('');
+  const [admConfirmPassword, setAdmConfirmPassword] = useState('');
+  const [admAddress, setAdmAddress] = useState<LocationSearchResult | null>(null);
+  const [admAcceptedTerms, setAdmAcceptedTerms] = useState(true);
   const [admRole, setAdmRole] = useState<'admin' | 'super_admin'>('admin');
   const [newUserName,setNewUserName]=useState('');const [newUserPhone,setNewUserPhone]=useState('');const [newUserPassword,setNewUserPassword]=useState('');const [newUserRole,setNewUserRole]=useState<'customer'|'provider'|'shop_owner'>('customer');
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -557,8 +560,18 @@ export function AdminDashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
-            <table className="w-full text-left text-xs">
+          <div className="sm:hidden lg:col-span-2 space-y-3">
+            {providers.map((p) => <article key={p.id} className="rounded-xl border border-[#1E4A3A] bg-[#0D261D] p-3 space-y-2">
+              <div className="font-semibold text-[#F1F7F4]">{p.displayName}</div><div className="text-xs text-[#8BB3A3]">{p.phoneNormalized} · {p.serviceMode}</div><div className="text-xs text-[#C7DFD4]">অবস্থা: {p.verificationStatus}</div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => { const linkedUser = users.find((u) => u.id === p.userId || u.phoneNormalized === p.phoneNormalized) || null; setProfileToView({ user: linkedUser, provider: p }); }} className="min-h-10 px-3 py-2 bg-[#164B37] text-[#B8F3DC] border border-emerald-600/40 rounded-lg text-xs font-semibold">প্রোফাইল</button>
+                <button type="button" onClick={() => handleEditProvider(p)} className="min-h-10 px-3 py-2 bg-[#081D16] text-emerald-200 border border-emerald-600/40 rounded-lg text-xs font-semibold">Edit</button>
+                <button type="button" onClick={async () => { await api.adminVerifyProvider(p.id, 'verified'); onRefreshCatalog(); }} className="min-h-10 px-3 py-2 bg-[#7DE0C1] text-[#05241B] rounded-lg text-xs font-bold">Verify</button>
+                <button type="button" onClick={async () => { await api.adminVerifyProvider(p.id, 'suspended'); onRefreshCatalog(); }} className="min-h-10 px-3 py-2 bg-amber-950/60 text-amber-200 border border-amber-500/40 rounded-lg text-xs font-semibold">Suspend</button>
+              </div></article>)}
+          </div>
+          <div className="hidden sm:block lg:col-span-2 bg-[#0D261D] border border-[#1E4A3A] rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-[#081D16] border-b border-[#1A4234] text-[#9CC0B1]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">ক্যাটাগরি/ছবি</th>
@@ -883,7 +896,7 @@ export function AdminDashboard({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         </div>
       )}
@@ -953,6 +966,9 @@ export function AdminDashboard({
                 setError('');
                 setNotice('');
                 try {
+                  if (admPassword !== admConfirmPassword) { setError('পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।'); return; }
+                  if (!admAcceptedTerms) { setError('শর্তাবলী ও প্রাইভেসি নীতিমালায় সম্মতি দিন।'); return; }
+                  if (!admAddress) { setError('বিভাগ থেকে ঠিকানা নির্বাচন করুন।'); return; }
                   await api.adminCreateAdmin({
                     fullName: admName,
                     phone: admPhone,
@@ -964,6 +980,8 @@ export function AdminDashboard({
                   setAdmPhone('');
                   setAdmEmail('');
                   setAdmPassword('');
+                  setAdmConfirmPassword('');
+                  setAdmAddress(null);
                   setNotice('নতুন অ্যাডমিন / ক্রিয়েটর অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।');
                   loadAdminData();
                 } catch (err: unknown) {
@@ -976,55 +994,16 @@ export function AdminDashboard({
                 <Shield className="w-4 h-4 text-amber-400" />
                 <span>নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন (Super Admin)</span>
               </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  value={admName}
-                  onChange={(e) => setAdmName(e.target.value)}
-                  placeholder="পূর্ণ নাম *"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={admPhone}
-                  onChange={(e) => setAdmPhone(e.target.value)}
-                  placeholder="মোবাইল 01XXXXXXXXX *"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-                />
-                <input
-                  type="email"
-                  value={admEmail}
-                  onChange={(e) => setAdmEmail(e.target.value)}
-                  placeholder="ইমেইল (ঐচ্ছিক)"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={admPassword}
-                  onChange={(e) => setAdmPassword(e.target.value)}
-                  placeholder="পাসওয়ার্ড (৬+ অক্ষর) *"
-                  className="px-3 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
-                />
-                <div className="flex gap-2">
-                  <select
-                    value={admRole}
-                    onChange={(e) => setAdmRole(e.target.value as 'admin' | 'super_admin')}
-                    className="flex-1 px-2.5 py-2 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
-                  >
-                    <option value="admin">Admin</option>
-                    <option value="super_admin">Super Admin</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="px-3.5 py-2 text-xs font-semibold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-lg whitespace-nowrap"
-                  >
-                    তৈরি করুন
-                  </button>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <input type="text" required value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="পূর্ণ নাম *" className={inputClass}/>
+                <input type="tel" required value={admPhone} onChange={(e) => setAdmPhone(e.target.value)} placeholder="মোবাইল 01XXXXXXXXX *" className={inputClass}/>
+                <input type="email" value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} placeholder="ইমেইল (ঐচ্ছিক)" className={inputClass}/>
+                <input type="password" required minLength={6} value={admPassword} onChange={(e) => setAdmPassword(e.target.value)} placeholder="পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
+                <input type="password" required minLength={6} value={admConfirmPassword} onChange={(e) => setAdmConfirmPassword(e.target.value)} placeholder="পাসওয়ার্ড নিশ্চিত করুন *" className={inputClass}/>
+                <select value={admRole} onChange={(e) => setAdmRole(e.target.value as 'admin' | 'super_admin')} className={inputClass}><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select>
+                <div className="sm:col-span-2 lg:col-span-3 space-y-2"><label className="block text-xs font-semibold text-[#C7DFD4]">ঠিকানা (বিভাগ → জেলা → উপজেলা/থানা → ইউনিয়ন/ওয়ার্ড) *</label><AddressHierarchySelect selectedLocation={admAddress} onSelectLocation={setAdmAddress}/></div>
+                <label className="sm:col-span-2 lg:col-span-3 flex items-start gap-2 text-xs text-[#9CC0B1]"><input type="checkbox" checked={admAcceptedTerms} onChange={(e) => setAdmAcceptedTerms(e.target.checked)} className="mt-0.5 accent-emerald-400"/><span>আমি সেবা বন্ধু (চারু)-এর শর্তাবলী ও প্রাইভেসি নীতিমালা মেনে নিচ্ছি।</span></label>
+                <button type="submit" className="sm:col-span-2 lg:col-span-3 w-full px-3.5 py-2.5 text-sm font-semibold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-lg">নতুন অ্যাডমিন / ক্রিয়েটর তৈরি করুন</button>
               </div>
             </form>
           )}

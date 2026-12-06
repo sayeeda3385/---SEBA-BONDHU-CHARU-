@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
-import { normalizeBangladeshLocationHierarchy } from '../lib/domain';
+import { normalizeBangladeshLocationHierarchy, remapLegacyProviderCategoryIds } from '../lib/domain';
 import type {
   AuditLogEntry,
   BangladeshLocation,
@@ -438,6 +438,27 @@ export async function initializePersistentStore(): Promise<void> {
         persistDb();
         await flushPersistentStore();
         console.log('Repaired the incomplete Fuel & CNG category; preserved its ID and provider links.');
+      }
+    }
+
+    // Repair the one legacy provider category ID that predates the dynamic
+    // Category Builder. Resolve the replacement by its stable slug, back up
+    // the full state first, and keep this migration safe to run on every start.
+    const laundryShopCategory = cachedState.categories.find((category) => category.slug === 'laundry-shop');
+    if (laundryShopCategory && Array.isArray(cachedState.providers)) {
+      const categoryRepair = remapLegacyProviderCategoryIds(
+        cachedState.providers,
+        'cat-laundry-shop',
+        laundryShopCategory.id
+      );
+      if (categoryRepair.updatedCount > 0) {
+        await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
+          SELECT state, revision, 'pre-laundry-category-reference-repair'
+          FROM public.app_state WHERE id = 1`;
+        cachedState.providers = categoryRepair.providers;
+        persistDb();
+        await flushPersistentStore();
+        console.log(`Repaired ${categoryRepair.updatedCount} provider record(s) with the legacy Laundry Shop category ID.`);
       }
     }
 

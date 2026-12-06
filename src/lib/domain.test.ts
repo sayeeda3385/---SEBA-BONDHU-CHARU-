@@ -9,6 +9,7 @@ import {
   computeAdminAnalytics,
   matchesServiceLocationFilter,
   normalizeBdPhone,
+  remapLegacyProviderCategoryIds,
   normalizeBangladeshLocationHierarchy,
   resolveProviderMapCoordinates,
   searchLocations,
@@ -326,4 +327,20 @@ test('computeAdminAnalytics aggregates 30d booking trends, top categories, and c
   assert.equal(nov20?.cumulativeUsers, 3);
   assert.equal(nov28?.providersJoined, 1);
   assert.equal(nov28?.cumulativeUsers, 4);
+});
+
+test('remapLegacyProviderCategoryIds repairs stale IDs idempotently without mutating source records', () => {
+  const providers = [
+    { id: 'provider-1', categoryIds: ['cat-laundry-shop', 'cat-electrical', 'cat-laundry-shop'] },
+    { id: 'provider-2', categoryIds: ['cat-electrical'] },
+  ] as unknown as import('./types').ProviderProfile[];
+
+  const repaired = remapLegacyProviderCategoryIds(providers, 'cat-laundry-shop', 'cat-laundry-shop-19da');
+  assert.equal(repaired.updatedCount, 1);
+  assert.deepEqual(repaired.providers[0].categoryIds, ['cat-laundry-shop-19da', 'cat-electrical']);
+  assert.deepEqual(providers[0].categoryIds, ['cat-laundry-shop', 'cat-electrical', 'cat-laundry-shop']);
+
+  const repeated = remapLegacyProviderCategoryIds(repaired.providers, 'cat-laundry-shop', 'cat-laundry-shop-19da');
+  assert.equal(repeated.updatedCount, 0);
+  assert.equal(repeated.providers, repaired.providers);
 });

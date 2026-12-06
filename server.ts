@@ -810,7 +810,7 @@ export function createApp() {
 
     const results = db.providers
       .filter((p) => {
-        if (p.verificationStatus === 'suspended' || p.verificationStatus === 'rejected') return false;
+        if (p.verificationStatus !== 'verified') return false;
         if (entityKind && p.entityKind !== entityKind) return false;
         if (verifiedOnly && p.verificationStatus !== 'verified') return false;
         if (availableNow && !p.availableNow) return false;
@@ -876,7 +876,7 @@ export function createApp() {
         return b.ratingAvg - a.ratingAvg;
       });
 
-    const publicDirectory = db.providers.filter((p) => p.verificationStatus !== 'suspended' && p.verificationStatus !== 'rejected');
+    const publicDirectory = db.providers.filter((p) => p.verificationStatus === 'verified');
     const totals = {
       providers: publicDirectory.filter((p) => p.entityKind === 'worker').length,
       shops: publicDirectory.filter((p) => p.entityKind === 'shop').length,
@@ -886,7 +886,7 @@ export function createApp() {
 
   app.get('/api/shops/nearby', (req, res) => {
     const db = getDb();
-    const shops = db.providers.filter((p) => p.entityKind === 'shop' && p.verificationStatus !== 'suspended');
+    const shops = db.providers.filter((p) => p.entityKind === 'shop' && p.verificationStatus === 'verified');
     res.json({ items: shops });
   });
 

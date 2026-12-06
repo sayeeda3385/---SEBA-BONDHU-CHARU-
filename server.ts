@@ -1759,15 +1759,16 @@ export function createApp() {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
     const phoneRes = normalizeBdPhone(String(phone || ''));
-    if (!phoneRes.valid || !phoneRes.normalized) {
+    if (!phoneRes.valid || !normalizedPrimaryPhone) {
       return res.status(400).json({ error: phoneRes.error });
     }
+    const normalizedPrimaryPhone = normalizedPrimaryPhone;
     if (!password || String(password).length < 6) {
       return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
     }
     const db = getDb();
-    if (db.users.some((u) => u.phoneNormalized === phoneRes.normalized || (u.mobileNumbers || []).includes(phoneRes.normalized)) ||
-        db.providers.some((p) => p.phoneNormalized === phoneRes.normalized || (p.additionalPhones || []).includes(phoneRes.normalized))) {
+    if (db.users.some((u) => u.phoneNormalized === normalizedPrimaryPhone || (u.mobileNumbers || []).includes(normalizedPrimaryPhone)) ||
+        db.providers.some((p) => p.phoneNormalized === normalizedPrimaryPhone || (p.additionalPhones || []).includes(normalizedPrimaryPhone))) {
       return res.status(409).json({ error: 'এই মোবাইল নম্বরে ইতোমধ্যে একটি অ্যাকাউন্ট বা সেবা প্রোফাইল রয়েছে।' });
     }
     if (mobileNumbers !== undefined && (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4)) {
@@ -1779,7 +1780,7 @@ export function createApp() {
       const parsed = normalizeBdPhone(raw);
       if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
       const value = parsed.normalized;
-      if (value === phoneRes.normalized || normalizedAdditionalPhones.includes(value)) {
+      if (value === normalizedPrimaryPhone || normalizedAdditionalPhones.includes(value)) {
         return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
       }
       const usedByUser = db.users.some((u) => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value));
@@ -1792,7 +1793,7 @@ export function createApp() {
     const newAdmin = {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
       fullName: String(fullName).trim(),
-      phoneNormalized: phoneRes.normalized,
+      phoneNormalized: normalizedPrimaryPhone,
       mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(String(password)),

@@ -6,6 +6,7 @@ import { RegistrationLocationSelector, type RegistrationAddressParts } from './R
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { UnifiedRegistrationFields } from './UnifiedRegistrationFields';
+import { AccountLocationFields } from './AccountLocationFields';
 
 
 export type AuthModalMode = 'login' | 'register' | 'creator' | 'recovery';
@@ -168,6 +169,12 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         password,
         confirmPassword,
         setupCode: setupCode.trim() || undefined,
+        profileImageUrl:profileImageUrl||undefined,
+        locationId:location?.location.id||null,
+        ...addressParts,
+        detailedAddress:detailedAddress.trim(),
+        mapLat:registrationGps?.lat??null,
+        mapLng:registrationGps?.lng??null,
       });
       setAuthSessionTokens({
         accessToken: res.accessToken,
@@ -411,19 +418,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
               </div>
             </div>
             
-            <div className="space-y-3 rounded-xl border border-[#235643] bg-[#0A2119] p-3">
-              <div className="text-sm font-bold text-[#6EE7B7]">ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)</div>
-              <RegistrationLocationSelector
-                selected={location}
-                onChange={(nextLocation) => setLocation(nextLocation)}
-                onAddressChange={(parts) => setAddressParts(parts)}
-                onCoordinatesChange={(point, precision)=>{setRegistrationGps(point);setRegistrationGpsPrecision(precision);}}
-              />
-              <div>
-                <label htmlFor="reg-detailed-address" className="block text-xs font-semibold text-[#C7DFD4] mb-1">বিস্তারিত ঠিকানা</label>
-                <textarea id="reg-detailed-address" rows={2} value={detailedAddress} onChange={(e) => setDetailedAddress(e.target.value)} placeholder="বাড়ি/রোড/ব্লক/ল্যান্ডমার্কসহ বিস্তারিত ঠিকানা লিখুন" className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" />
-              </div>
-            </div>
+            <AccountLocationFields selected={location} onSelectedChange={setLocation} addressParts={addressParts} onAddressPartsChange={setAddressParts} coordinates={registrationGps} onCoordinatesChange={setRegistrationGps} detailedAddress={detailedAddress} onDetailedAddressChange={setDetailedAddress} inputClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" title="ঠিকানা (প্রতিটি ধাপ আলাদা করে নির্বাচন করুন)"/>
             {(role === 'provider' || role === 'shop_owner') && (
               <div>
                 <label htmlFor="reg-starting-wage" className="block text-xs font-semibold text-[#C7DFD4] mb-1">শুরুর মজুরি / সেবা মূল্য (৳)</label>
@@ -494,6 +489,9 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
             {creatorFormOpen ? (
               <form onSubmit={handleCreateCreator} className="space-y-3">
                 <UnifiedRegistrationFields name={fullName} onNameChange={setFullName} nameId="cr-name" nameLabel="ক্রিয়েটর / অ্যাডমিনের নাম *" namePlaceholder="আপনার পূর্ণ নাম" phone={phone} onPhoneChange={setPhone} phoneId="cr-phone" phoneLabel="মোবাইল নম্বর *" phonePlaceholder="01XXXXXXXXX" extraPhonesText={extraPhonesText} onExtraPhonesChange={setExtraPhonesText} extraPhonesId="cr-extra-phones" inputClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" phoneClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular" textareaClassName="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" labelClassName="block text-xs font-semibold text-[#C7DFD4] mb-1"/>
+                <PhonebookContactButton onSelectContact={({name,phone:pickedPhone})=>{setFullName(v=>name||v);setPhone(v=>pickedPhone||v);}}/>
+                <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="ক্রিয়েটর / অ্যাডমিনের প্রোফাইল ছবি"/>
+                <AccountLocationFields selected={location} onSelectedChange={setLocation} addressParts={addressParts} onAddressPartsChange={setAddressParts} coordinates={registrationGps} onCoordinatesChange={setRegistrationGps} detailedAddress={detailedAddress} onDetailedAddressChange={setDetailedAddress} inputClassName="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4]" title="ক্রিয়েটর / অ্যাডমিনের ঠিকানা ও GPS"/>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   
                   <div>

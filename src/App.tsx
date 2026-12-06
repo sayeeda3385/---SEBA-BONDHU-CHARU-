@@ -1052,7 +1052,7 @@ function MarketplaceApp() {
                         setServiceModeFilter('all');
                         setVerifiedOnly(false);
                         setAvailableNow(false);
-                        setRadiusKm(undefined);
+                        setRadiusKm(25);
                       }}
                       className="px-4 py-2 text-xs font-bold bg-[#7DE0C1] text-[#05241B] rounded-xl"
                     >

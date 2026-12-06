@@ -484,7 +484,6 @@ export function createApp() {
       id: newUserId,
       fullName: fullName.trim(),
       phoneNormalized: phoneRes.normalized,
-      mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(password),
       role: 'super_admin' as const,
@@ -551,7 +550,7 @@ export function createApp() {
         if (typeof raw !== 'string' || !raw.trim()) continue;
         const parsed = normalizeBdPhone(raw);
         if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
-        const normalizedPhone = parsed.normalized;
+        const normalizedPhone = parsed.normalized!;
         if (normalizedPhone === user.phoneNormalized || normalized.includes(normalizedPhone)) {
           return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
         }
@@ -1794,6 +1793,7 @@ export function createApp() {
       id: `usr-adm-${crypto.randomUUID().slice(0, 6)}`,
       fullName: String(fullName).trim(),
       phoneNormalized: phoneRes.normalized,
+      mobileNumbers: normalizedAdditionalPhones,
       email: typeof email === 'string' && email.trim() ? email.trim().slice(0, 120) : undefined,
       passwordHash: hashPassword(String(password)),
       role: assignedRole,

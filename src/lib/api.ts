@@ -425,6 +425,7 @@ export const api = {
     email?: string;
     password: string;
     role: 'admin' | 'super_admin';
+    locationId?: string;
   }) =>
     requestJson<{ user: UserAccount }>('/api/admin/admins', {
       method: 'POST',

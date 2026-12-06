@@ -117,7 +117,7 @@ export function ProviderCard({
             <span className="truncate">{provider.addressBn}</span>
             {provider.distanceKm !== null && provider.distanceKm !== undefined && (
               <span className="font-mono-tabular text-[#6EE7B7] shrink-0">
-                · {provider.distanceKm} কিমি
+                · ≈ {provider.distanceKm} কিমি
               </span>
             )}
           </div>

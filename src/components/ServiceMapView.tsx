@@ -376,9 +376,9 @@ export function ServiceMapView({
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
                 {!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>}
                 {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>}
-                {provider.coordinateAccuracy === 'area' && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
+                {(provider.coordinateAccuracy === 'area' || provider.mapLocationPrecision === 'area') && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
-                  <div className="text-xs text-[#A7C4B8] mt-1">দূরত্ব: {provider.distanceKm.toFixed(1)} কিমি</div>
+                  <div className="text-xs text-[#A7C4B8] mt-1">{provider.coordinateAccuracy === 'area' || provider.mapLocationPrecision === 'area' ? 'আনুমানিক দূরত্ব' : 'দূরত্ব'}: {provider.distanceKm.toFixed(1)} কিমি</div>
                 )}
               </button>
             );

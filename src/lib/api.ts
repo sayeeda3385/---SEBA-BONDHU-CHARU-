@@ -205,6 +205,13 @@ export const api = {
     ),
 
   // Discovery
+
+  getRoadDistances: (origin: { lat: number; lng: number }, destinations: { lat: number; lng: number }[]) =>
+    requestJson<{ distancesKm: (number | null)[]; source: string; profile: string }>('/api/routes/distances', {
+      method: 'POST',
+      body: JSON.stringify({ origin, destinations }),
+    }),
+
   searchProviders: (params: {
     q?: string;
     categoryId?: string;

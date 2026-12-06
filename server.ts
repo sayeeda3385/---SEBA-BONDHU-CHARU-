@@ -266,7 +266,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', requireRequestBudget('auth-register', 10, 10 * 60 * 1000), async (req, res) => {
-    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms, mapLat, mapLng } = req.body || {};
+    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms, mapLat, mapLng, mapLocationPrecision } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -399,9 +399,9 @@ export function createApp() {
         unionOrAreaId: userRecord.unionOrAreaId || (['union', 'municipality', 'ward', 'city_corporation'].includes(loc?.type || '') ? loc?.id || null : null),
         addressBn: [userRecord.villageName, userRecord.postOfficeName, userRecord.postOfficeCode, userRecord.detailedAddress, loc?.nameBn].filter(Boolean).join(', ') || 'বাংলাদেশ',
         addressEn: loc ? loc.nameEn : 'Bangladesh',
-        lat: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
-        lng: loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
-        mapLocationPrecision: loc ? 'area' : undefined,
+        lat: parsedMapLat !== null ? parsedMapLat : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+        lng: parsedMapLng !== null ? parsedMapLng : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+        mapLocationPrecision: parsedMapLat !== null ? (mapLocationPrecision === 'exact' ? 'exact' : 'area') : loc ? 'area' : undefined,
         serviceAreaIds: loc ? [loc.id] : [],
         maxTravelRadiusKm: requestedRole === 'shop_owner' ? 0 : 10,
         travelFeeBase: requestedRole === 'shop_owner' ? 0 : 100,
@@ -1094,6 +1094,7 @@ export function createApp() {
       addressBn,
       mapLat,
       mapLng,
+      mapLocationPrecision,
       baseRate,
       skills,
       travelFeeBase,
@@ -1155,10 +1156,10 @@ export function createApp() {
             .map((s) => s.trim())
             .filter(Boolean)
         : [];
-    const exactGps = mapLat !== undefined || mapLng !== undefined;
+    const hasMapCoordinates = mapLat !== undefined || mapLng !== undefined;
     const parsedLat = Number(mapLat);
     const parsedLng = Number(mapLng);
-    if (exactGps && (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || parsedLat < 20.5 || parsedLat > 26.8 || parsedLng < 88 || parsedLng > 93 || parsedLat === 0 || parsedLng === 0)) {
+    if (hasMapCoordinates && (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || parsedLat < 20.5 || parsedLat > 26.8 || parsedLng < 88 || parsedLng > 93 || parsedLat === 0 || parsedLng === 0)) {
       return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
     }
 
@@ -1202,9 +1203,9 @@ export function createApp() {
           ? addressBn.trim().slice(0, 220)
           : loc?.nameBn || 'বাংলাদেশ',
       addressEn: loc?.nameEn || 'Bangladesh',
-      lat: exactGps ? parsedLat : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
-      lng: exactGps ? parsedLng : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
-      mapLocationPrecision: exactGps ? 'exact' : loc ? 'area' : undefined,
+      lat: hasMapCoordinates ? parsedLat : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lat : null,
+      lng: hasMapCoordinates ? parsedLng : loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && loc.lat !== 0 && loc.lng !== 0 ? loc.lng : null,
+      mapLocationPrecision: hasMapCoordinates ? (mapLocationPrecision === 'exact' ? 'exact' : 'area') : loc ? 'area' : undefined,
       serviceAreaIds: loc ? [loc.id] : [],
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
@@ -1298,6 +1299,7 @@ export function createApp() {
       serviceAreaIds,
       mapLat,
       mapLng,
+      mapLocationPrecision,
     } = req.body || {};
 
     if (entityKind === 'worker' || entityKind === 'shop') {
@@ -1409,7 +1411,7 @@ export function createApp() {
         }
         provider.lat = lat;
         provider.lng = lng;
-        provider.mapLocationPrecision = 'exact';
+        provider.mapLocationPrecision = mapLocationPrecision === 'exact' ? 'exact' : 'area';
       }
     }
 
@@ -2697,7 +2699,7 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng}=req.body||{};
+    const {displayName,ownerName,phone,altPhone,phoneNumbers,categoryIds,serviceMode,locationId,divisionId,districtId,upazilaId,policeStationId,policeStationName,municipalityId,cityCorporationId,unionOrAreaId,wardId,wardName,localAreaName,villageName,stationName,addressBn,addressEn,baseRate,travelFeeBase,openingHours,bioBn,bioEn,experienceYears,skills,availableNow,maxTravelRadiusKm,profileImageUrl,travelFeePolicy,quotationPolicy,appointmentRequired,workingDays,branches,staffNames,mapLat,mapLng,mapLocationPrecision}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;}
     if(p.entityKind==='shop' && ownerName!==undefined){p.ownerName=String(ownerName).trim().slice(0,120)||undefined;}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
@@ -2715,7 +2717,7 @@ export function createApp() {
          const lat=Number(latText),lng=Number(lngText);
          if(!latText||!lngText||!Number.isFinite(lat)||!Number.isFinite(lng)||lat<20.5||lat>26.8||lng<88||lng>93||lat===0||lng===0)
            return res.status(400).json({error:'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।'});
-         p.lat=lat;p.lng=lng;p.mapLocationPrecision='exact';
+         p.lat=lat;p.lng=lng;p.mapLocationPrecision=mapLocationPrecision==='exact'?'exact':'area';
        }
      }
     if(typeof altPhone==='string'){

@@ -79,6 +79,7 @@ export function UserPanel({
   const [bioBn, setBioBn] = useState('');
   const [providerImageUrl, setProviderImageUrl] = useState('');
   const [providerGps, setProviderGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [providerGpsPrecision, setProviderGpsPrecision] = useState<'exact'|'area'>('area');
   const [gpsSaving, setGpsSaving] = useState(false);
   const [submittingProvider, setSubmittingProvider] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -150,12 +151,14 @@ export function UserPanel({
     setBioBn('');
     setProviderImageUrl('');
     setProviderGps(null);
+    setProviderGpsPrecision('area');
   }
 
   async function startEditContribution(item: ProviderProfile) {
     setEditingId(item.id);
     setProviderImageUrl(item.profileImageUrl || '');
     setProviderGps(item.lat !== null && item.lng !== null && Number.isFinite(item.lat) && Number.isFinite(item.lng) ? { lat: item.lat, lng: item.lng } : null);
+    setProviderGpsPrecision(item.mapLocationPrecision || 'area');
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setOwnerName(item.ownerName || '');
@@ -221,6 +224,7 @@ export function UserPanel({
           addressBn: fullAddressBn,
           mapLat: providerGps?.lat,
           mapLng: providerGps?.lng,
+          mapLocationPrecision: providerGps ? providerGpsPrecision : undefined,
           baseRate: Number(baseRate) || 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
           openingHours,
@@ -250,6 +254,7 @@ export function UserPanel({
           profileImageUrl: providerImageUrl || undefined,
           mapLat: providerGps?.lat,
           mapLng: providerGps?.lng,
+          mapLocationPrecision: providerGps ? providerGpsPrecision : undefined,
         });
         setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান জমা হয়েছে। অ্যাডমিন যাচাই ও অনুমোদনের পর এটি সার্চে প্রদর্শিত হবে।');
       }
@@ -272,6 +277,7 @@ export function UserPanel({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setProviderGps({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setProviderGpsPrecision('exact');
         setNotice(`সঠিক GPS লোকেশন নেওয়া হয়েছে (নির্ভুলতা প্রায় ${Math.round(position.coords.accuracy)} মিটার)।`);
         setGpsSaving(false);
       },
@@ -680,7 +686,7 @@ export function UserPanel({
                   setSelectedLocation(location);
                 }}
                 onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}
-                onCoordinatesChange={(point) => { setProviderGps(point); setNotice('ম্যাপ থেকে সঠিক GPS নির্বাচন করা হয়েছে। তথ্য সংরক্ষণ করলে এই অবস্থান যুক্ত হবে।'); }}
+                onCoordinatesChange={(point, precision) => { setProviderGps(point); setProviderGpsPrecision(precision); setNotice(precision === 'exact' ? 'নির্ভুল GPS/ম্যাপ পিন নির্বাচন করা হয়েছে।' : 'ঠিকানা থেকে আনুমানিক এলাকার অবস্থান নির্বাচন করা হয়েছে।'); }}
               />
               <div className="rounded-xl border border-[#235643] bg-[#081D16] p-3 space-y-2">
                 <button

@@ -134,6 +134,7 @@ export const api = {
     acceptedTerms: boolean;
     mapLat?: number | null;
     mapLng?: number | null;
+    mapLocationPrecision?: 'exact' | 'area';
   }) =>
     requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
       '/api/auth/register',
@@ -299,7 +300,7 @@ export const api = {
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId: string;
-    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; mapLat?: number; mapLng?: number;
+    divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; mapLat?: number; mapLng?: number; mapLocationPrecision?: 'exact'|'area';
     addressBn: string;
     baseRate: number;
     skills?: string[];

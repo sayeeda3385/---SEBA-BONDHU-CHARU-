@@ -266,7 +266,7 @@ export function createApp() {
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
   app.post('/api/auth/register', requireRequestBudget('auth-register', 10, 10 * 60 * 1000), async (req, res) => {
-    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms } = req.body || {};
+    const { fullName, shopName, profileImageUrl, phone, phoneNumbers, password, confirmPassword, role, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, postOfficeName, postOfficeCode, detailedAddress, startingWage, acceptedTerms, mapLat, mapLng } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।' });
@@ -337,6 +337,8 @@ export function createApp() {
       postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
       postOfficeCode: typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0, 20) : '',
       detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
+      mapLat: mapLat == null ? null : Number(mapLat),
+      mapLng: mapLng == null ? null : Number(mapLng),
       startingWage: startingWage === null || startingWage === undefined || startingWage === '' ? null : Math.max(0, Number(startingWage) || 0),
       createdAt: now,
       updatedAt: now,
@@ -629,7 +631,7 @@ export function createApp() {
     const user = db.users.find((u) => u.id === req.authUser?.userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const { fullName, email, phoneNumbers, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl } = req.body || {};
+    const { fullName, email, phoneNumbers, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, profileImageUrl, mapLat, mapLng } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) {
       user.fullName = fullName.trim().slice(0, 100);
     }
@@ -661,6 +663,14 @@ export function createApp() {
     if (typeof villageName === 'string') user.villageName = villageName.trim().slice(0,160);
     if (typeof stationName === 'string') user.stationName = stationName.trim().slice(0,120);
     if (typeof detailedAddress === 'string') user.detailedAddress = detailedAddress.trim().slice(0,500);
+    if (mapLat !== undefined || mapLng !== undefined) {
+      const lat = mapLat === null || mapLat === '' ? null : Number(mapLat);
+      const lng = mapLng === null || mapLng === '' ? null : Number(mapLng);
+      if (lat === null && lng === null) { user.mapLat = null; user.mapLng = null; }
+      else if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93) {
+        return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+      } else { user.mapLat = lat; user.mapLng = lng; }
+    }
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
       user.profileImageUrl = profileImageUrl || undefined;
     }

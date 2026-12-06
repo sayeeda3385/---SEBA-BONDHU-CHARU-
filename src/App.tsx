@@ -18,7 +18,6 @@ import { UserPanel } from './components/UserPanel';
 import assistantBadgeArt from './assets/images/assistant_badge_art_1795913188618.jpg';
 import heroServicesBanner from './assets/images/hero_bd_services_banner_1795913188519.jpg';
 import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
-import { testFirestoreConnection } from './lib/firebase';
 import type {
   Booking,
   LocationSearchResult,
@@ -116,7 +115,6 @@ function MarketplaceApp() {
   }, [appHomeImageUrl]);
 
   useEffect(() => {
-    testFirestoreConnection().catch(() => {});
     loadCategories();
     loadNotices();
     api.getPublicSiteConfig().then((config) => {

@@ -187,6 +187,7 @@ export const api = {
     password: string;
     confirmPassword: string;
     setupCode?: string;
+    profileImageUrl?:string; locationId?:string|null; divisionId?:string|null; districtId?:string|null; upazilaId?:string|null; policeStationId?:string|null; policeStationName?:string; municipalityId?:string|null; cityCorporationId?:string|null; unionOrAreaId?:string|null; wardId?:string|null; wardName?:string; localAreaName?:string; villageName?:string; stationName?:string; detailedAddress?:string; mapLat?:number|null; mapLng?:number|null;
   }) =>
     requestJson<{ user: UserAccount; accessToken: string; refreshToken: string; sessionId: string }>(
       '/api/auth/setup-creator',

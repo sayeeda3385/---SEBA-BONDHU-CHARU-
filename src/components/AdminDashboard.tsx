@@ -26,6 +26,7 @@ import { PhonebookContactButton } from './PhonebookContactButton';
 import { RegistrationLocationSelector, type RegistrationAddressParts } from './RegistrationLocationSelector';
 import { ProfileImagePicker } from './ProfileImagePicker';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
+import { CategoryImage } from './CategoryImage';
 
 declare global {
   interface Window {
@@ -1410,7 +1411,7 @@ export function AdminDashboard({
                 {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2"><img src={cat.imageUrl||""} alt={cat.nameBn} className="w-12 h-12 object-cover rounded-md bg-[#183F30]"/><div><div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
+                      <div className="flex items-center gap-2"><CategoryImage src={cat.imageUrl} alt={cat.nameBn} icon={cat.icon} className="w-12 h-12 rounded-md"/><div><div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
                       <div className="text-[#8BB3A3]">{cat.nameEn}</div></div></div>
                     </td>
                     <td className="px-4 py-3 text-[#C7DFD4]">

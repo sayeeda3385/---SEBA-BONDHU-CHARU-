@@ -299,6 +299,10 @@ export function AdminDashboard({
   const [wrkAddr, setWrkAddr] = useState('');
   const [wrkSkills, setWrkSkills] = useState('');
   const [wrkProfileImage, setWrkProfileImage] = useState('');
+  const [wrkBio, setWrkBio] = useState('');
+  const [wrkOpeningHours, setWrkOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
+  const [wrkPublicInstitution, setWrkPublicInstitution] = useState(false);
+  const [wrkGps, setWrkGps] = useState<{lat:number;lng:number;precision:'exact'|'area'}|null>(null);
   const [newUserProfileImage, setNewUserProfileImage] = useState('');
   const [admProfileImage, setAdmProfileImage] = useState('');
 
@@ -823,6 +827,10 @@ export function AdminDashboard({
         displayName: wrkName,
         ownerName: wrkKind === 'shop' ? wrkOwnerName.trim() : undefined,
         phone: wrkPhone,
+        isPublicInstitution: wrkPublicInstitution,
+        mapLat: wrkGps?.lat,
+        mapLng: wrkGps?.lng,
+        mapLocationPrecision: wrkGps?.precision,
         phoneNumbers: [wrkPhone.trim(), ...wrkExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),
         profileImageUrl: wrkProfileImage || undefined,
         categoryIds: [wrkCatId],
@@ -833,13 +841,18 @@ export function AdminDashboard({
         baseRate: wrkRate.trim() ? Number(wrkRate) : 0,
         skills: wrkSkills.split(',').map((item) => item.trim()).filter(Boolean),
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 100,
-        openingHours: 'সকাল ৯:০০ – রাত ৯:০০',
+        openingHours: wrkOpeningHours,
+        bioBn: wrkBio,
       });
       setWrkName('');
       setWrkOwnerName('');
       setWrkPhone('');
       setWrkExtraPhonesText('');
       setWrkProfileImage('');
+      setWrkBio('');
+      setWrkOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
+      setWrkPublicInstitution(false);
+      setWrkGps(null);
       setWrkAddr('');
       setWrkSelectedLocation(null);
       setWrkAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
@@ -1580,7 +1593,7 @@ export function AdminDashboard({
             </select>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">এলাকা / থানা / উপজেলা / ইউনিয়ন *</span>
-              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} />
+              <RegistrationLocationSelector selected={wrkSelectedLocation} onChange={(location) => { setWrkSelectedLocation(location); }} onAddressChange={setWrkAddressParts} initialParts={wrkAddressParts} initialCoordinates={wrkGps?{lat:wrkGps.lat,lng:wrkGps.lng}:null} onCoordinatesChange={(point,precision)=>setWrkGps({lat:point.lat,lng:point.lng,precision})} />
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">বিস্তারিত ঠিকানা *</span>
@@ -1590,6 +1603,9 @@ export function AdminDashboard({
               <span className="text-xs font-semibold text-[#C7DFD4]">শুরুর মজুরি (৳)</span>
               <input type="number" min="0" value={wrkRate} onChange={(e) => setWrkRate(e.target.value)} placeholder="সংশ্লিষ্ট ব্যক্তি নিজে পূরণ করবেন" className={`${inputClass} font-mono-tabular`} />
             </label>
+            <label className="flex items-center gap-2 text-xs text-[#C7DFD4]"><input type="checkbox" checked={wrkPublicInstitution} onChange={e=>setWrkPublicInstitution(e.target.checked)}/> সরকারি / জনসেবা প্রতিষ্ঠান (যোগাযোগ নম্বর প্রকাশ নয়)</label>
+            <label className="block space-y-1"><span className="text-xs font-semibold text-[#C7DFD4]">কাজের সময়সূচি</span><input value={wrkOpeningHours} onChange={e=>setWrkOpeningHours(e.target.value)} className={inputClass}/></label>
+            <label className="block space-y-1"><span className="text-xs font-semibold text-[#C7DFD4]">পরিচিতি / সেবা সম্পর্কে বিস্তারিত</span><textarea rows={2} value={wrkBio} onChange={e=>setWrkBio(e.target.value)} className={inputClass}/></label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-[#C7DFD4]">দক্ষতা / সেবার বিবরণ (কমা দিয়ে)</span>
               <input type="text" value={wrkSkills} onChange={(e) => setWrkSkills(e.target.value)} placeholder="যেমন: ওয়্যারিং, এসি গ্যাস রিফিল, মোটর মেরামত" className={inputClass} />

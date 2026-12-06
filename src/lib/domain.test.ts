@@ -10,6 +10,7 @@ import {
   matchesServiceLocationFilter,
   normalizeBdPhone,
   remapLegacyProviderCategoryIds,
+  resolveProviderSearchRadiusKm,
   normalizeBangladeshLocationHierarchy,
   resolveProviderMapCoordinates,
   searchLocations,
@@ -343,4 +344,13 @@ test('remapLegacyProviderCategoryIds repairs stale IDs idempotently without muta
   const repeated = remapLegacyProviderCategoryIds(repaired.providers, 'cat-laundry-shop', 'cat-laundry-shop-19da');
   assert.equal(repeated.updatedCount, 0);
   assert.equal(repeated.providers, repaired.providers);
+});
+
+test('resolveProviderSearchRadiusKm respects explicit unlimited and selected-area defaults', () => {
+  assert.deepEqual(resolveProviderSearchRadiusKm('all', true), { valid: true, radiusKm: null });
+  assert.deepEqual(resolveProviderSearchRadiusKm(undefined, true), { valid: true, radiusKm: 25 });
+  assert.deepEqual(resolveProviderSearchRadiusKm(undefined, false), { valid: true, radiusKm: null });
+  assert.deepEqual(resolveProviderSearchRadiusKm('10', true), { valid: true, radiusKm: 10 });
+  assert.deepEqual(resolveProviderSearchRadiusKm('0', true), { valid: false, radiusKm: null });
+  assert.deepEqual(resolveProviderSearchRadiusKm('501', true), { valid: false, radiusKm: null });
 });

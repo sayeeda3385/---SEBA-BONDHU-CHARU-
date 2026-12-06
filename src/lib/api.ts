@@ -256,7 +256,7 @@ export const api = {
     verifiedOnly?: boolean;
     availableNow?: boolean;
     entityKind?: string;
-    radiusKm?: number;
+    radiusKm?: number | 'all';
     lat?: number;
     lng?: number;
   }) => {
@@ -270,7 +270,7 @@ export const api = {
     if (params.verifiedOnly) qs.set('verified_only', '1');
     if (params.availableNow) qs.set('available_now', '1');
     if (params.entityKind) qs.set('entity_kind', params.entityKind);
-    if (params.radiusKm) qs.set('radius_km', String(params.radiusKm));
+    if (params.radiusKm !== undefined) qs.set('radius_km', String(params.radiusKm));
     if (params.lat !== undefined) qs.set('lat', String(params.lat));
     if (params.lng !== undefined) qs.set('lng', String(params.lng));
     return requestJson<{ items: (ProviderProfile & { distanceKm: number | null })[] }>(

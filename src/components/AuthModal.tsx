@@ -17,6 +17,7 @@ interface AuthModalProps {
 export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState('');
+  const [mobileNumbers, setMobileNumbers] = useState<string[]>(['', '', '', '']);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -97,6 +98,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       const res = await api.register({
         fullName,
         phone,
+        mobileNumbers: mobileNumbers.map((value) => value.trim()).filter(Boolean),
         password,
         confirmPassword,
         role,
@@ -125,6 +127,7 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       const res = await api.setupCreator({
         fullName,
         phone,
+        mobileNumbers: mobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: email.trim() || undefined,
         password,
         confirmPassword,
@@ -363,6 +366,17 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                   className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
                 />
               </div>
+              <div className="sm:col-span-2 space-y-2">
+                <p className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {mobileNumbers.map((value, index) => (
+                    <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                      onChange={(e) => setMobileNumbers((old) => old.map((item, i) => i === index ? e.target.value : item))}
+                      placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`}
+                      className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" />
+                  ))}
+                </div>
+              </div>
               <div>
                 <label htmlFor="reg-role" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
                   ব্যবহারকারীর ধরন
@@ -474,6 +488,17 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
                       placeholder="01XXXXXXXXX"
                       className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
                     />
+                  </div>
+                  <div className="sm:col-span-2 space-y-2">
+                    <p className="text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত মোবাইল নম্বর (ঐচ্ছিক, মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {mobileNumbers.map((value, index) => (
+                        <input key={index} type="tel" inputMode="tel" value={value} maxLength={17}
+                          onChange={(e) => setMobileNumbers((old) => old.map((item, i) => i === index ? e.target.value : item))}
+                          placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`}
+                          className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" />
+                      ))}
+                    </div>
                   </div>
                   <div>
                     <label htmlFor="cr-email" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

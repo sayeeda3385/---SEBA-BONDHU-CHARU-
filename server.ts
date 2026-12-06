@@ -1227,16 +1227,20 @@ export function createApp() {
 
   app.put('/api/providers/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = getDb();
-    const provider = db.providers.find((p) => p.id === req.params.id);
-    if (!provider) return res.status(404).json({ error: 'Provider not found.' });
+    const providerRecord = db.providers.find((p) => p.id === req.params.id);
+    if (!providerRecord) return res.status(404).json({ error: 'Provider not found.' });
     const auth = req.authUser!;
     const canModify =
-      provider.userId === auth.userId ||
-      provider.submittedByUserId === auth.userId ||
+      providerRecord.userId === auth.userId ||
+      providerRecord.submittedByUserId === auth.userId ||
       isAdminRole(auth.role);
     if (!canModify) {
       return res.status(403).json({ error: 'শুধুমাত্র সংযোজনকারী, মালিক বা অ্যাডমিন এই তথ্য এডিট করতে পারবেন।' });
     }
+
+    // Work on a shallow draft. Any later validation failure (phone or map
+    // coordinates) must leave the persisted in-memory profile untouched.
+    const provider = { ...providerRecord };
     const {
       entityKind,
       displayName,
@@ -1281,15 +1285,20 @@ export function createApp() {
       }
       provider.phoneNormalized = phoneRes.normalized;
     }
-    if (Array.isArray(phoneNumbers)) { const cleanPhones: string[] = []; for (const raw of phoneNumbers.slice(0,5)) { const parsed = normalizeBdPhone(String(raw || '')); if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' }); if (!cleanPhones.includes(parsed.normalized)) cleanPhones.push(parsed.normalized); } if (cleanPhones.length && cleanPhones[0] !== provider.phoneNormalized) return res.status(400).json({ error: 'প্রথম নম্বরটি প্রধান মোবাইল নম্বরের সঙ্গে মিলতে হবে।' }); provider.phoneNumbers = cleanPhones; provider.altPhone = cleanPhones[1]; const linked = db.users.find(user => user.id === provider.userId); if (linked) { linked.phoneNormalized = provider.phoneNormalized; linked.phoneNumbers = [...cleanPhones]; linked.updatedAt = new Date().toISOString(); } }
-    if (altPhone !== undefined) {
-      if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
-      else {
-        const altPhoneRes = normalizeBdPhone(altPhone);
-        if (!altPhoneRes.valid || !altPhoneRes.normalized) return res.status(400).json({ error: altPhoneRes.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
-        if (altPhoneRes.normalized === provider.phoneNormalized) return res.status(400).json({ error: 'প্রধান ও বিকল্প মোবাইল নম্বর আলাদা হতে হবে।' });
-        provider.altPhone = altPhoneRes.normalized;
+    if (Array.isArray(phoneNumbers)) {
+      const cleanPhones: string[] = [];
+      for (const raw of phoneNumbers.slice(0, 5)) {
+        const parsed = normalizeBdPhone(String(raw || ''));
+        if (!parsed.valid || !parsed.normalized) {
+          return res.status(400).json({ error: parsed.error || 'মোবাইল নম্বর সঠিক নয়।' });
+        }
+        if (!cleanPhones.includes(parsed.normalized)) cleanPhones.push(parsed.normalized);
       }
+      if (cleanPhones.length && cleanPhones[0] !== provider.phoneNormalized) {
+        return res.status(400).json({ error: 'প্রথম নম্বরটি প্রধান মোবাইল নম্বরের সঙ্গে মিলতে হবে।' });
+      }
+      provider.phoneNumbers = cleanPhones;
+      provider.altPhone = cleanPhones[1];
     }
     if (altPhone !== undefined) {
       if (typeof altPhone !== 'string' || !altPhone.trim()) provider.altPhone = undefined;
@@ -1374,6 +1383,19 @@ export function createApp() {
     }
 
     provider.updatedAt = new Date().toISOString();
+
+    // Commit the validated draft only after every field, including map pins,
+    // has passed validation. Keep the linked account phone list in sync here.
+    Object.assign(providerRecord, provider);
+    if (Array.isArray(phoneNumbers)) {
+      const linked = db.users.find((user) => user.id === providerRecord.userId);
+      if (linked) {
+        linked.phoneNormalized = provider.phoneNormalized;
+        linked.phoneNumbers = [...(provider.phoneNumbers || [])];
+        linked.updatedAt = provider.updatedAt;
+      }
+    }
+
     appendAuditLog({
       actorId: auth.userId,
       actorName: auth.fullName,

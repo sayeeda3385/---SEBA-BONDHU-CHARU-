@@ -1,5 +1,6 @@
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '../lib/api';
 import type { ProviderProfile } from '../lib/types';
 
@@ -31,6 +32,30 @@ export function GeminiAssistant({
   };
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest('button')) return;
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, offsetX: dragOffset.x, offsetY: dragOffset.y };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    setDragOffset({ x: drag.offsetX + event.clientX - drag.startX, y: drag.offsetY + event.clientY - drag.startY });
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+  }
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       role: 'assistant',
@@ -98,8 +123,16 @@ export function GeminiAssistant({
           role="dialog"
           aria-label="সেবা বন্ধু (চারু) AI সহকারী"
           className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-[400px] h-[540px] max-h-[82vh] bg-[#0D261D] border border-[#235643] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#F1F7F4]"
+          style={{ transform: 'translate3d(' + dragOffset.x + 'px, ' + dragOffset.y + 'px, 0)' }}
         >
-          <div className="px-4 py-3 bg-[#091D16] border-b border-[#1C4837] text-white flex items-center justify-between">
+          <div
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            title="এখান থেকে টেনে AI সহকারী সরানো যাবে"
+            className="px-4 py-3 bg-[#091D16] border-b border-[#1C4837] text-white flex items-center justify-between cursor-grab active:cursor-grabbing touch-none select-none"
+          >
             <div className="flex items-center gap-2">
               <MessageCircle className="w-4 h-4 text-[#6EE7B7]" />
               <span className="text-sm font-bold">সেবা বন্ধু (চারু) সহকারী</span>

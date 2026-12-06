@@ -956,18 +956,21 @@ export function createApp() {
     }
     if (typeof locationId === 'string' && locationId) {
       const loc = db.locations.find((l) => l.id === locationId);
-      if (loc) {
-        provider.divisionId = loc.divisionId || provider.divisionId;
-        provider.districtId = loc.districtId || provider.districtId;
-        provider.upazilaId = loc.upazilaId || (loc.type === 'upazila' ? loc.id : null);
-        provider.policeStationId = loc.type === 'police_station' ? loc.id : null;
-        provider.unionOrAreaId =
-          loc.type === 'union' || loc.type === 'ward' || loc.type === 'village' ? loc.id : null;
-        provider.lat = loc.lat;
-        provider.lng = loc.lng;
-        if (!provider.serviceAreaIds.includes(loc.id)) {
-          provider.serviceAreaIds = [loc.id, ...provider.serviceAreaIds];
-        }
+      if (!loc) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+      provider.divisionId = loc.divisionId || provider.divisionId;
+      provider.districtId = loc.districtId || provider.districtId;
+      provider.upazilaId = loc.upazilaId || (loc.type === 'upazila' ? loc.id : null);
+      provider.policeStationId = loc.type === 'police_station' ? loc.id : null;
+      provider.unionOrAreaId =
+        loc.type === 'union' || loc.type === 'ward' || loc.type === 'village' ? loc.id : null;
+      provider.lat = loc.lat ?? 0;
+      provider.lng = loc.lng ?? 0;
+      provider.coordinateAccuracy =
+        Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
+          ? 'area'
+          : 'unknown';
+      if (!provider.serviceAreaIds.includes(loc.id)) {
+        provider.serviceAreaIds = [loc.id, ...provider.serviceAreaIds];
       }
     }
     if (lat !== undefined || lng !== undefined) {
@@ -1873,7 +1876,7 @@ export function createApp() {
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
     if(Array.isArray(categoryIds)&&categoryIds.length)p.categoryIds=categoryIds;
     if(['home','shop','both'].includes(serviceMode)){p.serviceMode=serviceMode;p.maxTravelRadiusKm=serviceMode==='shop'?0:12;}
-    if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat||p.lat;p.lng=loc.lng||p.lng;}
+    if(locationId){const loc=db.locations.find(x=>x.id===locationId);if(!loc)return res.status(400).json({error:'লোকেশন পাওয়া যায়নি।'});p.divisionId=loc.divisionId||p.divisionId;p.districtId=loc.districtId||p.districtId;p.upazilaId=loc.upazilaId||null;p.policeStationId=loc.type==='police_station'?loc.id:null;p.unionOrAreaId=loc.type==='union'?loc.id:null;p.serviceAreaIds=[loc.id];p.lat=loc.lat??0;p.lng=loc.lng??0;p.coordinateAccuracy=Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)&&!(loc.lat===0&&loc.lng===0)?'area':'unknown';}
     if(lat!==undefined||lng!==undefined){const gpsLat=Number(lat),gpsLng=Number(lng);if(!Number.isFinite(gpsLat)||!Number.isFinite(gpsLng)||gpsLat < -90||gpsLat > 90||gpsLng < -180||gpsLng > 180||(gpsLat===0&&gpsLng===0))return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});p.lat=gpsLat;p.lng=gpsLng;p.coordinateAccuracy='gps';}else if(locationId){p.coordinateAccuracy='area';}
     if(addressBn!==undefined)p.addressBn=String(addressBn);
     if(baseRate!==undefined)p.baseRate=Math.max(0,Number(baseRate)||0);

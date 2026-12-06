@@ -308,6 +308,11 @@ export function createApp() {
       });
     }
 
+    const parsedMapLat = mapLat === null || mapLat === undefined || mapLat === '' ? null : Number(mapLat);
+    const parsedMapLng = mapLng === null || mapLng === undefined || mapLng === '' ? null : Number(mapLng);
+    if ((parsedMapLat === null) !== (parsedMapLng === null) || (parsedMapLat !== null && (!Number.isFinite(parsedMapLat) || !Number.isFinite(parsedMapLng) || parsedMapLat < 20.5 || parsedMapLat > 26.8 || parsedMapLng! < 88 || parsedMapLng! > 93))) {
+      return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+    }
     const now = new Date().toISOString();
     const newUserId = `usr-${crypto.randomUUID().slice(0, 8)}`;
     const userRecord = {
@@ -337,8 +342,8 @@ export function createApp() {
       postOfficeName: typeof postOfficeName === 'string' ? postOfficeName.trim().slice(0, 160) : '',
       postOfficeCode: typeof postOfficeCode === 'string' ? postOfficeCode.trim().slice(0, 20) : '',
       detailedAddress: typeof detailedAddress === 'string' ? detailedAddress.trim().slice(0, 500) : '',
-      mapLat: mapLat == null ? null : Number(mapLat),
-      mapLng: mapLng == null ? null : Number(mapLng),
+      mapLat: parsedMapLat,
+      mapLng: parsedMapLng,
       startingWage: startingWage === null || startingWage === undefined || startingWage === '' ? null : Math.max(0, Number(startingWage) || 0),
       createdAt: now,
       updatedAt: now,

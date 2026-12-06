@@ -2604,7 +2604,7 @@ export function AdminDashboard({
                       {categories.filter(cat => cat.status === 'active' || providerDraft.categoryIds.split(',').map(id=>id.trim()).includes(cat.id)).length === 0 && <p className="col-span-full text-xs text-amber-200">কোনো সক্রিয় ক্যাটাগরি পাওয়া যায়নি। আগে Category Management থেকে ক্যাটাগরি যোগ করুন।</p>}
                     </div>
                   </div>
-                  <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);setProviderDraft(d=>({...d,locationId:loc?.location.id||''}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts}/>
+                  <RegistrationLocationSelector selected={providerSelectedLocation} onChange={loc=>{setProviderSelectedLocation(loc);if(loc?.location.id)setProviderDraft(d=>({...d,locationId:loc.location.id}));}} onAddressChange={setProviderAddressParts} initialParts={providerAddressParts} initialCoordinates={providerDraft.mapLat&&providerDraft.mapLng?{lat:Number(providerDraft.mapLat),lng:Number(providerDraft.mapLng)}:null} onCoordinatesChange={point=>setProviderDraft(d=>({...d,mapLat:String(point.lat),mapLng:String(point.lng)}))}/>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="text-xs text-[#C7DFD4]">পোস্ট অফিসের নাম<input value={providerPostOffice.name} onChange={e=>setProviderPostOffice({...providerPostOffice,name:e.target.value})} className={inputClass}/></label>
                     <label className="text-xs text-[#C7DFD4]">পোস্ট কোড<input value={providerPostOffice.code} onChange={e=>setProviderPostOffice({...providerPostOffice,code:e.target.value})} className={inputClass}/></label>

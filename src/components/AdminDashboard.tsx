@@ -333,7 +333,7 @@ export function AdminDashboard({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1A4234] pb-4">
         <div>
-          <h2 className="text-xl font-bold text-[#F1F7F4]">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
+          <h2 className="text-xl font-bold text-[#F1F7F4]">Creator Control Panel</h2>
           <p className="text-xs text-[#9CC0B1]">
             Role: <span className="text-[#6EE7B7] font-semibold">{currentUser.role}</span> · সার্ভার-সাইড RBAC ও অডিট লগ সক্রিয়
           </p>
@@ -346,6 +346,7 @@ export function AdminDashboard({
               ['notices', 'নোটিশ বোর্ড'],
               ['categories', 'ক্যাটাগরি বিল্ডার'],
               ['providers', 'কর্মী ও দোকান'],
+              ['provider-candidates', 'নতুন প্রতিষ্ঠান/সেবাদাতা যাচাই'],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],

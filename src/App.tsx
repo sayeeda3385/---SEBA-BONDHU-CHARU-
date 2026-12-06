@@ -97,7 +97,7 @@ function MarketplaceApp() {
   const [serviceModeFilter, setServiceModeFilter] = useState<ServiceLocationType | 'all'>('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
-  const [radiusKm, setRadiusKm] = useState<number | undefined>(undefined);
+  const [radiusKm, setRadiusKm] = useState<number | 'all'>(25);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState('');
   const [nearbyAreas, setNearbyAreas] = useState<{ item: LocationSearchResult; distanceKm: number }[]>([]);
@@ -272,9 +272,10 @@ function MarketplaceApp() {
         Number.isFinite(selectedPoint.lat) && Number.isFinite(selectedPoint.lng) &&
         selectedPoint.lat >= 20.5 && selectedPoint.lat <= 26.8 &&
         selectedPoint.lng >= 88 && selectedPoint.lng <= 93);
-      const isOtherAreaSearch = Boolean(searchQuery.trim());
-      const referenceLat = isOtherAreaSearch ? undefined : (userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined));
-      const referenceLng = isOtherAreaSearch ? undefined : (userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined));
+      // The search box is for services/providers, not an area override.
+      // Keep GPS or the explicitly selected area active while searching by service name.
+      const referenceLat = userCoords?.lat ?? (selectedPointIsValid ? selectedPoint!.lat as number : undefined);
+      const referenceLng = userCoords?.lng ?? (selectedPointIsValid ? selectedPoint!.lng as number : undefined);
       // Do not fetch every provider nationwide when no location or explicit search exists.
       // Customers see local results first; a location/name search can still discover other areas.
       if (referenceLat === undefined && referenceLng === undefined && !selectedPoint?.id && !searchQuery.trim()) {
@@ -284,15 +285,15 @@ function MarketplaceApp() {
       const res = await api.searchProviders({
         q: searchQuery,
         categoryId: selectedCategoryId,
-        locationId: isOtherAreaSearch ? undefined : selectedPoint?.id,
-        areaLocationId: isOtherAreaSearch ? undefined : discoveryAreaLocation?.location.id,
-        policeStationId: isOtherAreaSearch ? undefined : discoveryPoliceStation?.location.id,
+        locationId: selectedPoint?.id,
+        areaLocationId: discoveryAreaLocation?.location.id,
+        policeStationId: discoveryPoliceStation?.location.id,
         serviceMode: serviceModeFilter,
         // Pending-review profiles are included only in map mode so users can see
         // approximate coverage; normal card/list discovery keeps the existing filter.
         verifiedOnly: viewMode === 'map' ? false : verifiedOnly,
         availableNow,
-        radiusKm: isOtherAreaSearch ? undefined : (radiusKm ?? (referenceLat !== undefined && referenceLng !== undefined ? 25 : undefined)),
+        radiusKm,
         lat: referenceLat,
         lng: referenceLng,
       });
@@ -971,18 +972,19 @@ function MarketplaceApp() {
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <select
                     aria-label="দূরত্ব ফিল্টার"
-                    value={radiusKm ?? ''}
+                    value={radiusKm === 'all' ? 'all' : String(radiusKm)}
                     onChange={(e) =>
-                      setRadiusKm(e.target.value ? Number(e.target.value) : undefined)
+                      setRadiusKm(e.target.value === 'all' ? 'all' : Number(e.target.value))
                     }
                     className="px-2.5 py-1.5 bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
                   >
-                    <option value="">যেকোনো দূরত্ব</option>
+                    <option value="all">যেকোনো দূরত্ব</option>
                     <option value="1">১ কিমি</option>
                     <option value="3">৩ কিমি</option>
                     <option value="5">৫ কিমি</option>
                     <option value="10">১০ কিমি</option>
                     <option value="20">২০ কিমি</option>
+                    <option value="25">২৫ কিমি</option>
                     <option value="50">৫০ কিমি</option>
                   </select>
 

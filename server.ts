@@ -1759,7 +1759,7 @@ export function createApp() {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
     const phoneRes = normalizeBdPhone(String(phone || ''));
-    if (!phoneRes.valid || !normalizedPrimaryPhone) {
+    if (!phoneRes.valid || !phoneRes.normalized) {
       return res.status(400).json({ error: phoneRes.error });
     }
     const normalizedPrimaryPhone = phoneRes.normalized as string;

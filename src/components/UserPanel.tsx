@@ -236,7 +236,7 @@ export function UserPanel({
           skills: skillsArr,
           bioBn,
         });
-        setNotice('নতুন সেবা প্রদানকারী / প্রতিষ্ঠান সফটওয়্যারে যুক্ত হয়েছে এবং সার্চে প্রদর্শিত হচ্ছে।');
+        setNotice('নতুন তথ্য যুক্ত হয়েছে। প্রশাসনিক রিভিউ ও অনুমোদনের পর এটি পাবলিক সার্চে প্রদর্শিত হবে।');
       }
       resetContributionForm();
       await loadMyContributions();

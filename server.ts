@@ -1083,8 +1083,6 @@ export function createApp() {
       const gpsLat = Number(lat); const gpsLng = Number(lng);
       if (!Number.isFinite(gpsLat) || !Number.isFinite(gpsLng) || gpsLat < -90 || gpsLat > 90 || gpsLng < -180 || gpsLng > 180 || (gpsLat === 0 && gpsLng === 0)) return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});
       provider.lat = gpsLat; provider.lng = gpsLng; provider.coordinateAccuracy = 'gps';
-    } else if (typeof locationId === 'string' && locationId && db.locations.some((l) => l.id === locationId)) {
-      provider.coordinateAccuracy = 'area';
     }
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);

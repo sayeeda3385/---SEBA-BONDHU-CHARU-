@@ -220,7 +220,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   // AUTH ROUTES (STRICTLY NO OTP)
   // ---------------------------------------------------------------------------
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', async (req, res) => {
     const { fullName, phone, mobileNumbers, password, confirmPassword, role, locationId, acceptedTerms } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -361,7 +361,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const { phone, password } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -399,7 +399,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/refresh', (req, res) => {
+  app.post('/api/auth/refresh', async (req, res) => {
     const cookieTokens = readRefreshCookie(req);
     const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
     const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
@@ -457,7 +457,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/setup-creator', (req, res) => {
+  app.post('/api/auth/setup-creator', async (req, res) => {
     const { fullName, phone, mobileNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {

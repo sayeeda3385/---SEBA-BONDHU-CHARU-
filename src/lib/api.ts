@@ -514,7 +514,12 @@ export const api = {
     ownerName?: string;
     phone: string;
     phoneNumbers?: string[];
+    isPublicInstitution?: boolean;
     profileImageUrl?: string;
+    mapLat?: number;
+    mapLng?: number;
+    mapLocationPrecision?: 'exact'|'area';
+    bioBn?: string;
     initialPassword?: string;
     categoryIds: string[];
     skills?: string[];

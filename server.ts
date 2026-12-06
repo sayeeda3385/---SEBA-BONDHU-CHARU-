@@ -2278,7 +2278,9 @@ export function createApp() {
 
   // Super Admin: create another Admin/Creator account or change user role
   app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res) => {
-    const { fullName, phone, phoneNumbers, password, role, profileImageUrl } = req.body || {};
+    const { fullName, phone, phoneNumbers, password, role, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng } = req.body || {};
+    const accountLat = mapLat == null || mapLat === '' ? null : Number(mapLat); const accountLng = mapLng == null || mapLng === '' ? null : Number(mapLng);
+    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
     if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error:'নাম লিখুন।' });
     const pn = normalizeBdPhone(String(phone || ''));
     if (!pn.valid || !pn.normalized) return res.status(400).json({ error:pn.error });
@@ -2295,7 +2297,7 @@ export function createApp() {
     const db = getDb();
     if (db.users.some((u) => u.phoneNormalized === pn.normalized)) return res.status(409).json({ error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।' });
     const now = new Date().toISOString();
-    const user = { id:`usr-${crypto.randomUUID().slice(0,8)}`, fullName:String(fullName).trim(), profileImageUrl:typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined, phoneNormalized:pn.normalized, phoneNumbers:normalizedPhoneNumbers, passwordHash:hashPassword(String(password)), role:role as UserRole, phoneVerificationStatus:'unverified' as const, accountStatus:'active' as const, locationId:null, mustChangePassword:true, createdAt:now, updatedAt:now };
+    const user = { id:`usr-${crypto.randomUUID().slice(0,8)}`, fullName:String(fullName).trim(), profileImageUrl:typeof profileImageUrl === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl) && profileImageUrl.length <= 950_000 ? profileImageUrl : undefined, phoneNormalized:pn.normalized, phoneNumbers:normalizedPhoneNumbers, passwordHash:hashPassword(String(password)), role:role as UserRole, phoneVerificationStatus:'unverified' as const, accountStatus:'active' as const, locationId:typeof locationId==='string'&&locationId?locationId:null, divisionId:divisionId||null, districtId:districtId||null, upazilaId:upazilaId||null, policeStationId:policeStationId||null, policeStationName:typeof policeStationName==='string'?policeStationName.slice(0,120):undefined, municipalityId:municipalityId||null, cityCorporationId:cityCorporationId||null, unionOrAreaId:unionOrAreaId||null, wardId:wardId||null, wardName:typeof wardName==='string'?wardName.slice(0,80):undefined, localAreaName:typeof localAreaName==='string'?localAreaName.slice(0,160):undefined, villageName:typeof villageName==='string'?villageName.slice(0,160):undefined, stationName:typeof stationName==='string'?stationName.slice(0,120):undefined, detailedAddress:typeof detailedAddress==='string'?detailedAddress.slice(0,500):undefined, mapLat:accountLat, mapLng:accountLng, mustChangePassword:true, createdAt:now, updatedAt:now };
     db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await persistDb();
     res.status(201).json({user:sanitizeUser(user)});
   });
@@ -2303,7 +2305,9 @@ export function createApp() {
     if (req.authUser?.role !== 'super_admin') {
       return res.status(403).json({ error: 'নতুন অ্যাডমিন/ক্রিয়েটর তৈরি করতে Super Admin অনুমতি প্রয়োজন।' });
     }
-    const { fullName, phone, phoneNumbers, email, password, role, profileImageUrl } = req.body || {};
+    const { fullName, phone, phoneNumbers, email, password, role, profileImageUrl, locationId, divisionId, districtId, upazilaId, policeStationId, policeStationName, municipalityId, cityCorporationId, unionOrAreaId, wardId, wardName, localAreaName, villageName, stationName, detailedAddress, mapLat, mapLng } = req.body || {};
+    const accountLat = mapLat == null || mapLat === '' ? null : Number(mapLat); const accountLng = mapLng == null || mapLng === '' ? null : Number(mapLng);
+    if ((accountLat === null) !== (accountLng === null) || (accountLat !== null && (!Number.isFinite(accountLat) || !Number.isFinite(accountLng) || accountLat < 20.5 || accountLat > 26.8 || accountLng < 88 || accountLng > 93))) return res.status(400).json({error:'সঠিক Bangladesh GPS স্থানাঙ্ক দিন।'});
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(400).json({ error: 'পূর্ণ নাম লিখুন।' });
     }
@@ -2338,7 +2342,8 @@ export function createApp() {
       role: assignedRole,
       phoneVerificationStatus: 'admin_verified' as const,
       accountStatus: 'active' as const,
-      locationId: null,
+      locationId: typeof locationId==='string'&&locationId?locationId:null,
+      divisionId:divisionId||null, districtId:districtId||null, upazilaId:upazilaId||null, policeStationId:policeStationId||null, policeStationName:typeof policeStationName==='string'?policeStationName.slice(0,120):undefined, municipalityId:municipalityId||null, cityCorporationId:cityCorporationId||null, unionOrAreaId:unionOrAreaId||null, wardId:wardId||null, wardName:typeof wardName==='string'?wardName.slice(0,80):undefined, localAreaName:typeof localAreaName==='string'?localAreaName.slice(0,160):undefined, villageName:typeof villageName==='string'?villageName.slice(0,160):undefined, stationName:typeof stationName==='string'?stationName.slice(0,120):undefined, detailedAddress:typeof detailedAddress==='string'?detailedAddress.slice(0,500):undefined, mapLat:accountLat, mapLng:accountLng,
       savedProviderIds: [],
       createdAt: now,
       updatedAt: now,

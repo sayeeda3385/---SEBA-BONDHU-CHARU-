@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGeneralFallback,
+  buildPublicPlatformContext,
   buildLocalReply,
   classifyAssistantIntent,
   inferIntent,
@@ -54,4 +55,23 @@ test('grounded app-help fallback explains uncertainty without claiming an action
     needsClarification: false, clarifyingQuestions: [], language: 'bn',
   }, [] as ProviderProfile[], null);
   assert.match(noResults, /কোনো যাচাইকৃত প্রোভাইডার পাওয়া যায়নি/);
+});
+
+test('public platform context grounds Charu answers in live catalog, verified directory, notices and public creator contact', () => {
+  const db = {
+    ...testDb(),
+    providers: [
+      { id: 'verified-1', verificationStatus: 'verified' },
+      { id: 'pending-1', verificationStatus: 'pending_review' },
+    ],
+    notices: [{ id: 'n1', titleBn: 'সতর্কতা', bodyBn: 'পরীক্ষামূলক নোটিশ', isActive: true, pinned: true, updatedAt: '2026-12-07T00:00:00Z', priority: 'important' }],
+    systemConfig: { ...getDb().systemConfig, creatorName: 'সেবা বন্ধু ক্রিয়েটর', creatorTitle: 'Creator', creatorPhone: '01XXXXXXXXX' },
+  } as ReturnType<typeof getDb>;
+  const context = buildPublicPlatformContext(db);
+  assert.equal(context.brand, 'সেবা বন্ধু (চারু) / SEBA BONDHU (CHARU)');
+  assert.equal(context.providerDirectory.totalProfiles, 2);
+  assert.equal(context.providerDirectory.verifiedProfiles, 1);
+  assert.equal(context.currentPublicNotices[0].title, 'সতর্কতা');
+  assert.equal(context.creatorContact.name, 'সেবা বন্ধু ক্রিয়েটর');
+  assert.equal(context.activeCategoryCatalog[0].slug, 'electrical');
 });

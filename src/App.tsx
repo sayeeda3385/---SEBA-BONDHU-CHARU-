@@ -196,9 +196,8 @@ function MarketplaceApp() {
   async function loadNearbyAreas(lat: number, lng: number) {
     try {
       const res = await api.getLocationsHierarchy();
-      // Nearby-area suggestions must use actual localities, not police-station,
-      // post-office or unrelated city wards elsewhere in the district.
-      const eligibleTypes = new Set(['upazila', 'union', 'municipality', 'ward', 'village']);
+      // Nearby-area suggestions should show villages and nearby alternative
+      // upazilas, not the customer's own upazila or unrelated city wards.
       const distance = (aLat: number, aLng: number) => {
         const rad = (value: number) => (value * Math.PI) / 180;
         const dLat = rad(aLat - lat);
@@ -209,25 +208,31 @@ function MarketplaceApp() {
         const safeValue = Math.min(1, Math.max(0, value));
         return 6371 * 2 * Math.atan2(Math.sqrt(safeValue), Math.sqrt(1 - safeValue));
       };
-      // Show city wards only when the customer is actually close to that city
-      // corporation; this prevents distant city wards entering a rural shortlist.
+      const validPoint = (location: LocationSearchResult['location']) =>
+        Number.isFinite(location.lat) && Number.isFinite(location.lng) &&
+        !(location.lat === 0 && location.lng === 0);
+      const nearestUpazila = res.items
+        .filter(({ location }) => location.type === 'upazila' && validPoint(location))
+        .sort((a, b) => distance(a.location.lat, a.location.lng) - distance(b.location.lat, b.location.lng))[0]
+        ?.location.id;
+      // Include city wards only when the customer is within 5 km of that city.
       const nearbyCityCorporations = new Set(
         res.items
           .filter(({ location }) => location.type === 'city_corporation' &&
-            Number.isFinite(location.lat) && Number.isFinite(location.lng) &&
-            !(location.lat === 0 && location.lng === 0) &&
-            distance(location.lat, location.lng) <= 5)
+            validPoint(location) && distance(location.lat, location.lng) <= 5)
           .map(({ location }) => location.id)
       );
       const uniqueByLocality = new Map<string, { item: LocationSearchResult; distanceKm: number }>();
       for (const item of res.items) {
         const location = item.location;
-        if (!eligibleTypes.has(location.type) ||
+        const primaryType = location.type === 'village' || location.type === 'ward' || location.type === 'upazila';
+        const fallbackType = location.type === 'union' || location.type === 'municipality';
+        if ((!primaryType && !fallbackType) ||
+          (location.type === 'upazila' && location.id === nearestUpazila) ||
           (location.type === 'ward' && !nearbyCityCorporations.has(location.parentId || '')) ||
-          !Number.isFinite(location.lat) || !Number.isFinite(location.lng) ||
-          (location.lat === 0 && location.lng === 0)) continue;
-        // Different villages may share one centroid; do not collapse distinct names.
-        // Duplicate records for the same named locality keep the closest valid point.
+          !validPoint(location)) continue;
+        // Keep distinct named villages even when they share a centroid; collapse
+        // duplicate records for the same named locality to its nearest coordinate.
         const localityKey = `${location.type}:${location.nameBn.trim().normalize('NFC')}`;
         const candidate = { item, distanceKm: distance(location.lat, location.lng) };
         const existing = uniqueByLocality.get(localityKey);
@@ -235,9 +240,12 @@ function MarketplaceApp() {
           uniqueByLocality.set(localityKey, candidate);
         }
       }
-      const ranked = [...uniqueByLocality.values()]
-        .sort((a, b) => a.distanceKm - b.distanceKm)
-        .slice(0, 3);
+      const rankedAll = [...uniqueByLocality.values()].sort((a, b) => a.distanceKm - b.distanceKm);
+      const primaryRanked = rankedAll.filter(({ item }) =>
+        item.location.type === 'village' || item.location.type === 'ward' || item.location.type === 'upazila');
+      const fallbackRanked = rankedAll.filter(({ item }) =>
+        item.location.type === 'union' || item.location.type === 'municipality');
+      const ranked = [...primaryRanked, ...fallbackRanked].slice(0, 3);
       setNearbyAreas(ranked);
     } catch {
       setNearbyAreas([]);

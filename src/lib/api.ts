@@ -429,6 +429,7 @@ export const api = {
   adminCreateAdmin: (body: {
     fullName: string;
     phone: string;
+    mobileNumbers?: string[];
     email?: string;
     password: string;
     role: 'admin' | 'super_admin';

@@ -428,7 +428,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/login', requireRequestBudget('auth-login', 12, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/auth/login', requireRequestBudget('auth-login', 12, 10 * 60 * 1000), async (req, res) => {
     const { phone, password } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));
     if (!phoneRes.valid || !phoneRes.normalized) {
@@ -466,7 +466,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/refresh', (req, res) => {
+  app.post('/api/auth/refresh', async (req, res) => {
     const cookieTokens = readRefreshCookie(req);
     const sessionId = cookieTokens?.sessionId || req.body?.sessionId;
     const refreshToken = cookieTokens?.refreshToken || req.body?.refreshToken;
@@ -522,7 +522,7 @@ export function createApp() {
     });
   });
 
-  app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), (req, res) => {
+  app.post('/api/auth/setup-creator', requireRequestBudget('auth-setup-creator', 5, 10 * 60 * 1000), async (req, res) => {
     const { fullName, phone, phoneNumbers, email, password, confirmPassword, setupCode } = req.body || {};
 
     if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {

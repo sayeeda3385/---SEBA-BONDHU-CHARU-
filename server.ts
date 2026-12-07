@@ -2219,6 +2219,17 @@ export function createApp() {
       if (!normalizedPhones.includes(normalized.normalized)) normalizedPhones.push(normalized.normalized);
       if (normalizedPhones.length >= 5) break;
     }
+    // Validate coordinates before mutating the in-memory record. A rejected request
+    // must never leave partially changed user data in the live store.
+    let nextMapCoordinates: { lat: number | null; lng: number | null } | undefined;
+    if (mapLat !== undefined || mapLng !== undefined) {
+      const lat = mapLat === null || mapLat === '' ? null : Number(mapLat);
+      const lng = mapLng === null || mapLng === '' ? null : Number(mapLng);
+      if (lat === null && lng === null) nextMapCoordinates = { lat: null, lng: null };
+      else if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93) {
+        return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
+      } else nextMapCoordinates = { lat, lng };
+    }
     target.fullName = fullName.trim();
     target.phoneNormalized = phoneResult.normalized;
     target.phoneNumbers = normalizedPhones;
@@ -2235,13 +2246,9 @@ export function createApp() {
     for (const [key, value] of Object.entries({ policeStationName, wardName, localAreaName, stationName })) {
       if (typeof value === 'string') (target as any)[key] = value.trim().slice(0,160);
     }
-    if (mapLat !== undefined || mapLng !== undefined) {
-      const lat = mapLat === null || mapLat === '' ? null : Number(mapLat);
-      const lng = mapLng === null || mapLng === '' ? null : Number(mapLng);
-      if (lat === null && lng === null) { target.mapLat = null; target.mapLng = null; }
-      else if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < 20.5 || lat > 26.8 || lng < 88 || lng > 93) {
-        return res.status(400).json({ error: 'সঠিক Bangladesh Latitude (20.5–26.8) ও Longitude (88–93) দুটোই দিন।' });
-      } else { target.mapLat = lat; target.mapLng = lng; }
+    if (nextMapCoordinates) {
+      target.mapLat = nextMapCoordinates.lat;
+      target.mapLng = nextMapCoordinates.lng;
     }
     const linkedProvider = db.providers.find((provider) => provider.userId === target.id);
     if (linkedProvider) {

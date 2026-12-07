@@ -394,7 +394,7 @@ export async function initializePersistentStore(): Promise<void> {
     };
     const providerMobileForCandidate = (candidate: ProviderCandidate): string | undefined => {
       const linked = candidate.publishedProviderId
-        ? cachedState.providers.find((provider) => provider.id === candidate.publishedProviderId)
+        ? cachedState!.providers.find((provider) => provider.id === candidate.publishedProviderId)
         : undefined;
       return [candidate.phone, linked?.phoneNormalized, linked?.altPhone, ...(linked?.phoneNumbers || [])]
         .find(isSeedBangladeshMobile);

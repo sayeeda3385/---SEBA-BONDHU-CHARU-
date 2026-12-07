@@ -917,45 +917,13 @@ export function AdminDashboard({
 
           {resetReqs.length > 0 && (
             <div className="bg-[#9A3D12]/20 border border-[#C25A27]/50 rounded-2xl p-4 space-y-3">
-              <h3 className="text-sm font-bold text-[#F1F7F4]">
-                অ্যাডমিন-সহায়তা পাসওয়ার্ড রিকভারি অনুরোধ (OTP ছাড়া)
-              </h3>
+              <h3 className="text-sm font-bold text-[#F1F7F4]">পাসওয়ার্ড রিকভারি সহায়তার অনুরোধ</h3>
+              <p className="text-xs text-[#F5C9B8]">নিরাপত্তার কারণে এই প্যানেল থেকে অস্থায়ী পাসওয়ার্ড তৈরি বা ব্যবহারকারীর কাছে শেয়ার করা যাবে না। Recovery Code ব্যবহার করুন; কোড না থাকলে Creator-এর তত্ত্বাবধানে পরিচয় যাচাই করুন।</p>
               {resetReqs.map((r) => (
-                <div
-                  key={r.id}
-                  className="bg-[#0D261D] border border-[#1E4A3A] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
-                >
-                  <div>
-                    <div className="font-bold text-[#F1F7F4]">
-                      {r.fullName} ({r.phoneNormalized}) — {r.status}
-                    </div>
-                    <div className="text-[#9CC0B1]">{r.reason}</div>
-                  </div>
-                  {r.status === 'pending' && (
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="অস্থায়ী পাসওয়ার্ড"
-                        value={tempPwMap[r.id] || ''}
-                        onChange={(e) =>
-                          setTempPwMap((prev) => ({ ...prev, [r.id]: e.target.value }))
-                        }
-                        className="px-2.5 py-1.5 bg-[#081D16] border border-[#235643] rounded-md text-xs text-[#F1F7F4]"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const pw = tempPwMap[r.id] || 'TempPass@2026';
-                          await api.adminResetUserPassword(r.userId, pw, r.id);
-                          setNotice(`নতুন অস্থায়ী পাসওয়ার্ড সেট হয়েছে (${r.phoneNormalized})।`);
-                          loadAdminData();
-                        }}
-                        className="px-3 py-1.5 bg-[#7DE0C1] text-[#05241B] rounded-md font-bold"
-                      >
-                        পাসওয়ার্ড রিসেট করুন
-                      </button>
-                    </div>
-                  )}
+                <div key={r.id} className="bg-[#0D261D] border border-[#1E4A3A] rounded-xl p-3 text-xs space-y-1">
+                  <div className="font-bold text-[#F1F7F4]">{r.fullName} ({r.phoneNormalized.slice(0, 4)}••••{r.phoneNormalized.slice(-2)}) — {r.status}</div>
+                  <div className="text-[#9CC0B1]">{r.reason}</div>
+                  <div className="text-[#9CC0B1]">Request: {r.id} · {new Date(r.createdAt).toLocaleString()}</div>
                 </div>
               ))}
             </div>

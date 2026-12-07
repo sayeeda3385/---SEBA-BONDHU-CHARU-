@@ -2082,7 +2082,7 @@ export function createApp() {
 
   app.get('/api/admin/ai/status', requireAdmin, (_req, res) => {
     const db = getDb();
-    res.json({ keyConfigured:Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'), model:process.env.GEMINI_MODEL || 'gemini-2.5-flash', fallbackModel:process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash', enabled:db.systemConfig.aiEnabled, dailyBudgetTokens:db.systemConfig.aiDailyBudgetTokens, tokensUsedToday:db.systemConfig.aiTokensUsedToday });
+    res.json({ keyConfigured:Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'), model:process.env.GEMINI_MODEL || 'gemini-3.8-flash', fallbackModel:process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite', enabled:db.systemConfig.aiEnabled, dailyBudgetTokens:db.systemConfig.aiDailyBudgetTokens, tokensUsedToday:db.systemConfig.aiTokensUsedToday });
   });
 
   app.post('/api/admin/backups/create', requireAdmin, async (req: AuthedRequest, res) => {

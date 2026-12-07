@@ -467,7 +467,7 @@ export function createApp() {
 
     const db = getDb();
     const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       recordLoginFailure(phoneRes.normalized);
       return res.status(401).json({ error: 'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।' });
     }

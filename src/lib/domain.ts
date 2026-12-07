@@ -341,10 +341,19 @@ export function matchesServiceLocationFilter(
   return providerMode === 'both';
 }
 
-export function resolveProviderMapCoordinates(
-  provider: ProviderProfile,
-  locations: BangladeshLocation[]
-): { lat: number | null; lng: number | null; precision: 'exact' | 'area' } {
+export function createProviderMapCoordinateResolver(locations: BangladeshLocation[]) {
+  const villageLocations = safeLocations.filter((location) => location.type === 'village' && location.status === 'active' &&
+    typeof location.lat === 'number' && typeof location.lng === 'number' &&
+    Number.isFinite(location.lat) && Number.isFinite(location.lng) &&
+    location.lat >= 20.5 && location.lat <= 26.8 && location.lng >= 88 && location.lng <= 93 &&
+    location.lat !== 0 && location.lng !== 0);
+  const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
+    typeof lat === 'number' && typeof lng === 'number' &&
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93 &&
+    lat !== 0 && lng !== 0;
+
+  return (provider: ProviderProfile): { lat: number | null; lng: number | null; precision: 'exact' | 'area' } => {
   const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
     typeof lat === 'number' && typeof lng === 'number' &&
     Number.isFinite(lat) && Number.isFinite(lng) &&
@@ -372,7 +381,7 @@ export function resolveProviderMapCoordinates(
     .map((value) => normalizeSearchText(value || ''))
     .filter(Boolean);
   const addressText = normalizeSearchText(provider.addressBn || '');
-  const villageLocations = safeLocations.filter((location) => {
+  const matchingVillageLocations = villageLocations.filter((location) => {
     if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
     const names = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)].map(normalizeSearchText).filter(Boolean);
     const nameMatch = explicitVillageNames.length
@@ -387,7 +396,7 @@ export function resolveProviderMapCoordinates(
     if (expectedParentIds.length && location.parentId && !expectedParentIds.includes(location.parentId)) return false;
     return true;
   });
-  const villageLocation = villageLocations.sort((a, b) => {
+  const villageLocation = matchingVillageLocations.sort((a, b) => {
     const score = (location: BangladeshLocation) =>
       location.parentId === provider.wardId ? 0 :
       location.parentId === provider.unionOrAreaId ? 1 : 2;
@@ -457,6 +466,14 @@ export function resolveProviderMapCoordinates(
     return { lat: null, lng: null, precision: 'area' };
   }
   return { lat: null, lng: null, precision: 'area' };
+}
+}
+
+export function resolveProviderMapCoordinates(
+  provider: ProviderProfile,
+  locations: BangladeshLocation[]
+): { lat: number | null; lng: number | null; precision: 'exact' | 'area' } {
+  return createProviderMapCoordinateResolver(locations)(provider);
 }
 export function isProviderInLocationScope(
   provider: ProviderProfile,

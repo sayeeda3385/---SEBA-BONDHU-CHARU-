@@ -1,5 +1,5 @@
 import { Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { BookingWorkspace } from './components/BookingWorkspace';
@@ -105,6 +105,41 @@ function MarketplaceApp() {
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
   const [mapFocusProviderId, setMapFocusProviderId] = useState<string | null>(null);
+  const tabHistory = useRef<AppTab[]>(['discover']);
+  const tabHistoryIndex = useRef(0);
+  const skipNextTabHistory = useRef(false);
+  const backStateRef = useRef({ authOpen: false, providerOpen: false, aiOpen: false });
+  backStateRef.current = { authOpen: authModalOpen, providerOpen: Boolean(selectedProvider), aiOpen: aiOpen };
+
+  useEffect(() => {
+    window.history.pushState({ sebaBackGuard: true }, '', window.location.href);
+    const handleAndroidBack = () => {
+      const state = backStateRef.current;
+      if (state.authOpen) setAuthModalOpen(false);
+      else if (state.aiOpen) setAiOpen(false);
+      else if (state.providerOpen) setSelectedProvider(null);
+      else if (tabHistoryIndex.current > 0) {
+        tabHistoryIndex.current -= 1;
+        skipNextTabHistory.current = true;
+        setActiveTab(tabHistory.current[tabHistoryIndex.current] || 'discover');
+      } else {
+        setActiveTab('discover');
+      }
+      window.history.pushState({ sebaBackGuard: true }, '', window.location.href);
+    };
+    window.addEventListener('popstate', handleAndroidBack);
+    return () => window.removeEventListener('popstate', handleAndroidBack);
+  }, []);
+
+  useEffect(() => {
+    if (skipNextTabHistory.current) { skipNextTabHistory.current = false; return; }
+    const previous = tabHistory.current[tabHistoryIndex.current];
+    if (previous === activeTab) return;
+    tabHistory.current = tabHistory.current.slice(0, tabHistoryIndex.current + 1);
+    tabHistory.current.push(activeTab);
+    tabHistoryIndex.current = tabHistory.current.length - 1;
+    window.history.pushState({ sebaAppTab: activeTab }, '', window.location.href);
+  }, [activeTab]);
 
   useEffect(() => {
     setPublicLandingImgFailed(false);
@@ -559,6 +594,13 @@ function MarketplaceApp() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:py-7 space-y-6">
+        {activeTab !== 'discover' && (
+          <div className="flex items-center">
+            <button type="button" onClick={() => { if (tabHistoryIndex.current > 0) window.history.back(); else setActiveTab('discover'); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#2B6E55] bg-[#0D261D] px-4 py-2 text-sm font-semibold text-[#D6EAE1] hover:bg-[#133A2C]" aria-label={lang === 'bn' ? 'আগের পেজে ফিরে যান' : 'Go back'}>
+              <span aria-hidden="true">←</span>{lang === 'bn' ? 'পিছনে' : 'Back'}
+            </button>
+          </div>
+        )}
         {activeTab === 'discover' && (
           <>
             {/* Search & Location Strip */}

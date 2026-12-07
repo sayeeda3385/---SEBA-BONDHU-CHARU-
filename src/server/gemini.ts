@@ -190,6 +190,16 @@ export async function runGroundedAiAssistant(params: {
   const db = getDb();
 
   if (!message) throw new Error('Please enter a message.');
+
+  // Approved OTP-free password recovery help. This deterministic safety response
+  // deliberately has no access to private notes, credentials, codes or reset grants.
+  if (/password|পাসওয়ার্ড|পাসওয়ার্ড|recovery code|রিকভারি কোড|account recovery|অ্যাকাউন্ট পুনরুদ্ধার|লগইন করতে পারছি না/i.test(message)) {
+    const bn = inferLanguage(message) === 'bn';
+    const reply = bn
+      ? 'সেবা বন্ধু চারুতে SMS/Email/ফোন OTP ব্যবহার করা হয় না। পাসওয়ার্ড ভুলে গেলে লগইন স্ক্রিনের “রিকভারি” থেকে (১) আগে থেকে সংরক্ষিত একবার-ব্যবহারযোগ্য Recovery Code দিয়ে নতুন পাসওয়ার্ড দিন, অথবা (২) Recovery Code না থাকলে Creator/Admin সহায়তার অনুরোধ পাঠান। Recovery Code, পাসওয়ার্ড, reset link/token বা পরিচয়পত্রের ছবি কখনো AI চ্যাটে পাঠাবেন না। AI সহকারী পরিচয় যাচাই, অনুমোদন বা পাসওয়ার্ড পরিবর্তন করতে পারে না। Creator/Admin পরিচয়ের ক্ষেত্রে Creator-এর তত্ত্বাবধান আবশ্যক; Creator অ্যাকাউন্টের জন্য আলাদা মালিকানা যাচাই প্রক্রিয়া প্রয়োজন।'
+      : 'SEBA BONDHU CHARU does not use SMS, email or phone OTP. Use the Recovery screen to reset with a previously saved single-use Recovery Code, or request Creator/Admin assistance if you have no code. Never share a recovery code, password, reset link/token or identity document in AI chat. The assistant cannot verify identity, approve recovery or change passwords. Elevated accounts require Creator oversight; Creator recovery needs a separate ownership-verification process.';
+    return { reply, matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: true, clarifyingQuestions: [], detectedServiceMode: 'all' };
+  }
   if (!db.systemConfig.aiEnabled) {
     return { reply: 'এই মুহূর্তে AI সহকারী অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে। অনুগ্রহ করে সরাসরি সার্চ ব্যবহার করুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।', matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: true, clarifyingQuestions: [], detectedServiceMode: 'all' };
   }

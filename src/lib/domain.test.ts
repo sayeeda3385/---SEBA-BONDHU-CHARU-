@@ -111,6 +111,20 @@ test('location hierarchy repairs union records incorrectly nested under a matchi
   assert.equal(repairedUnion.districtId, upazila.districtId);
 });
 
+test('provider map resolver finds village coordinates from address text without an explicit village field', () => {
+  const result = resolveProviderMapCoordinates({
+    addressBn: 'হুলাইন, পটিয়া, চট্টগ্রাম',
+    unionOrAreaId: 'uni-habilasdwip',
+    policeStationId: 'thn-patiya',
+    upazilaId: 'upz-patiya',
+    districtId: 'dist-ctg',
+    divisionId: 'div-ctg',
+  } as any, SEED_LOCATIONS);
+  assert.equal(result.precision, 'area');
+  assert.equal(result.lat, 22.2415);
+  assert.equal(result.lng, 91.9845);
+});
+
 test('provider area coordinates prefer the selected union village over a stale upazila coordinate', () => {
   const result = resolveProviderMapCoordinates({
     villageName: 'হুলাইন',

@@ -787,7 +787,7 @@ export function AdminDashboard({
     e.preventDefault(); if(!editingProvider)return;
     setError('');setNotice('');
     if(!providerDraft.displayName.trim()||(!providerDraft.phone.trim()&&!providerDraft.isPublicInstitution)){setError('নাম এবং মোবাইল নম্বর দিন; সরকারি/জনসেবা প্রতিষ্ঠান হলে নম্বর প্রকাশ না করার বিকল্প নির্বাচন করুন।');return;}
-    const branches:ProviderProfile['branches']=providerBranchRows.filter(item=>item.name.trim()&&item.address.trim()&&item.locationId).map(item=>({id:item.id||`br-${crypto.randomUUID().slice(0,8)}`,name:item.name.trim(),address:item.address.trim(),locationId:item.locationId,openingHours:item.openingHours.trim(),lat:item.lat.trim()?Number(item.lat):0,lng:item.lng.trim()?Number(item.lng):0}));
+    const branches:ProviderProfile['branches']=providerBranchRows.filter(item=>item.name.trim()&&item.address.trim()&&item.locationId).map(item=>({id:item.id||`br-${crypto.randomUUID().slice(0,8)}`,name:item.name.trim(),address:item.address.trim(),locationId:item.locationId,openingHours:item.openingHours.trim(),lat:item.lat.trim()&&Number.isFinite(Number(item.lat))?Number(item.lat):null,lng:item.lng.trim()&&Number.isFinite(Number(item.lng))?Number(item.lng):null}));
     const categoryIds=providerDraft.categoryIds.split(',').map(x=>x.trim()).filter(Boolean);
     if(!categoryIds.length){setError('কমপক্ষে একটি ক্যাটাগরি নির্বাচন করুন।');return;}
     try{

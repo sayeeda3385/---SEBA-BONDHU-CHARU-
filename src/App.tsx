@@ -163,7 +163,7 @@ function MarketplaceApp() {
 
   async function loadProviders(offset = 0, append = false) {
     const requestId = ++providerSearchRequest.current;
-    if (!append) setLoadingProviders(true);
+    setLoadingProviders(true);
     try {
       const res = await api.searchProviders({
         q: searchQuery,

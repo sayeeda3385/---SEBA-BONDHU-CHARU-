@@ -327,7 +327,7 @@ function buildOfflineGeneralReply(message: string, language: 'bn' | 'en'): strin
     return language === 'bn' ? 'ভালো থাকবেন। প্রয়োজন হলে আবার সেবা বন্ধু (চারু)-তে প্রশ্ন করতে পারেন।' : 'Take care. You can ask সেবা বন্ধু (চারু) again whenever you need help.';
   }
   // A small, safe arithmetic fallback for simple numeric expressions; no eval.
-  const arithmetic = q.match(/^(-?\\d+(?:\\.\\d+)?)\\s*([+*x÷/]|-)\\s*(-?\\d+(?:\\.\\d+)?)$/u);
+  const arithmetic = q.match(/^(-?\d+(?:\.\d+)?)\s*([+*x÷/]|-)\s*(-?\d+(?:\.\d+)?)$/u);
   if (arithmetic) {
     const a = Number(arithmetic[1]), b = Number(arithmetic[3]), op = arithmetic[2];
     if (Number.isFinite(a) && Number.isFinite(b) && !(op === '/' || op === '÷') || (Number.isFinite(a) && Number.isFinite(b) && b !== 0)) {

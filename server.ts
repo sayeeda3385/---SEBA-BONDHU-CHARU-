@@ -2007,35 +2007,12 @@ export function createApp() {
     res.json({ user: sanitizeUser(target) });
   });
 
-  // Admin-assisted password reset (NO OTP)
-  app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req: AuthedRequest, res) => {
-    const { tempPassword, requestId } = req.body || {};
-    if (!tempPassword || String(tempPassword).length < 6) {
-      return res.status(400).json({ error: 'Temporary password must be at least 6 characters.' });
-    }
-    const db = getDb();
-    const target = db.users.find((u) => u.id === req.params.id);
-    if (!target) return res.status(404).json({ error: 'User not found.' });
-    target.passwordHash = hashPassword(String(tempPassword));
-    target.mustChangePassword = true;
-    target.updatedAt = new Date().toISOString();
-
-    if (requestId) {
-      const reqItem = db.passwordResetRequests.find((r) => r.id === requestId);
-      if (reqItem) reqItem.status = 'completed';
-    }
-
-    appendAuditLog({
-      actorId: req.authUser!.userId,
-      actorName: req.authUser!.fullName,
-      actorRole: req.authUser!.role,
-      action: 'ADMIN_PASSWORD_RESET',
-      entity: 'user',
-      entityId: target.id,
-      summary: `Admin issued temporary password (no OTP) for ${target.phoneNormalized}`,
+  // Legacy temporary-password endpoint is intentionally disabled.
+  // Support staff must never set or disclose a plaintext temporary password.
+  app.post('/api/admin/users/:id/reset-password', requireAdmin, (req: AuthedRequest, res) => {
+    return res.status(409).json({
+      error: 'অস্থায়ী পাসওয়ার্ড তৈরি বা শেয়ার করা নিরাপদ নয়। ব্যবহারকারীকে Recovery Code ব্যবহার করতে বলুন; কোড না থাকলে Creator-এর তত্ত্বাবধানে পরিচয় যাচাইয়ের প্রক্রিয়া অনুসরণ করুন।',
     });
-    await flushPersistentStore();
-    res.json({ ok: true, user: sanitizeUser(target) });
   });
 
   // Admin Worker / Shop Creation (with phone deduplication)

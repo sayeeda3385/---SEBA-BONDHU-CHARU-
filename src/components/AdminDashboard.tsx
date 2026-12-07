@@ -316,6 +316,8 @@ export function AdminDashboard({
   const [locParentSearch, setLocParentSearch] = useState('');
   const [locAliases, setLocAliases] = useState('');
   const [locationSearch, setLocationSearch] = useState('');
+  const [adminDirectorySearch, setAdminDirectorySearch] = useState('');
+  const adminSearchMatches = (...values: unknown[]) => { const query=adminDirectorySearch.trim().toLocaleLowerCase(); return !query || values.some(value=>String(value??'').toLocaleLowerCase().includes(query)); };
   const [editingLocationId,setEditingLocationId]=useState<string|null>(null);
   const [locCode,setLocCode]=useState('');
   const [locLat,setLocLat]=useState('');
@@ -1263,6 +1265,7 @@ export function AdminDashboard({
 
 
       {section === 'categories' && (
+        <div className="space-y-3"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="ক্যাটাগরি খুঁজুন: বাংলা/ইংরেজি নাম বা ID" className={inputClass}/>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateCategory}
@@ -1490,7 +1493,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {categories.map((cat) => (
+                {categories.filter((cat)=>adminSearchMatches(cat.nameBn,cat.nameEn,cat.id,cat.slug)).map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2"><CategoryImage src={cat.imageUrl} alt={cat.nameBn} icon={cat.icon} className="w-12 h-12 rounded-md"/><div><div className="font-semibold text-[#F1F7F4]">{cat.nameBn}</div>
@@ -1537,11 +1540,11 @@ export function AdminDashboard({
               </tbody>
             </table>
           </div>
-        </div>
+        </div></div>
       )}
 
       {section === 'providers' && (
-        <div className="space-y-5">
+        <div className="space-y-5"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="কর্মী/দোকান খুঁজুন: নাম, মালিক, মোবাইল বা Profile ID" className={inputClass}/>
           <section className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 space-y-3">
             <div><h3 className="text-sm font-bold text-white">ডুপ্লিকেট কর্মী / দোকান প্রোফাইল একত্র করুন</h3><p className="text-xs text-[#C7DFD4] mt-1">একই মোবাইল নম্বরের দুটি প্রোফাইল হলে একটি মূল ID রেখে অন্যটির অ্যাকাউন্ট, বুকিং ও রিভিউ স্থানান্তর করুন। শুধু Super Admin এই কাজ করতে পারবেন।</p></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1680,7 +1683,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {allProviders.map((p) => (
+                {allProviders.filter((p)=>adminSearchMatches(p.displayName,p.ownerName,p.phoneNormalized,p.id,p.addressBn,...p.categoryIds)).map((p) => (
                   <tr key={p.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{p.displayName}</div>
@@ -1870,7 +1873,7 @@ export function AdminDashboard({
       )}
 
       {section === 'users' && (
-        <div className="space-y-6">
+        <div className="space-y-6"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="ইউজার/এডমিন খুঁজুন: নাম, মোবাইল, ভূমিকা বা ID" className={inputClass}/>
           <form onSubmit={async e=>{e.preventDefault();try{await api.adminCreateUser({fullName:newUserName,phone:newUserPhone,phoneNumbers:[newUserPhone.trim(),...newUserExtraPhonesText.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)].slice(0,5),password:newUserPassword,role:newUserRole,profileImageUrl:newUserProfileImage||undefined,locationId:newAccountLocationId||null,...newAccountParts,detailedAddress:newAccountDetailedAddress,mapLat:newAccountGps?.lat??null,mapLng:newAccountGps?.lng??null});setNewUserName('');setNewUserPhone('');setNewUserExtraPhonesText('');setNewUserPassword('');setNewUserProfileImage('');setNewAccountLocationId('');setNewAccountParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});setNewAccountGps(null);setNewAccountDetailedAddress('');setNewAccountSelectedLocation(null);setNotice('নতুন ইউজার তৈরি হয়েছে।');loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'ইউজার তৈরি ব্যর্থ।');}}} className="bg-[#0D261D] border border-emerald-700/40 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-white">নতুন ইউজার তৈরি করুন</h3>
             <ProfileImagePicker value={newUserProfileImage} onChange={setNewUserProfileImage} />
@@ -2052,7 +2055,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {users.map((u) => (
+                {users.filter((u)=>adminSearchMatches(u.fullName,u.phone,u.id,u.role,u.email)).map((u) => (
                   <tr key={u.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{u.fullName}</div>
@@ -2163,10 +2166,10 @@ export function AdminDashboard({
 
 
       {section === 'reviewInbox' && (
-        <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="Pending Review খুঁজুন: নাম, ফোন বা Profile ID" className={inputClass}/>
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length} / {pendingReviewTotal})</h3><p className="text-xs text-[#9CC0B1] mt-1">সব Admin সম্পূর্ণ অপেক্ষমাণ তালিকা দেখতে পাবেন। তবে অনুমোদন/বাতিল করতে দায়িত্বপ্রাপ্ত Admin হতে হবে; Super Admin সবগুলো পরিচালনা করতে পারবেন।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#6EE7B7] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
           {pendingReviewError && <p className="text-sm text-rose-300">তালিকা লোড হয়নি: {pendingReviewError}</p>}
-          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">{pendingReviewTotal > 0 ? `সার্ভার ${pendingReviewTotal}টি অপেক্ষমাণ প্রোফাইলের সংখ্যা জানিয়েছে, কিন্তু তালিকায় কোনো প্রোফাইল ফেরত আসেনি। এটি ডেটা/সিঙ্ক সমস্যা হতে পারে—তালিকা রিফ্রেশ করুন; সমস্যা থাকলে Super Admin-কে জানান।` : 'সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।'}</p> : pendingReviewProviders.map(p=>(
+          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">{pendingReviewTotal > 0 ? `সার্ভার ${pendingReviewTotal}টি অপেক্ষমাণ প্রোফাইলের সংখ্যা জানিয়েছে, কিন্তু তালিকায় কোনো প্রোফাইল ফেরত আসেনি। এটি ডেটা/সিঙ্ক সমস্যা হতে পারে—তালিকা রিফ্রেশ করুন; সমস্যা থাকলে Super Admin-কে জানান।` : 'সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।'}</p> : pendingReviewProviders.filter((p)=>adminSearchMatches(p.displayName,p.phoneNormalized,p.id,p.addressBn,...p.categoryIds)).map(p=>(
             <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
               <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-emerald-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div>
                 <div className="text-[10px] font-mono text-[#6EE7B7]">প্রোফাইল ID: {p.id}</div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-amber-200 mt-1">রিভিউ দায়িত্ব: {p.reviewAssignedToName || 'এখনো বরাদ্দ হয়নি'}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-emerald-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
@@ -2185,13 +2188,13 @@ export function AdminDashboard({
       )}
 
       {section === 'provider-candidates' && (
-        <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-5 space-y-4"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="নতুন প্রতিষ্ঠান/সেবাদাতা খুঁজুন: নাম, ফোন বা ID" className={inputClass}/>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[#F1F7F4]">নতুন প্রতিষ্ঠান ও সেবাদাতা যাচাই · মোট {providerCandidates.length} · অপেক্ষমাণ {providerCandidates.filter((item) => item.status === 'pending_review').length}</h3>
             <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>
           <p className="text-xs text-[#9CC0B1]">প্রাথমিকভাবে অনুমোদিত: {providerCandidates.filter((item) => item.status === 'approved').length} · বাতিল: {providerCandidates.filter((item) => item.status === 'rejected').length}। পাবলিক ডিরেক্টরি থেকে পাওয়া প্রার্থীদের তথ্য, ক্যাটাগরি ও সম্ভাব্য ডুপ্লিকেট এখানে পর্যালোচনা করুন। উৎস, ঠিকানা ও অবস্থান যাচাই না হওয়া পর্যন্ত প্রার্থী লাইভ তালিকা/ম্যাপে যাবে না। মালিকানা বা লাইসেন্স যাচাইকে বাধ্যতামূলক ধরা হচ্ছে না। অজানা GPS-কে বানানো স্থানাঙ্কে রূপান্তর করা হয় না।</p>
-          {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.map((item) => (
+          {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.filter((item)=>adminSearchMatches(item.displayName,item.phoneNormalized,item.id,item.addressBn,...item.categoryIds)).map((item) => (
             <div key={item.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-sm text-[#F1F7F4]">{item.displayName}</div>

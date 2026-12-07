@@ -204,7 +204,12 @@ function MarketplaceApp() {
           const roadById = new Map(routeable.map((item, index) => [item.id, distancesKm[index] ?? null]));
           setProviders((current) => current.map((item) =>
             roadById.has(item.id) ? { ...item, distanceKm: roadById.get(item.id) ?? null } : item
-          ));
+          ).sort((a, b) => {
+            if (a.distanceKm === null && b.distanceKm === null) return 0;
+            if (a.distanceKm === null) return 1;
+            if (b.distanceKm === null) return -1;
+            return a.distanceKm - b.distanceKm;
+          }));
         }).catch(() => {
           // Keep the explicit "road distance unavailable" state; never substitute straight-line distance.
         });

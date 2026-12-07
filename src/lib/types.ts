@@ -238,6 +238,8 @@ export interface ProviderCandidate {
   categoryIds?: string[];
   reviewPlacement?: string;
   duplicateOfProviderId?: string;
+  /** Provider profile ID created when this candidate has already been published. */
+  publishedProviderId?: string;
   address: string;
   lat: number | null;
   lng: number | null;

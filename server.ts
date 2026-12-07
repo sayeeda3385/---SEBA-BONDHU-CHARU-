@@ -695,6 +695,11 @@ export function createApp() {
     }
     if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
       user.profileImageUrl = profileImageUrl || undefined;
+      const linkedProvider = db.providers.find((provider) => provider.userId === user.id);
+      if (linkedProvider) {
+        linkedProvider.profileImageUrl = user.profileImageUrl;
+        linkedProvider.updatedAt = new Date().toISOString();
+      }
     }
     user.updatedAt = new Date().toISOString();
     await persistDb();
@@ -1029,6 +1034,8 @@ export function createApp() {
             : null;
         return {
           ...p,
+          // Fall back to the linked account avatar for legacy profiles missing a provider-level copy.
+          profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl,
           lat: mapCoordinates.lat,
           lng: mapCoordinates.lng,
           mapLocationPrecision: mapCoordinates.precision,
@@ -1079,7 +1086,7 @@ export function createApp() {
         const distanceKm = hasReference && point.lat !== null && point.lng !== null
           ? calculateDistanceKm(lat as number, lng as number, point.lat, point.lng)
           : null;
-        return { ...p, lat: point.lat, lng: point.lng, mapLocationPrecision: point.precision, distanceKm };
+        return { ...p, profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl, lat: point.lat, lng: point.lng, mapLocationPrecision: point.precision, distanceKm };
       })
       .sort((a, b) => {
         if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
@@ -1093,7 +1100,8 @@ export function createApp() {
   app.get('/api/providers/mine', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
     const uid = req.authUser!.userId;
-    const items = db.providers.filter((p) => p.userId === uid || p.submittedByUserId === uid);
+    const items = db.providers.filter((p) => p.userId === uid || p.submittedByUserId === uid)
+      .map((p) => ({ ...p, profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl }));
     res.json({ items });
   });
 
@@ -1272,7 +1280,7 @@ export function createApp() {
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
     const mapPoint = resolveProviderMapCoordinates(provider, db.locations);
-    const publicProvider = { ...provider, lat: mapPoint.lat, lng: mapPoint.lng, mapLocationPrecision: mapPoint.precision };
+    const publicProvider = { ...provider, profileImageUrl: provider.profileImageUrl || db.users.find((user) => user.id === provider.userId)?.profileImageUrl, lat: mapPoint.lat, lng: mapPoint.lng, mapLocationPrecision: mapPoint.precision };
     const allProviderReviews = db.reviews.filter((r) => r.providerId === provider.id);
     const stats = calculateProviderRatingStats(allProviderReviews);
     const reviews = allProviderReviews
@@ -1405,7 +1413,14 @@ export function createApp() {
     if (typeof localAreaName === 'string') provider.localAreaName = localAreaName.trim().slice(0,160);
     if (typeof villageName === 'string') provider.villageName = villageName.trim().slice(0,160);
     if (typeof stationName === 'string') provider.stationName = stationName.trim().slice(0,120);
-    if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) provider.profileImageUrl = profileImageUrl || undefined;
+    if (typeof profileImageUrl === 'string' && profileImageUrl.length <= 950_000 && (profileImageUrl === '' || /^data:image\/(jpeg|png|webp);base64,/.test(profileImageUrl))) {
+      provider.profileImageUrl = profileImageUrl || undefined;
+      const linkedUser = db.users.find((user) => user.id === provider.userId);
+      if (linkedUser) {
+        linkedUser.profileImageUrl = provider.profileImageUrl;
+        linkedUser.updatedAt = new Date().toISOString();
+      }
+    }
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
     if (serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both') {
@@ -2185,7 +2200,7 @@ export function createApp() {
     const db = getDb();
     const items = db.providers.slice().sort((a, b) =>
       String(a.displayName || '').localeCompare(String(b.displayName || ''), 'bn')
-    );
+    ).map((p) => ({ ...p, profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl }));
     res.json({ items, total: items.length, workers: items.filter((p) => p.entityKind === 'worker').length,
       shops: items.filter((p) => p.entityKind === 'shop').length });
   });
@@ -2252,6 +2267,7 @@ export function createApp() {
     }
     const linkedProvider = db.providers.find((provider) => provider.userId === target.id);
     if (linkedProvider) {
+      linkedProvider.profileImageUrl = target.profileImageUrl;
       linkedProvider.phoneNormalized = target.phoneNormalized;
       linkedProvider.phoneNumbers = [...normalizedPhones];
       linkedProvider.altPhone = normalizedPhones[1];

@@ -181,42 +181,42 @@ function MarketplaceApp() {
     let cancelled = false;
 
     const useSavedArea = async () => {
-      if (isCustomer && validPoint(currentUser?.mapLat, currentUser?.mapLng)) {
-        if (!cancelled) {
-          setUserCoords({ lat: currentUser!.mapLat as number, lng: currentUser!.mapLng as number });
-          setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত অবস্থান অনুযায়ী কাছাকাছি সেবা দেখানো হচ্ছে।');
-        }
-        return;
-      }
       if (isCustomer && currentUser) {
-        const ids = [
-          currentUser.wardId, currentUser.unionOrAreaId, currentUser.municipalityId,
-          currentUser.cityCorporationId, currentUser.policeStationId, currentUser.upazilaId,
+        // GPS বন্ধ থাকলে দূরত্ব নয়—প্রোফাইলের থানার সব সেবা দেখাতে হবে।
+        // থানা না থাকলে উপজেলা/শহর/ইউনিয়ন/ওয়ার্ডের সংরক্ষিত এলাকা fallback হবে।
+        const preferredIds = [
+          currentUser.policeStationId, currentUser.upazilaId,
+          currentUser.cityCorporationId, currentUser.municipalityId,
+          currentUser.unionOrAreaId, currentUser.wardId,
           currentUser.locationId, currentUser.districtId, currentUser.divisionId,
         ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-        if (ids.length) {
+        if (preferredIds.length) {
           try {
             const response = await api.getLocationsHierarchy();
-            const found = ids.map((id) => response.items.find((item) => item.location.id === id))
+            const found = preferredIds
+              .map((id) => response.items.find((item) => item.location.id === id))
               .find((item) => Boolean(item));
             if (!cancelled && found) {
+              setUserCoords(null);
               setSelectedLocation(found);
-              if (validPoint(found.location.lat, found.location.lng)) {
-                setUserCoords({ lat: found.location.lat as number, lng: found.location.lng as number });
-              }
-              setGpsStatus('GPS পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত এলাকা অনুযায়ী সেবা দেখানো হচ্ছে।');
+              setDiscoveryPoliceStation(currentUser.policeStationId
+                ? response.items.find((item) => item.location.id === currentUser.policeStationId) ?? null
+                : null);
+              setGpsStatus(currentUser.policeStationId
+                ? 'GPS বন্ধ: আপনার প্রোফাইলে থাকা থানার সব প্রোভাইডার ও দোকান দেখানো হচ্ছে। নাম দিয়ে খুঁজতে সার্চ ব্যবহার করুন।'
+                : 'GPS বন্ধ: আপনার প্রোফাইলে সংরক্ষিত এলাকার প্রোভাইডার ও দোকান দেখানো হচ্ছে। নাম দিয়ে খুঁজতে সার্চ ব্যবহার করুন।');
               return;
             }
           } catch {
-            // Keep discovery empty until the customer chooses a location manually.
+            // The user can still search by provider name or select an area manually.
           }
         }
       }
       if (!cancelled) {
         setUserCoords(null);
         setGpsStatus(isCustomer
-          ? 'GPS পাওয়া যায়নি। কাছাকাছি সেবা দেখতে নিজের এলাকা নির্বাচন করুন।'
-          : 'কাছাকাছি সেবা দেখতে ব্রাউজারে এই সাইটের Location অনুমতি দিন।');
+          ? 'GPS বন্ধ এবং প্রোফাইলে থানা/এলাকা নেই। প্রোফাইলে এলাকা যোগ করুন অথবা নাম দিয়ে সেবা প্রদানকারী খুঁজুন।'
+          : 'কাছাকাছি সেবা দেখতে লোকেশন চালু করুন অথবা নাম দিয়ে সেবা প্রদানকারী খুঁজুন।');
       }
     };
 

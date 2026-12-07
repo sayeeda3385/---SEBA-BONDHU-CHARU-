@@ -181,42 +181,49 @@ function MarketplaceApp() {
     let cancelled = false;
 
     const useSavedArea = async () => {
-      if (isCustomer && currentUser) {
-        // GPS বন্ধ থাকলে দূরত্ব নয়—প্রোফাইলের থানার সব সেবা দেখাতে হবে।
-        // থানা না থাকলে উপজেলা/শহর/ইউনিয়ন/ওয়ার্ডের সংরক্ষিত এলাকা fallback হবে।
+      if (currentUser) {
+        // GPS পাওয়া না গেলেও Creator/Admin-সহ লগইন করা সব ব্যবহারকারীর সংরক্ষিত থানা/এলাকা ব্যবহার হবে।
         const preferredIds = [
           currentUser.policeStationId, currentUser.upazilaId,
           currentUser.cityCorporationId, currentUser.municipalityId,
           currentUser.unionOrAreaId, currentUser.wardId,
           currentUser.locationId, currentUser.districtId, currentUser.divisionId,
         ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-        if (preferredIds.length) {
-          try {
-            const response = await api.getLocationsHierarchy();
-            const found = preferredIds
-              .map((id) => response.items.find((item) => item.location.id === id))
-              .find((item) => Boolean(item));
-            if (!cancelled && found) {
-              setUserCoords(null);
-              setSelectedLocation(found);
-              setDiscoveryPoliceStation(currentUser.policeStationId
-                ? response.items.find((item) => item.location.id === currentUser.policeStationId) ?? null
-                : null);
-              setGpsStatus(currentUser.policeStationId
-                ? 'GPS বন্ধ: আপনার প্রোফাইলে থাকা থানার সব প্রোভাইডার ও দোকান দেখানো হচ্ছে। নাম দিয়ে খুঁজতে সার্চ ব্যবহার করুন।'
-                : 'GPS বন্ধ: আপনার প্রোফাইলে সংরক্ষিত এলাকার প্রোভাইডার ও দোকান দেখানো হচ্ছে। নাম দিয়ে খুঁজতে সার্চ ব্যবহার করুন।');
-              return;
-            }
-          } catch {
-            // The user can still search by provider name or select an area manually.
+        const preferredNames = [currentUser.policeStationName, currentUser.stationName, currentUser.localAreaName, currentUser.villageName]
+          .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+          .map((name) => name.trim().toLocaleLowerCase('bn-BD'));
+        try {
+          const response = await api.getLocationsHierarchy();
+          const foundById = preferredIds
+            .map((id) => response.items.find((item) => item.location.id === id))
+            .find((item) => Boolean(item));
+          const foundByName = preferredNames.length
+            ? response.items.find((item) => {
+                const names = [item.location.nameBn, item.location.nameEn, item.displayBn, item.displayEn]
+                  .filter((name): name is string => typeof name === 'string')
+                  .map((name) => name.trim().toLocaleLowerCase('bn-BD'));
+                return preferredNames.some((preferred) => names.some((name) => name === preferred || name.includes(preferred)));
+              })
+            : undefined;
+          const found = foundById ?? foundByName;
+          if (!cancelled && found) {
+            setUserCoords(null);
+            setSelectedLocation(found);
+            setDiscoveryPoliceStation(currentUser.policeStationId
+              ? response.items.find((item) => item.location.id === currentUser.policeStationId) ?? found
+              : found);
+            setGpsStatus('ডিভাইসের GPS অবস্থান পাওয়া যায়নি; আপনার প্রোফাইলে সংরক্ষিত থানা/এলাকার সব সেবা দেখানো হচ্ছে। নাম দিয়ে খুঁজতেও পারেন।');
+            return;
           }
+        } catch {
+          // The user can still search by provider name or select an area manually.
         }
       }
       if (!cancelled) {
         setUserCoords(null);
-        setGpsStatus(isCustomer
-          ? 'GPS বন্ধ এবং প্রোফাইলে থানা/এলাকা নেই। প্রোফাইলে এলাকা যোগ করুন অথবা নাম দিয়ে সেবা প্রদানকারী খুঁজুন।'
-          : 'কাছাকাছি সেবা দেখতে লোকেশন চালু করুন অথবা নাম দিয়ে সেবা প্রদানকারী খুঁজুন।');
+        setGpsStatus(currentUser
+          ? 'ডিভাইসের GPS অবস্থান পাওয়া যায়নি এবং প্রোফাইলে মেলানো থানা/এলাকা নেই। প্রোফাইলের এলাকা যাচাই করুন অথবা নাম দিয়ে সেবা খুঁজুন।'
+          : 'কাছাকাছি সেবা দেখতে ব্রাউজারে এই সাইটের Location অনুমতি দিন অথবা নাম দিয়ে সেবা প্রদানকারী খুঁজুন।');
       }
     };
 

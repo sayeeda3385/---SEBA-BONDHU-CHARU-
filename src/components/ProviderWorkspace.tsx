@@ -44,7 +44,7 @@ export function ProviderWorkspace({
     setBioBn(providerProfile.bioBn);
     setPhoneNumbersText((providerProfile.phoneNumbers || [providerProfile.phoneNormalized]).slice(1).join('\n'));
     setServiceMode(providerProfile.serviceMode);
-    setBaseRate(String(providerProfile.baseRate));
+    setBaseRate(providerProfile.baseRate ? String(providerProfile.baseRate) : '');
     setTravelFeeBase(String(providerProfile.travelFeeBase));
     setMaxTravelRadiusKm(String(providerProfile.maxTravelRadiusKm));
     setOpeningHours(providerProfile.openingHours);
@@ -88,8 +88,8 @@ export function ProviderWorkspace({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!providerProfile) return;
-    if (!baseRate.trim() || !Number.isFinite(Number(baseRate)) || Number(baseRate) < 0) {
-      setMsg('শুরুর মজুরি / রেট নিজে লিখুন।');
+    if (baseRate.trim() && (!Number.isFinite(Number(baseRate)) || Number(baseRate) < 0)) {
+      setMsg('শুরুর মজুরি / রেট সঠিকভাবে লিখুন অথবা খালি রাখুন।');
       return;
     }
     setSaving(true);
@@ -101,7 +101,7 @@ export function ProviderWorkspace({
         phoneNumbers: [providerProfile.phoneNormalized, ...phoneNumbersText.split(/[,;\n]+/).map((value) => value.trim()).filter(Boolean)].slice(0, 5),
         bioBn,
         serviceMode,
-        baseRate: Number(baseRate),
+        baseRate: baseRate.trim() ? Number(baseRate) : 0,
         travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 0,
         maxTravelRadiusKm: serviceMode === 'shop' ? 0 : Number(maxTravelRadiusKm) || 0,
         openingHours,
@@ -242,7 +242,6 @@ export function ProviderWorkspace({
               onChange={(e) => setBaseRate(e.target.value)}
               placeholder="নিজে পূরণ করুন"
               min="0"
-              required
               className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular"
             />
           </div>

@@ -76,7 +76,7 @@ export function UserPanel({
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [providerAddressParts,setProviderAddressParts]=useState<RegistrationAddressParts>({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',municipalityId:'',cityCorporationId:'',unionOrAreaId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
   const [addressBn, setAddressBn] = useState('');
-  const [baseRate, setBaseRate] = useState('400');
+  const [baseRate, setBaseRate] = useState('');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
   const [skillsText, setSkillsText] = useState('');
@@ -151,7 +151,7 @@ export function UserPanel({
     setSelectedLocation(null);
     setProviderAddressParts({divisionId:'',districtId:'',upazilaId:'',policeStationId:'',policeStationName:'',cityCorporationId:'',unionOrAreaId:'',municipalityId:'',wardId:'',wardName:'',localAreaName:'',villageName:'',stationName:''});
     setAddressBn('');
-    setBaseRate('400');
+    setBaseRate('');
     setTravelFeeBase('100');
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
     setSkillsText('');
@@ -259,7 +259,7 @@ export function UserPanel({
           locationId: selectedLocation?.location.id || providerAddressParts.wardId || providerAddressParts.unionOrAreaId || providerAddressParts.municipalityId || providerAddressParts.cityCorporationId || providerAddressParts.policeStationId || providerAddressParts.upazilaId || providerAddressParts.districtId || providerAddressParts.divisionId || '',
           ...providerAddressParts,
           addressBn: fullAddressBn || selectedLocation?.displayBn || 'বাংলাদেশ',
-          baseRate: Number(baseRate) || 350,
+          baseRate: baseRate.trim() ? Number(baseRate) : 0,
           travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,
           openingHours,
           skills: skillsArr,
@@ -723,6 +723,7 @@ export function UserPanel({
                   type="number"
                   value={baseRate}
                   onChange={(e) => setBaseRate(e.target.value)}
+                  placeholder="নিজে পূরণ করুন"
                   className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular"
                 />
               </div>

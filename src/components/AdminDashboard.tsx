@@ -2055,7 +2055,7 @@ export function AdminDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E4A3A]">
-                {users.filter((u)=>adminSearchMatches(u.fullName,u.phone,u.id,u.role,u.email)).map((u) => (
+                {users.filter((u)=>adminSearchMatches(u.fullName,u.phoneNormalized,u.id,u.role,u.email)).map((u) => (
                   <tr key={u.id} className="hover:bg-[#113327]">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#F1F7F4]">{u.fullName}</div>
@@ -2169,7 +2169,7 @@ export function AdminDashboard({
         <div className="bg-[#0D261D] border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4"><input type="search" value={adminDirectorySearch} onChange={(e)=>setAdminDirectorySearch(e.target.value)} placeholder="Pending Review খুঁজুন: নাম, ফোন বা Profile ID" className={inputClass}/>
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-bold text-white">Pending Review Inbox ({pendingReviewProviders.length} / {pendingReviewTotal})</h3><p className="text-xs text-[#9CC0B1] mt-1">সব Admin সম্পূর্ণ অপেক্ষমাণ তালিকা দেখতে পাবেন। তবে অনুমোদন/বাতিল করতে দায়িত্বপ্রাপ্ত Admin হতে হবে; Super Admin সবগুলো পরিচালনা করতে পারবেন।</p></div><button type="button" onClick={() => void loadPendingReviewProviders()} disabled={pendingReviewLoading} className="px-3 py-2 rounded-lg text-xs font-bold bg-[#6EE7B7] text-[#05241B] disabled:opacity-50">{pendingReviewLoading ? 'লোড হচ্ছে...' : 'তালিকা রিফ্রেশ'}</button></div>
           {pendingReviewError && <p className="text-sm text-rose-300">তালিকা লোড হয়নি: {pendingReviewError}</p>}
-          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">{pendingReviewTotal > 0 ? `সার্ভার ${pendingReviewTotal}টি অপেক্ষমাণ প্রোফাইলের সংখ্যা জানিয়েছে, কিন্তু তালিকায় কোনো প্রোফাইল ফেরত আসেনি। এটি ডেটা/সিঙ্ক সমস্যা হতে পারে—তালিকা রিফ্রেশ করুন; সমস্যা থাকলে Super Admin-কে জানান।` : 'সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।'}</p> : pendingReviewProviders.filter((p)=>adminSearchMatches(p.displayName,p.phoneNormalized,p.id,p.addressBn,...p.categoryIds)).map(p=>(
+          {pendingReviewLoading && pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">অপেক্ষমাণ তালিকা লোড হচ্ছে...</p> : pendingReviewProviders.length===0 ? <p className="text-sm text-[#9CC0B1]">{pendingReviewTotal > 0 ? `সার্ভার ${pendingReviewTotal}টি অপেক্ষমাণ প্রোফাইলের সংখ্যা জানিয়েছে, কিন্তু তালিকায় কোনো প্রোফাইল ফেরত আসেনি। এটি ডেটা/সিঙ্ক সমস্যা হতে পারে—তালিকা রিফ্রেশ করুন; সমস্যা থাকলে Super Admin-কে জানান।` : 'সার্ভারে বর্তমানে কোনো অপেক্ষমাণ রিভিউ পাওয়া যায়নি।'}</p> : pendingReviewProviders.filter((p)=>adminSearchMatches(p.displayName,p.phoneNormalized,p.id,p.addressBn,...(p.categoryIds ?? []))).map(p=>(
             <div key={p.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-3">
               <div className="flex flex-wrap justify-between gap-2"><div><div className="font-bold text-white">{p.displayName} <span className="text-emerald-300 text-xs">({p.entityKind==='shop'?'দোকান':'কর্মী'})</span></div>
                 <div className="text-[10px] font-mono text-[#6EE7B7]">প্রোফাইল ID: {p.id}</div><div className="text-xs text-[#9CC0B1]">{p.phoneNormalized}</div><div className="text-xs text-amber-200 mt-1">রিভিউ দায়িত্ব: {p.reviewAssignedToName || 'এখনো বরাদ্দ হয়নি'}</div><div className="text-xs text-[#9CC0B1] mt-1">{p.addressBn||'ঠিকানা দেওয়া নেই'}</div></div><div className="text-xs text-emerald-300">জমা: {new Date(p.createdAt).toLocaleString('bn-BD')}</div></div>
@@ -2194,7 +2194,7 @@ export function AdminDashboard({
             <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>
           <p className="text-xs text-[#9CC0B1]">প্রাথমিকভাবে অনুমোদিত: {providerCandidates.filter((item) => item.status === 'approved').length} · বাতিল: {providerCandidates.filter((item) => item.status === 'rejected').length}। পাবলিক ডিরেক্টরি থেকে পাওয়া প্রার্থীদের তথ্য, ক্যাটাগরি ও সম্ভাব্য ডুপ্লিকেট এখানে পর্যালোচনা করুন। উৎস, ঠিকানা ও অবস্থান যাচাই না হওয়া পর্যন্ত প্রার্থী লাইভ তালিকা/ম্যাপে যাবে না। মালিকানা বা লাইসেন্স যাচাইকে বাধ্যতামূলক ধরা হচ্ছে না। অজানা GPS-কে বানানো স্থানাঙ্কে রূপান্তর করা হয় না।</p>
-          {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.filter((item)=>adminSearchMatches(item.displayName,item.phoneNormalized,item.id,item.addressBn,...item.categoryIds)).map((item) => (
+          {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.filter((item)=>adminSearchMatches(item.displayName,item.phone,item.id,item.address,...(item.categoryIds ?? []))).map((item) => (
             <div key={item.id} className="rounded-xl border border-[#235643] bg-[#081D16] p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-sm text-[#F1F7F4]">{item.displayName}</div>

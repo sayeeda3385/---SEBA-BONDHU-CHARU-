@@ -817,7 +817,7 @@ export function UserPanel({
                         <span aria-hidden="true">·</span>
                         <span className="font-mono-tabular text-[#6EE7B7]">{item.phoneNormalized}</span>
                         <span aria-hidden="true">·</span>
-                        <span>৳{item.baseRate}</span>
+                        <span>{item.baseRate > 0 ? `৳${item.baseRate}` : 'মজুরি আলোচনা সাপেক্ষে'}</span>
                         <span aria-hidden="true">·</span>
                         <span
                           className={
@@ -1009,7 +1009,7 @@ export function UserPanel({
                   <div>
                     <div className="text-sm font-bold text-[#F1F7F4]">{p.displayName}</div>
                     <div className="text-xs text-[#9CC0B1]">
-                      {p.addressBn} · ৳{p.baseRate}
+                      {p.addressBn} · {p.baseRate > 0 ? `৳${p.baseRate}` : 'মজুরি আলোচনা সাপেক্ষে'}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

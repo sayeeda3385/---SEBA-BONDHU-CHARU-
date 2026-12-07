@@ -1021,7 +1021,7 @@ export function createApp() {
         return true;
       })
       .map((p) => {
-        const mapCoordinates = resolveProviderMapCoordinates(p, db.locations);
+        const mapCoordinates = resolveCoordinates(p);
         const hasResolvedCoordinates = mapCoordinates.lat !== null && mapCoordinates.lng !== null;
         const distanceKm =
           refLat !== null && refLng !== null && hasResolvedCoordinates

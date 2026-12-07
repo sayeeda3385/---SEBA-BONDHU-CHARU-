@@ -1234,7 +1234,7 @@ export function createApp() {
       maxTravelRadiusKm: normalizedMode === 'shop' ? 0 : 12,
       travelFeeBase: normalizedMode === 'shop' ? 0 : Math.max(0, Number(travelFeeBase) || 100),
       travelFeePolicy: normalizedMode === 'shop' ? 'দোকানে গিয়ে সেবা' : 'এলাকা অনুযায়ী যাতায়াত খরচ',
-      baseRate: Math.max(0, Number(baseRate) || 350),
+      baseRate: Math.max(0, Number(baseRate) || 0),
       quotationPolicy: 'কাজের পূর্বে আলোচনা সাপেক্ষে কোটেশন',
       openingHours:
         typeof openingHours === 'string' && openingHours.trim()

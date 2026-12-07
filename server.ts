@@ -200,9 +200,22 @@ function readRefreshCookie(req: Request): { sessionId: string; refreshToken: str
 export function createApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     const sendJson = res.json.bind(res);
+    // These auth handlers await createSessionForUser(), which already flushes
+    // the session to Neon before returning. Avoid a second identical DB flush
+    // on the response path; this removes one serialized database round-trip.
+    const sessionPersistedByAuthHandler = new Set([
+      '/api/auth/register',
+      '/api/auth/login',
+      '/api/auth/refresh',
+      '/api/auth/setup-creator',
+    ]).has(req.path);
     res.json = ((body: unknown) => {
+      if (sessionPersistedByAuthHandler) {
+        sendJson(body);
+        return res;
+      }
       void flushPersistentStore().then(() => sendJson(body)).catch((error) => {
         console.error('PostgreSQL persistence failed before response:', error);
         if (!res.headersSent) res.status(503).send({ error: 'ডেটাবেসে সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });

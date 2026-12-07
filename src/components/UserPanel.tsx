@@ -178,7 +178,7 @@ export function UserPanel({
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
-    setBaseRate(String(item.baseRate));
+    setBaseRate(item.baseRate ? String(item.baseRate) : '');
     setTravelFeeBase(String(item.travelFeeBase));
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
@@ -722,7 +722,6 @@ export function UserPanel({
                   id="comm-rate"
                   type="number"
                   min="0"
-                  required
                   value={baseRate}
                   onChange={(e) => setBaseRate(e.target.value)}
                   placeholder="নিজে পূরণ করুন"

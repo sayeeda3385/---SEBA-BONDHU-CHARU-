@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
+import { ArrowLeft, Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
@@ -98,6 +98,39 @@ function MarketplaceApp() {
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
   const [selectedMapProviderId, setSelectedMapProviderId] = useState('');
   const providerSearchRequest = useRef(0);
+  const tabHistory = useRef<AppTab[]>(['discover']);
+  const tabHistoryIndex = useRef(0);
+  const skipNextTabHistory = useRef(false);
+
+  // Keep Android/browser Back inside the app instead of exiting the site.
+  useEffect(() => {
+    window.history.pushState({ sebaAppRoot: true }, '', window.location.href);
+    const handleBrowserBack = () => {
+      if (tabHistoryIndex.current > 0) {
+        tabHistoryIndex.current -= 1;
+        skipNextTabHistory.current = true;
+        setActiveTab(tabHistory.current[tabHistoryIndex.current] || 'discover');
+      } else {
+        // Stay on the app's root screen when there is no earlier in-app page.
+        window.history.pushState({ sebaAppRoot: true }, '', window.location.href);
+      }
+    };
+    window.addEventListener('popstate', handleBrowserBack);
+    return () => window.removeEventListener('popstate', handleBrowserBack);
+  }, []);
+
+  useEffect(() => {
+    if (skipNextTabHistory.current) {
+      skipNextTabHistory.current = false;
+      return;
+    }
+    const currentTab = tabHistory.current[tabHistoryIndex.current];
+    if (currentTab === activeTab) return;
+    tabHistory.current = tabHistory.current.slice(0, tabHistoryIndex.current + 1);
+    tabHistory.current.push(activeTab);
+    tabHistoryIndex.current = tabHistory.current.length - 1;
+    window.history.pushState({ sebaAppTab: activeTab }, '', window.location.href);
+  }, [activeTab]);
 
   useEffect(() => {
     loadCategories();
@@ -392,6 +425,22 @@ function MarketplaceApp() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:py-7 space-y-6">
+        {activeTab !== 'discover' && (
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => {
+                if (tabHistoryIndex.current > 0) window.history.back();
+                else setActiveTab('discover');
+              }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#2B6E55] bg-[#0D261D] px-4 py-2 text-sm font-semibold text-[#D6EAE1] hover:bg-[#133A2C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+              aria-label={lang === 'bn' ? 'আগের পেজে ফিরে যান' : 'Go back'}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {lang === 'bn' ? 'পিছনে' : 'Back'}
+            </button>
+          </div>
+        )}
         {activeTab === 'discover' && (
           <>
             {/* Search & Location Strip */}

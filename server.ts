@@ -215,9 +215,21 @@ export function createApp() {
     next();
   });
   app.use(express.json({ limit: '5mb' }));
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     const sendJson = res.json.bind(res);
+    // Auth session endpoints await createSessionForUser(), which persists the
+    // session before responding. Skip the duplicate response-level DB flush.
+    const sessionPersistedByAuthHandler = new Set([
+      '/api/auth/register',
+      '/api/auth/login',
+      '/api/auth/refresh',
+      '/api/auth/setup-creator',
+    ]).has(req.path);
     res.json = ((body: unknown) => {
+      if (sessionPersistedByAuthHandler) {
+        sendJson(body);
+        return res;
+      }
       void flushPersistentStore().then(() => sendJson(body)).catch((error) => {
         console.error('PostgreSQL persistence failed before response:', error);
         if (!res.headersSent) res.status(503).send({ error: 'ডেটাবেসে সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });

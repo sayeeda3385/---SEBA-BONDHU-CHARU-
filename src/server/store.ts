@@ -107,14 +107,22 @@ export function hashPassword(password: string): string {
   return `${salt}:${derived}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const parts = storedHash.split(':');
   if (parts.length !== 2) return false;
   const [salt, originalHex] = parts;
-  const derived = crypto.scryptSync(password, salt, 64);
   const original = Buffer.from(originalHex, 'hex');
-  if (derived.length !== original.length) return false;
-  return crypto.timingSafeEqual(derived, original);
+  if (original.length !== 64) return false;
+  // Use Node's async crypto thread-pool instead of blocking the Express event loop.
+  return new Promise<boolean>((resolve, reject) => {
+    crypto.scrypt(password, salt, 64, (error, derived) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(derived.length === original.length && crypto.timingSafeEqual(derived, original));
+    });
+  });
 }
 
 export function signAccessToken(payload: {

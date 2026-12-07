@@ -625,7 +625,92 @@ export function createApp() {
     res.json({ savedProviderIds: next, user: sanitizeUser(user) });
   });
 
-  // Admin-assisted password reset (NO OTP)
+  // OTP-free recovery codes: plaintext is returned once; only SHA-256 hashes are persisted.
+  app.post('/api/auth/recovery-codes/generate', requireAuth, async (req: AuthedRequest, res) => {
+    const { currentPassword } = req.body || {};
+    const db = getDb();
+    const user = db.users.find((item) => item.id === req.authUser?.userId);
+    if (!user || typeof currentPassword !== 'string' || !verifyPassword(currentPassword, user.passwordHash)) {
+      return res.status(403).json({ error: 'বর্তমান পাসওয়ার্ড সঠিক নয়।' });
+    }
+    const codes = Array.from({ length: 10 }, () => {
+      const raw = crypto.randomBytes(16).toString('hex').toUpperCase();
+      return raw.match(/.{1,4}/g)!.join('-');
+    });
+    if (!Array.isArray(db.recoveryCodes)) db.recoveryCodes = [];
+    db.recoveryCodes = db.recoveryCodes.filter((item) => item.userId !== user.id || item.usedAt || item.revokedAt);
+    const now = new Date().toISOString();
+    for (const code of codes) db.recoveryCodes.push({
+      id: crypto.randomUUID(), userId: user.id, codeHash: hashToken(code.replace(/-/g, '')),
+      createdAt: now,
+    });
+    appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'RECOVERY_CODES_ROTATED', entity: 'user_security', entityId: user.id, summary: 'Generated a new set of 10 one-time recovery codes; prior unused codes were revoked.' });
+    await flushPersistentStore();
+    res.json({ ok: true, codes, warning: 'এই কোডগুলো একবারই দেখানো হচ্ছে। নিরাপদে অফলাইনে সংরক্ষণ করুন।' });
+  });
+
+  app.get('/api/auth/recovery-codes/status', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const codes = Array.isArray(db.recoveryCodes) ? db.recoveryCodes : [];
+    res.json({ unusedCount: codes.filter((item) => item.userId === req.authUser!.userId && !item.usedAt && !item.revokedAt).length });
+  });
+
+  app.post('/api/auth/password-reset/by-code', async (req, res) => {
+    const phoneRes = normalizeBdPhone(String(req.body?.phone || ''));
+    const code = typeof req.body?.code === 'string' ? req.body.code.replace(/[^a-f0-9]/gi, '').toUpperCase() : '';
+    const newPassword = req.body?.newPassword;
+    if (!phoneRes.valid || !phoneRes.normalized || code.length !== 32 || typeof newPassword !== 'string' || newPassword.length < 10) {
+      return res.status(400).json({ error: 'মোবাইল, বৈধ Recovery Code এবং কমপক্ষে ১০ অক্ষরের নতুন পাসওয়ার্ড দিন।' });
+    }
+    const db = getDb();
+    const user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized);
+    const codeHash = hashToken(code);
+    const record = user && Array.isArray(db.recoveryCodes)
+      ? db.recoveryCodes.find((item) => item.userId === user.id && item.codeHash === codeHash && !item.usedAt && !item.revokedAt)
+      : undefined;
+    if (!user || !record) {
+      return res.status(400).json({ error: 'Recovery Code বা তথ্য সঠিক নয়, অথবা কোডটি ইতোমধ্যে ব্যবহৃত হয়েছে।' });
+    }
+    // Consume synchronously before changing credentials; one code can never be reused.
+    record.usedAt = new Date().toISOString();
+    user.passwordHash = hashPassword(newPassword);
+    user.mustChangePassword = false;
+    user.updatedAt = new Date().toISOString();
+    for (const session of Object.values(db.sessions)) if (session.userId === user.id && !session.revokedAt) session.revokedAt = Date.now();
+    appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'PASSWORD_RESET_BY_RECOVERY_CODE', entity: 'user_security', entityId: user.id, summary: 'Password reset with a single-use recovery code; all active sessions revoked.' });
+    await flushPersistentStore();
+    res.json({ ok: true, message: 'পাসওয়ার্ড পরিবর্তন হয়েছে। নতুন পাসওয়ার্ড দিয়ে আবার লগইন করুন।' });
+  });
+
+  // Human-assisted recovery request. Public response is deliberately generic.
+  app.post('/api/auth/password-reset/request', (req, res) => {
+    const { phone, reason } = req.body || {};
+    const phoneRes = normalizeBdPhone(String(phone || ''));
+    if (!phoneRes.valid || !phoneRes.normalized) {
+      return res.status(400).json({ error: phoneRes.error });
+    }
+    const db = getDb();
+    const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    if (user) {
+      const recent = db.passwordResetRequests.filter((item) => item.userId === user.id && Date.now() - new Date(item.createdAt).getTime() < 60 * 60 * 1000);
+      if (recent.length < 3) {
+        const resetReq: PasswordResetRequest = {
+          id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
+          userId: user.id,
+          phoneNormalized: user.phoneNormalized,
+          fullName: user.fullName,
+          reason: String(reason || 'পাসওয়ার্ড ভুলে গেছেন — সহায়তার অনুরোধ').slice(0, 300),
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        };
+        db.passwordResetRequests.unshift(resetReq);
+        appendAuditLog({ actorId: 'system', actorName: 'System', actorRole: 'customer', action: 'PASSWORD_RECOVERY_REQUESTED', entity: 'password_recovery', entityId: resetReq.id, summary: 'A human-assisted password recovery request was submitted.' });
+        persistDb();
+      }
+    }
+    res.json({ ok: true, message: 'আপনার অনুরোধ গ্রহণ করা হলে যাচাইয়ের পর সহায়তা করা হবে। অ্যাকাউন্টের তথ্য প্রকাশ করা হবে না।' });
+  });
+
   app.post('/api/auth/password-reset/request', (req, res) => {
     const { phone, reason } = req.body || {};
     const phoneRes = normalizeBdPhone(String(phone || ''));

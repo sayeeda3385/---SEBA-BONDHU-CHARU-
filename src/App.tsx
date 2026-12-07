@@ -93,6 +93,8 @@ function MarketplaceApp() {
   const [nearbyAreas, setNearbyAreas] = useState<{ item: LocationSearchResult; distanceKm: number }[]>([]);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loadingProviders, setLoadingProviders] = useState(true);
+  const [providerHasMore, setProviderHasMore] = useState(false);
+  const [providerNextOffset, setProviderNextOffset] = useState(0);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
   const [selectedMapProviderId, setSelectedMapProviderId] = useState('');
   const providerSearchRequest = useRef(0);
@@ -108,7 +110,13 @@ function MarketplaceApp() {
   }, []);
 
   useEffect(() => {
-    loadProviders();
+    const timer = window.setTimeout(() => {
+      setProviders([]);
+      setProviderNextOffset(0);
+      setProviderHasMore(false);
+      void loadProviders(0, false);
+    }, searchQuery.trim() ? 280 : 0);
+    return () => window.clearTimeout(timer);
   }, [
     searchQuery,
     selectedCategoryId,
@@ -153,9 +161,9 @@ function MarketplaceApp() {
     }
   }
 
-  async function loadProviders() {
+  async function loadProviders(offset = 0, append = false) {
     const requestId = ++providerSearchRequest.current;
-    setLoadingProviders(true);
+    if (!append) setLoadingProviders(true);
     try {
       const res = await api.searchProviders({
         q: searchQuery,
@@ -167,51 +175,22 @@ function MarketplaceApp() {
         radiusKm: radiusKm ?? (userCoords ? 25 : undefined),
         lat: userCoords?.lat,
         lng: userCoords?.lng,
+        limit: 30,
+        offset,
       });
-      const origin = userCoords || (selectedLocation ? {
-        lat: selectedLocation.location.lat,
-        lng: selectedLocation.location.lng,
-      } : null);
-      let routedItems = res.items;
-      if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng) &&
-        !(origin.lat === 0 && origin.lng === 0)) {
-        const roadDistances: (number | null)[] = [];
-        // Routing is best-effort: a routing outage must not hide provider search results.
-        for (let offset = 0; offset < res.items.length; offset += 80) {
-          if (requestId !== providerSearchRequest.current) break;
-          const batch = res.items.slice(offset, offset + 80);
-          try {
-            const routeResult = await api.getRoadDistances(
-              origin,
-              batch.map((item) => ({ lat: item.lat, lng: item.lng }))
-            );
-            roadDistances.push(...routeResult.distancesKm);
-          } catch {
-            roadDistances.push(...batch.map(() => null));
-          }
-        }
-        routedItems = res.items.map((item, index) => ({
-          ...item,
-          distanceKm: roadDistances[index] ?? null,
-        }));
-        routedItems.sort((left, right) => {
-          if (left.verificationStatus === 'verified' && right.verificationStatus !== 'verified') return -1;
-          if (right.verificationStatus === 'verified' && left.verificationStatus !== 'verified') return 1;
-          if (left.distanceKm !== null && right.distanceKm !== null) return left.distanceKm - right.distanceKm;
-          if (left.distanceKm !== null) return -1;
-          if (right.distanceKm !== null) return 1;
-          return right.ratingAvg - left.ratingAvg;
-        });
-      }
+      // Server already calculates straight-line distance and sorts nearby profiles.
+      // Do not block first paint on sequential road-routing requests.
       if (requestId === providerSearchRequest.current) {
-        setProviders(routedItems);
+        setProviders((current) => append ? [...current, ...res.items] : res.items);
         setDirectoryTotals(res.totals || { providers: 0, shops: 0 });
-        if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId)) {
+        setProviderHasMore(Boolean(res.hasMore));
+        setProviderNextOffset(res.nextOffset ?? offset + res.items.length);
+        if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId) && !append) {
           setSelectedMapProviderId('');
         }
       }
     } catch {
-      if (requestId === providerSearchRequest.current) setProviders([]);
+      if (requestId === providerSearchRequest.current && !append) setProviders([]);
     } finally {
       if (requestId === providerSearchRequest.current) setLoadingProviders(false);
     }
@@ -920,6 +899,13 @@ function MarketplaceApp() {
                       onToggleSave={handleToggleFavorite}
                     />
                   ))}
+                </div>
+              )}
+              {providerHasMore && (
+                <div className="flex justify-center pt-4">
+                  <button type="button" disabled={loadingProviders} onClick={() => void loadProviders(providerNextOffset, true)} className="px-6 py-3 rounded-xl bg-[#7DE0C1] text-[#05241B] text-sm font-bold disabled:opacity-50">
+                    {loadingProviders ? 'লোড হচ্ছে…' : 'আরও সেবা দাতা দেখুন'}
+                  </button>
                 </div>
               )}
             </section>

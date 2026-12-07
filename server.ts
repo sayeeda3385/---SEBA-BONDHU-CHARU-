@@ -226,8 +226,12 @@ export function createApp() {
       '/api/auth/refresh',
       '/api/auth/setup-creator',
     ]).has(req.path);
+    // Read-only API responses must never rewrite the entire JSONB app_state.
+    // With the Preview database holding several MB of state, flushing on every
+    // GET made login-adjacent discovery requests unnecessarily slow.
+    const readOnlyRequest = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     res.json = ((body: unknown) => {
-      if (sessionPersistedByAuthHandler) {
+      if (sessionPersistedByAuthHandler || readOnlyRequest) {
         sendJson(body);
         return res;
       }

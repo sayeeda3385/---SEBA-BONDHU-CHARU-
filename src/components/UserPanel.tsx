@@ -721,6 +721,8 @@ export function UserPanel({
                 <input
                   id="comm-rate"
                   type="number"
+                  min="0"
+                  required
                   value={baseRate}
                   onChange={(e) => setBaseRate(e.target.value)}
                   placeholder="নিজে পূরণ করুন"

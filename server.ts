@@ -638,12 +638,12 @@ export function createApp() {
       return raw.match(/.{1,4}/g)!.join('-');
     });
     if (!Array.isArray(db.recoveryCodes)) db.recoveryCodes = [];
-    db.recoveryCodes = db.recoveryCodes.filter((item) => item.userId !== user.id || item.usedAt || item.revokedAt);
     const now = new Date().toISOString();
-    for (const code of codes) db.recoveryCodes.push({
-      id: crypto.randomUUID(), userId: user.id, codeHash: hashToken(code.replace(/-/g, '')),
-      createdAt: now,
-    });
+    for (const item of db.recoveryCodes) if (item.userId === user.id && !item.usedAt && !item.revokedAt) item.revokedAt = now;
+    for (const code of codes) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      db.recoveryCodes.push({ id: crypto.randomUUID(), userId: user.id, salt, codeHash: hashToken(salt + code.replace(/-/g, '')), createdAt: now });
+    }
     appendAuditLog({ actorId: user.id, actorName: user.fullName, actorRole: user.role, action: 'RECOVERY_CODES_ROTATED', entity: 'user_security', entityId: user.id, summary: 'Generated a new set of 10 one-time recovery codes; prior unused codes were revoked.' });
     await flushPersistentStore();
     res.json({ ok: true, codes, warning: 'এই কোডগুলো একবারই দেখানো হচ্ছে। নিরাপদে অফলাইনে সংরক্ষণ করুন।' });
@@ -662,15 +662,18 @@ export function createApp() {
     if (!phoneRes.valid || !phoneRes.normalized || code.length !== 32 || typeof newPassword !== 'string' || newPassword.length < 10) {
       return res.status(400).json({ error: 'মোবাইল, বৈধ Recovery Code এবং কমপক্ষে ১০ অক্ষরের নতুন পাসওয়ার্ড দিন।' });
     }
+    const rate = checkLoginRateLimit(phoneRes.normalized);
+    if (!rate.allowed) return res.status(429).json({ error: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     const db = getDb();
     const user = db.users.find((item) => item.phoneNormalized === phoneRes.normalized);
-    const codeHash = hashToken(code);
     const record = user && Array.isArray(db.recoveryCodes)
-      ? db.recoveryCodes.find((item) => item.userId === user.id && item.codeHash === codeHash && !item.usedAt && !item.revokedAt)
+      ? db.recoveryCodes.find((item) => item.userId === user.id && item.codeHash === hashToken(item.salt + code) && !item.usedAt && !item.revokedAt)
       : undefined;
     if (!user || !record) {
+      recordLoginFailure(phoneRes.normalized);
       return res.status(400).json({ error: 'Recovery Code বা তথ্য সঠিক নয়, অথবা কোডটি ইতোমধ্যে ব্যবহৃত হয়েছে।' });
     }
+    clearLoginFailures(phoneRes.normalized);
     // Consume synchronously before changing credentials; one code can never be reused.
     record.usedAt = new Date().toISOString();
     user.passwordHash = hashPassword(newPassword);

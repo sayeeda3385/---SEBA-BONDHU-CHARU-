@@ -286,12 +286,11 @@ export function ServiceMapView({
                 ? cluster[(cluster.findIndex((provider) => provider.id === focused?.id) + 1) % cluster.length]
                 : activeProvider;
               const exactGps = cluster.every((provider) => provider.coordinateAccuracy === 'gps');
-              const allAddressApprox = cluster.every((provider) => !getCoordinates(provider) && Boolean(addressCoords[provider.id]));
               return (
                 <button
                   key={cluster.map((provider) => provider.id).join('-')}
                   type="button"
-                  title={cluster.length > 1 ? `${cluster.length}টি Provider একই স্থানে · ক্লিক করে নির্বাচন করুন` : `${activeProvider.displayName} · ${exactGps ? 'সঠিক GPS' : allAddressApprox ? 'ঠিকানা-ভিত্তিক আনুমানিক' : 'আনুমানিক এলাকা'}`}
+                  title={cluster.length > 1 ? `${cluster.length}টি Provider একই স্থানে · ক্লিক করে নির্বাচন করুন` : `${activeProvider.displayName} · ${exactGps ? 'সঠিক GPS' : 'আনুমানিক এলাকা'}`}
                   aria-label={`${cluster.length}টি Provider-এর ম্যাপ Marker নির্বাচন করুন`}
                   aria-pressed={active}
                   onClick={() => focusProvider(nextProvider)}
@@ -343,8 +342,7 @@ export function ServiceMapView({
                   {category?.nameBn || 'সেবা'} · {provider.entityKind === 'shop' ? 'দোকান' : 'কর্মী'}
                 </div>
                 <div className="text-xs text-[#A7C4B8] mt-1">{provider.addressBn}</div>
-                {!coordinatesAvailable && !addressCoords[provider.id] && <div className="text-xs text-amber-300 mt-1">GPS পিন নেই — ঠিকানা দিয়ে অবস্থান নির্ণয় করা হবে</div>}
-                {!getCoordinates(provider) && addressCoords[provider.id] && <div className="text-xs text-amber-200 mt-1">ঠিকানা-ভিত্তিক Marker · আনুমানিক; GPS নয়</div>}
+                {!coordinatesAvailable && <div className="text-xs text-amber-300 mt-1">যাচাইকৃত GPS পিন নেই — অবস্থান অনুপস্থিত</div>}
                 {(provider.coordinateAccuracy === 'area' || provider.mapLocationPrecision === 'area') && <div className="text-xs text-amber-200 mt-1">আনুমানিক এলাকা Marker · সঠিক দোকান/কর্মস্থল নয়</div>}
                 {provider.distanceKm != null && Number.isFinite(provider.distanceKm) && (
                   <div className="text-xs text-[#A7C4B8] mt-1">{provider.coordinateAccuracy === 'area' || provider.mapLocationPrecision === 'area' ? 'আনুমানিক দূরত্ব' : 'দূরত্ব'}: {provider.distanceKm.toFixed(1)} কিমি</div>

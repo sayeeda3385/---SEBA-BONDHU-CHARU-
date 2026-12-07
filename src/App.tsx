@@ -90,6 +90,7 @@ function MarketplaceApp() {
   const [bookings, setBookings] = useState<Booking[]>([]);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [nearbyProviderSearch, setNearbyProviderSearch] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
   const [discoveryAreaLocation, setDiscoveryAreaLocation] = useState<LocationSearchResult | null>(null);
@@ -974,7 +975,19 @@ function MarketplaceApp() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="mt-3 relative w-full sm:max-w-md">
+                <Search className="w-4 h-4 text-[#6EE7B7] absolute left-3 top-3 pointer-events-none" />
+                <input
+                  type="search"
+                  value={nearbyProviderSearch}
+                  onChange={(e) => setNearbyProviderSearch(e.target.value)}
+                  placeholder={lang === 'bn' ? 'এই তালিকায় দোকান, প্রতিষ্ঠান, কর্মী বা ফোন নম্বর খুঁজুন...' : 'Search this list by shop, provider, worker or phone...'}
+                  aria-label={lang === 'bn' ? 'কাছাকাছি প্রোভাইডার ও দোকান খুঁজুন' : 'Search nearby providers and shops'}
+                  className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#081D16] border border-[#1E4A3A] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] focus:outline-none focus:ring-2 focus:ring-emerald-400/25 focus:border-emerald-400"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setViewMode((prev) => (prev === 'list' ? 'map' : 'list'))}
@@ -1073,7 +1086,7 @@ function MarketplaceApp() {
                     />
                   ))}
                 </div>
-              ) : providers.length === 0 ? (
+              ) : providers.filter((p) => !nearbyProviderSearch.trim() || JSON.stringify(p).toLocaleLowerCase().includes(nearbyProviderSearch.trim().toLocaleLowerCase())).length === 0 ? (
                 <div className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-10 text-center space-y-3">
                   <div className="text-base font-bold text-[#F1F7F4]">
                     {lang === 'bn'
@@ -1100,6 +1113,7 @@ function MarketplaceApp() {
                       type="button"
                       onClick={() => {
                         setSearchQuery('');
+                        setNearbyProviderSearch('');
                         setSelectedCategoryId('');
                         setSelectedLocation(null);
                         setServiceModeFilter('all');
@@ -1116,7 +1130,7 @@ function MarketplaceApp() {
               ) : viewMode === 'map' ? (
                 <Suspense fallback={<div className="rounded-xl border border-[#235643] bg-[#0B2119] p-6 text-center text-sm text-[#9CC0B1]">ম্যাপ লোড হচ্ছে…</div>}>
                 <ServiceMapView
-                  providers={providers}
+                  providers={providers.filter((p) => !nearbyProviderSearch.trim() || JSON.stringify(p).toLocaleLowerCase().includes(nearbyProviderSearch.trim().toLocaleLowerCase()))}
                   categories={categories}
                   radiusKm={radiusKm === 'all' ? null : radiusKm}
                   onSelectProvider={(p) => {
@@ -1134,7 +1148,7 @@ function MarketplaceApp() {
                 </Suspense>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {providers.map((p) => (
+                  {providers.filter((p) => !nearbyProviderSearch.trim() || JSON.stringify(p).toLocaleLowerCase().includes(nearbyProviderSearch.trim().toLocaleLowerCase())).map((p) => (
                     <ProviderCard
                       key={p.id}
                       provider={p}

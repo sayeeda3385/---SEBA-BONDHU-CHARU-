@@ -764,6 +764,147 @@ export async function initializePersistentStore(): Promise<void> {
       await flushPersistentStore();
       console.log(`Corrected ${correctedMapOutliers} audited cross-region provider map outliers using district-level approximate pins.`);
     }
+
+    // One-time Preview-only data hygiene: merge duplicate categories and require
+    // a real Bangladesh mobile number before a provider/candidate remains listed.
+    // The service-ID guard prevents this cleanup from running on Production.
+    const isTargetPreviewService =
+      process.env.RENDER_SERVICE_ID === 'srv-dc5q46mi0phs73en1sj0' ||
+      process.env.PUBLIC_ORIGIN?.replace(/\/+$/, '') === 'https://seba-bondhu-charu-preview.onrender.com';
+    const cleanupMigrationId = 'aud-preview-category-mobile-cleanup-20261208';
+    if (isTargetPreviewService && !cachedState.auditLogs.some((entry) => entry.id === cleanupMigrationId)) {
+      const categoryRedirects: Record<string, string> = {
+        'cat-pharmacy-ac4a': 'cat-pharmacy',
+        'cat-isp-2026': 'cat-internet',
+        'cat-resturent-8fec': 'cat-food',
+        'cat-laundry-shop-19da': 'cat-laundry',
+        'cat-taolors-b243': 'cat-tailoring',
+        // This legacy ID was incorrectly named Pet Service but its saved label is Hospital.
+        'cat-pet-service-4a83': 'cat-healthcare',
+      };
+      const targetCategoryIds = [...new Set(Object.values(categoryRedirects))];
+      const missingTargets = targetCategoryIds.filter((id) => !cachedState.categories.some((category) => category.id === id));
+      if (missingTargets.length > 0) {
+        throw new Error(`Preview category cleanup aborted; canonical categories are missing: ${missingTargets.join(', ')}`);
+      }
+
+      const isBangladeshMobile = (value: unknown): value is string => {
+        if (typeof value !== 'string') return false;
+        const digits = value.replace(/\D/g, '');
+        return /^(?:01[3-9]\d{8}|8801[3-9]\d{8})$/.test(digits);
+      };
+      const findProviderMobile = (provider: ProviderProfile): string | undefined =>
+        [provider.phoneNormalized, provider.altPhone, ...(Array.isArray(provider.phoneNumbers) ? provider.phoneNumbers : [])]
+          .find(isBangladeshMobile);
+      const providersById = new Map(cachedState.providers.map((provider) => [provider.id, provider]));
+      let candidatePhoneBackfills = 0;
+      const candidates = Array.isArray(cachedState.providerCandidates) ? cachedState.providerCandidates : [];
+      const candidatesWithPhoneBackfill = candidates.map((candidate) => {
+        if (isBangladeshMobile(candidate.phone)) return candidate;
+        const linkedProvider = candidate.publishedProviderId ? providersById.get(candidate.publishedProviderId) : undefined;
+        const mobile = linkedProvider ? findProviderMobile(linkedProvider) : undefined;
+        if (!mobile) return candidate;
+        candidatePhoneBackfills += 1;
+        return { ...candidate, phone: mobile };
+      });
+      const retainedCandidates = candidatesWithPhoneBackfill.filter((candidate) => isBangladeshMobile(candidate.phone));
+      const removedCandidateIds = new Set(candidatesWithPhoneBackfill
+        .filter((candidate) => !isBangladeshMobile(candidate.phone))
+        .map((candidate) => candidate.id));
+
+      const providersWithoutMobile = cachedState.providers.filter((provider) => !findProviderMobile(provider));
+      const providersWithoutMobileIds = new Set(providersWithoutMobile.map((provider) => provider.id));
+      const providersWithHistory = new Set([
+        ...cachedState.bookings.map((booking) => booking.providerId),
+        ...cachedState.reviews.map((review) => review.providerId),
+      ].filter((id): id is string => typeof id === 'string' && id.length > 0));
+      const blockedProviderDeletes = [...providersWithoutMobileIds].filter((id) => providersWithHistory.has(id));
+      if (blockedProviderDeletes.length > 0) {
+        throw new Error(`Preview cleanup aborted: ${blockedProviderDeletes.length} no-mobile provider profile(s) have booking/review history and need manual preservation.`);
+      }
+
+      const remapCategoryIds = (ids: string[] | undefined): string[] =>
+        [...new Set((Array.isArray(ids) ? ids : []).map((id) => categoryRedirects[id] || id))];
+      let providerCategoryUpdates = 0;
+      for (const provider of cachedState.providers) {
+        const nextIds = remapCategoryIds(provider.categoryIds);
+        if (JSON.stringify(nextIds) !== JSON.stringify(provider.categoryIds)) {
+          provider.categoryIds = nextIds;
+          provider.updatedAt = new Date().toISOString();
+          providerCategoryUpdates += 1;
+        }
+      }
+      let candidateCategoryUpdates = 0;
+      const categoryLabelRedirects: Record<string, string> = {
+        'ইন্টারনেট ও ব্রডব্যান্ড সেবা': 'ইন্টারনেট ও ব্রডব্যান্ড',
+        'ফার্মেসী': 'ফার্মেসি ও মেডিসিন',
+        'রেস্টুরেন্ট': 'খাবার ও রেস্টুরেন্ট',
+        'লন্ড্রি দোকান': 'লন্ড্রি ও ড্রাই ক্লিনিং',
+        'টেইলার্স': 'দর্জি ও পোশাক',
+        'হাসপাতাল': 'হাসপাতাল ও ক্লিনিক',
+      };
+      for (const candidate of retainedCandidates) {
+        const nextIds = remapCategoryIds(candidate.categoryIds);
+        let changed = JSON.stringify(nextIds) !== JSON.stringify(candidate.categoryIds);
+        candidate.categoryIds = nextIds;
+        const canonicalLabel = categoryLabelRedirects[candidate.categoryLabel];
+        if (canonicalLabel && canonicalLabel !== candidate.categoryLabel) {
+          candidate.categoryLabel = canonicalLabel;
+          changed = true;
+        }
+        if (changed) candidateCategoryUpdates += 1;
+      }
+      let serviceCategoryUpdates = 0;
+      for (const service of cachedState.services) {
+        const canonicalId = categoryRedirects[service.categoryId];
+        if (canonicalId) {
+          service.categoryId = canonicalId;
+          serviceCategoryUpdates += 1;
+        }
+      }
+      let archivedCategoryCount = 0;
+      for (const category of cachedState.categories) {
+        if (categoryRedirects[category.id]) {
+          category.status = 'archived';
+          archivedCategoryCount += 1;
+        }
+        if (category.parentId && categoryRedirects[category.parentId]) category.parentId = categoryRedirects[category.parentId];
+      }
+
+      const removedProviderIds = new Set(providersWithoutMobileIds);
+      for (const user of cachedState.users) {
+        if (Array.isArray(user.savedProviderIds)) {
+          user.savedProviderIds = user.savedProviderIds.filter((id) => !removedProviderIds.has(id));
+        }
+      }
+
+      // Persist a full rollback point before changing any Preview records.
+      await flushPersistentStore();
+      await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
+        SELECT state, revision, 'pre-preview-category-mobile-cleanup-2026-12-08'
+        FROM public.app_state WHERE id = 1`;
+
+      cachedState.providers = cachedState.providers.filter((provider) => !removedProviderIds.has(provider.id));
+      cachedState.providerCandidates = retainedCandidates;
+      if (!Array.isArray(cachedState.auditLogs)) cachedState.auditLogs = [];
+      cachedState.auditLogs.unshift({
+        id: cleanupMigrationId,
+        timestamp: new Date().toISOString(),
+        actorId: 'system',
+        actorName: 'System Migration',
+        actorRole: 'super_admin',
+        action: 'PREVIEW_CATEGORY_AND_MOBILE_DATA_CLEANUP',
+        entity: 'database',
+        entityId: 'preview',
+        summary: `Archived ${archivedCategoryCount} duplicate categories; remapped ${providerCategoryUpdates} provider and ${candidateCategoryUpdates} candidate category assignments; removed ${removedProviderIds.size} provider and ${removedCandidateIds.size} candidate records without a Bangladesh mobile number; backfilled ${candidatePhoneBackfills} linked candidate contact(s).`,
+      });
+      cachedState.auditLogs = cachedState.auditLogs.slice(0, 500);
+      persistDb();
+      await flushPersistentStore();
+      console.log(`Preview category/mobile cleanup complete: archived ${archivedCategoryCount} categories, removed ${removedProviderIds.size} providers and ${removedCandidateIds.size} candidates, backfilled ${candidatePhoneBackfills} candidate phones.`);
+    } else if (!isTargetPreviewService) {
+      console.log('Preview-only category/mobile cleanup skipped outside the SEBA Preview service.');
+    }
     return;
   }
   let initialState: DatabaseState;

@@ -2518,7 +2518,8 @@ export function createApp() {
     const items = db.providers
       .filter((provider) => provider.verificationStatus === 'pending_review')
       .filter((provider) => actor.role === 'super_admin' || actor.role === 'admin')
-      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+      .map((provider) => ({ ...provider, profileImageUrl: provider.profileImageUrl || db.users.find((user) => user.id === provider.userId)?.profileImageUrl }));
     res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
   });
 

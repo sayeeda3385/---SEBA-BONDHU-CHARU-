@@ -238,6 +238,8 @@ export const api = {
     radiusKm?: number;
     lat?: number;
     lng?: number;
+    limit?: number;
+    offset?: number;
   }) => {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
@@ -250,7 +252,9 @@ export const api = {
     if (params.radiusKm) qs.set('radius_km', String(params.radiusKm));
     if (params.lat !== undefined) qs.set('lat', String(params.lat));
     if (params.lng !== undefined) qs.set('lng', String(params.lng));
-    return requestJson<{ items: (ProviderProfile & { distanceKm: number | null })[]; totals?: { providers: number; shops: number } }>(
+    if (params.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params.offset !== undefined) qs.set('offset', String(params.offset));
+    return requestJson<{ items: (ProviderProfile & { distanceKm: number | null })[]; totals?: { providers: number; shops: number }; hasMore?: boolean; nextOffset?: number; matchingCount?: number }>(
       `/api/providers/nearby?${qs.toString()}`
     );
   },

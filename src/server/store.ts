@@ -50,6 +50,7 @@ export interface DatabaseState {
   auditLogs: AuditLogEntry[];
   notices: NoticeItem[];
   passwordResetRequests: PasswordResetRequest[];
+  recoveryCodes?: Array<{ id: string; userId: string; codeHash: string; createdAt: string; usedAt?: string; revokedAt?: string }>;
   systemConfig: SystemConfig;
   creatorSetupClaimed?: boolean;
   privateNotes?: Array<{ id: string; ownerUserId: string; iv: string; tag: string; ciphertext: string; createdAt: string; updatedAt: string }>;

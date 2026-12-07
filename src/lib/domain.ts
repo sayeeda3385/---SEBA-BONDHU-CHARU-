@@ -342,11 +342,22 @@ export function matchesServiceLocationFilter(
 }
 
 export function createProviderMapCoordinateResolver(locations: BangladeshLocation[]) {
-  const villageLocations = safeLocations.filter((location) => location.type === 'village' && location.status === 'active' &&
-    typeof location.lat === 'number' && typeof location.lng === 'number' &&
-    Number.isFinite(location.lat) && Number.isFinite(location.lng) &&
-    location.lat >= 20.5 && location.lat <= 26.8 && location.lng >= 88 && location.lng <= 93 &&
-    location.lat !== 0 && location.lng !== 0);
+  const safeLocations = locations.map((location) => ({
+    ...location,
+    aliases: normalizeLocationAliases(location.aliases),
+  }));
+  const byId = new Map(safeLocations.map((location) => [location.id, location]));
+  const villageLocations = safeLocations.filter((location) =>
+    location.type === 'village' &&
+    location.status === 'active' &&
+    typeof location.lat === 'number' &&
+    typeof location.lng === 'number' &&
+    Number.isFinite(location.lat) &&
+    Number.isFinite(location.lng) &&
+    location.lat >= 20.5 && location.lat <= 26.8 &&
+    location.lng >= 88 && location.lng <= 93 &&
+    location.lat !== 0 && location.lng !== 0
+  );
   const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
     typeof lat === 'number' && typeof lng === 'number' &&
     Number.isFinite(lat) && Number.isFinite(lng) &&
@@ -354,121 +365,96 @@ export function createProviderMapCoordinateResolver(locations: BangladeshLocatio
     lat !== 0 && lng !== 0;
 
   return (provider: ProviderProfile): { lat: number | null; lng: number | null; precision: 'exact' | 'area' } => {
-  const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
-    typeof lat === 'number' && typeof lng === 'number' &&
-    Number.isFinite(lat) && Number.isFinite(lng) &&
-    lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93 &&
-    lat !== 0 && lng !== 0;
+    const selectedIds = [
+      provider.wardId,
+      provider.unionOrAreaId,
+      provider.municipalityId,
+      provider.cityCorporationId,
+      provider.policeStationId,
+      provider.upazilaId,
+      provider.districtId,
+      provider.divisionId,
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+    const selectedLocations = selectedIds
+      .map((id) => byId.get(id))
+      .filter((location): location is BangladeshLocation =>
+        Boolean(location && location.status === 'active' && location.type !== 'post_office'));
 
-  const safeLocations = locations.map((location) => ({ ...location, aliases: normalizeLocationAliases(location.aliases) }));
-  const byId = new Map(safeLocations.map((location) => [location.id, location]));
-  const selectedIds = [
-    provider.wardId,
-    provider.unionOrAreaId,
-    provider.municipalityId,
-    provider.cityCorporationId,
-    provider.policeStationId,
-    provider.upazilaId,
-    provider.districtId,
-    provider.divisionId,
-  ].filter((id): id is string => typeof id === 'string' && id.length > 0);
-  const selectedLocations = selectedIds
-    .map((id) => byId.get(id))
-    .filter((location): location is BangladeshLocation =>
-      Boolean(location && location.status === 'active' && location.type !== 'post_office'));
+    const explicitVillageNames = [provider.villageName, provider.localAreaName]
+      .map((value) => normalizeSearchText(value || ''))
+      .filter(Boolean);
+    const addressText = normalizeSearchText(provider.addressBn || '');
+    const matchingVillageLocations = villageLocations.filter((location) => {
+      const names = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)]
+        .map(normalizeSearchText).filter(Boolean);
+      const nameMatch = explicitVillageNames.length
+        ? explicitVillageNames.some((value) => names.includes(value))
+        : names.some((name) => (` ${addressText} `).includes(` ${name} `));
+      if (!nameMatch) return false;
+      if (provider.districtId && location.districtId && location.districtId !== provider.districtId) return false;
+      if (provider.upazilaId && location.upazilaId && location.upazilaId !== provider.upazilaId) return false;
+      if (provider.divisionId && location.divisionId && location.divisionId !== provider.divisionId) return false;
+      const expectedParentIds = [provider.wardId, provider.unionOrAreaId].filter(Boolean);
+      if (expectedParentIds.length && location.parentId && !expectedParentIds.includes(location.parentId)) return false;
+      return true;
+    });
+    const villageLocation = matchingVillageLocations.sort((a, b) => {
+      const score = (location: BangladeshLocation) =>
+        location.parentId === provider.wardId ? 0 :
+        location.parentId === provider.unionOrAreaId ? 1 : 2;
+      return score(a) - score(b);
+    })[0] || null;
 
-  const explicitVillageNames = [provider.villageName, provider.localAreaName]
-    .map((value) => normalizeSearchText(value || ''))
-    .filter(Boolean);
-  const addressText = normalizeSearchText(provider.addressBn || '');
-  const matchingVillageLocations = villageLocations.filter((location) => {
-    if (location.type !== 'village' || location.status !== 'active' || !isValid(location.lat, location.lng)) return false;
-    const names = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)].map(normalizeSearchText).filter(Boolean);
-    const nameMatch = explicitVillageNames.length
-      ? explicitVillageNames.some((value) => names.includes(value))
-      : names.some((name) => (` ${addressText} `).includes(` ${name} `));
-    if (!nameMatch) return false;
-    if (provider.districtId && location.districtId && location.districtId !== provider.districtId) return false;
-    if (provider.upazilaId && location.upazilaId && location.upazilaId !== provider.upazilaId) return false;
-    if (provider.divisionId && location.divisionId && location.divisionId !== provider.divisionId) return false;
-    // A same-named village in another union/ward must never win.
-    const expectedParentIds = [provider.wardId, provider.unionOrAreaId].filter(Boolean);
-    if (expectedParentIds.length && location.parentId && !expectedParentIds.includes(location.parentId)) return false;
-    return true;
-  });
-  const villageLocation = matchingVillageLocations.sort((a, b) => {
-    const score = (location: BangladeshLocation) =>
-      location.parentId === provider.wardId ? 0 :
-      location.parentId === provider.unionOrAreaId ? 1 : 2;
-    return score(a) - score(b);
-  })[0] || null;
-
-  // Resolve from the most specific verified address level. Crucially, if a
-  // selected union/ward has no coordinates, do NOT silently fall back to the
-  // upazila/district centroid: that puts village residents in the wrong town.
-  const deepestSelected = selectedLocations[0] || null;
-  const allowedFallbackIds = [
-    provider.wardId,
-    provider.unionOrAreaId,
-    provider.municipalityId,
-    provider.cityCorporationId,
-    provider.policeStationId,
-    provider.upazilaId,
-    provider.districtId,
-    provider.divisionId,
-  ];
-  const addressLocation = villageLocation || allowedFallbackIds
-    .filter((id): id is string => Boolean(id))
-    .map((id) => byId.get(id))
-    .find((location): location is BangladeshLocation => Boolean(location && location.status === 'active' &&
-      location.type !== 'post_office' && isValid(location.lat, location.lng))) || null;
-  const currentIsValid = isValid(provider.lat, provider.lng);
-  // Coordinates geocoded from OpenStreetMap are explicitly stored as area-level
-  // references when the exact shop/house entrance is not mapped in OSM.
-  // Honour those coordinates instead of silently replacing them with a
-  // generic Bangladesh location-catalog fallback.
-  const trustedAreaMapSources = ['OpenStreetMap Nominatim', 'Public map area reference'];
-  if (trustedAreaMapSources.includes(provider.mapLocationSource || '') &&
-      provider.mapLocationPrecision === 'area' && currentIsValid) {
-    return { lat: provider.lat, lng: provider.lng, precision: 'area' };
-  }
-  const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
-  const providerIsDhaka = Boolean(providerDistrict &&
-    /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
-  const isLegacyDhakaDefault = currentIsValid &&
-    Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
-    Math.abs((provider.lng as number) - 90.4125) < 0.0002 &&
-    !providerIsDhaka;
-
-  if (provider.mapLocationPrecision === 'exact' && currentIsValid && !isLegacyDhakaDefault) {
-    if (!addressLocation) {
-      // An explicitly captured device GPS is still useful when the location
-      // catalog lacks coordinates; never substitute a parent-area centroid.
-      return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
+    const deepestSelected = selectedLocations[0] || null;
+    const allowedFallbackIds = [
+      provider.wardId,
+      provider.unionOrAreaId,
+      provider.municipalityId,
+      provider.cityCorporationId,
+      provider.policeStationId,
+      provider.upazilaId,
+      provider.districtId,
+      provider.divisionId,
+    ];
+    const addressLocation = villageLocation || allowedFallbackIds
+      .filter((id): id is string => Boolean(id))
+      .map((id) => byId.get(id))
+      .find((location): location is BangladeshLocation => Boolean(
+        location && location.status === 'active' &&
+        location.type !== 'post_office' && isValid(location.lat, location.lng)
+      )) || null;
+    const currentIsValid = isValid(provider.lat, provider.lng);
+    const trustedAreaMapSources = ['OpenStreetMap Nominatim', 'Public map area reference'];
+    if (trustedAreaMapSources.includes(provider.mapLocationSource || '') &&
+        provider.mapLocationPrecision === 'area' && currentIsValid) {
+      return { lat: provider.lat, lng: provider.lng, precision: 'area' };
     }
-    const distance = calculateDistanceKm(
-      provider.lat as number, provider.lng as number, addressLocation.lat as number, addressLocation.lng as number
-    );
-    // Without official boundary polygons, use a conservative centroid sanity
-    // check. Never accept a GPS point tens of kilometres from its selected
-    // address as an exact provider location.
-    const radiusKm = addressLocation.type === 'district' ? 30 : 15;
-    if (distance <= radiusKm) return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
-  }
+    const providerDistrict = provider.districtId ? byId.get(provider.districtId) : null;
+    const providerIsDhaka = Boolean(providerDistrict &&
+      /dhaka|ঢাকা/i.test(`${providerDistrict.nameBn} ${providerDistrict.nameEn}`));
+    const isLegacyDhakaDefault = currentIsValid &&
+      Math.abs((provider.lat as number) - 23.8103) < 0.0002 &&
+      Math.abs((provider.lng as number) - 90.4125) < 0.0002 &&
+      !providerIsDhaka;
 
-  if (addressLocation && isValid(addressLocation.lat, addressLocation.lng)) {
-    return { lat: addressLocation.lat, lng: addressLocation.lng, precision: 'area' };
-  }
+    if (provider.mapLocationPrecision === 'exact' && currentIsValid && !isLegacyDhakaDefault) {
+      if (!addressLocation) return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
+      const distance = calculateDistanceKm(
+        provider.lat as number, provider.lng as number, addressLocation.lat as number, addressLocation.lng as number
+      );
+      const radiusKm = addressLocation.type === 'district' ? 30 : 15;
+      if (distance <= radiusKm) return { lat: provider.lat, lng: provider.lng, precision: 'exact' };
+    }
 
-  // Missing precise coordinates are reported as missing. Do not display the
-  // Patiya/upazila or district center as if it were the member's address.
-  if (deepestSelected && ['village', 'ward', 'union', 'municipality', 'city_corporation'].includes(deepestSelected.type)) {
+    if (addressLocation && isValid(addressLocation.lat, addressLocation.lng)) {
+      return { lat: addressLocation.lat, lng: addressLocation.lng, precision: 'area' };
+    }
+    if (deepestSelected && ['village', 'ward', 'union', 'municipality', 'city_corporation'].includes(deepestSelected.type)) {
+      return { lat: null, lng: null, precision: 'area' };
+    }
     return { lat: null, lng: null, precision: 'area' };
-  }
-  return { lat: null, lng: null, precision: 'area' };
+  };
 }
-}
-
 export function resolveProviderMapCoordinates(
   provider: ProviderProfile,
   locations: BangladeshLocation[]

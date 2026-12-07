@@ -24,7 +24,7 @@ export function ProviderWorkspace({
   const [bioBn, setBioBn] = useState('');
   const [phoneNumbersText, setPhoneNumbersText] = useState('');
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
-  const [baseRate, setBaseRate] = useState('400');
+  const [baseRate, setBaseRate] = useState('');
   const [travelFeeBase, setTravelFeeBase] = useState('100');
   const [maxTravelRadiusKm, setMaxTravelRadiusKm] = useState('10');
   const [openingHours, setOpeningHours] = useState('');
@@ -236,6 +236,7 @@ export function ProviderWorkspace({
               type="number"
               value={baseRate}
               onChange={(e) => setBaseRate(e.target.value)}
+              placeholder="নিজে পূরণ করুন"
               className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono-tabular"
             />
           </div>

@@ -221,8 +221,8 @@ export interface ProviderProfile {
     address: string;
     locationId: string;
     openingHours: string;
-    lat: number;
-    lng: number;
+    lat: number | null;
+    lng: number | null;
   }[];
   staffNames?: string[];
   createdAt: string;

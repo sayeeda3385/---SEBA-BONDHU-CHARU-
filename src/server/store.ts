@@ -772,7 +772,9 @@ export async function initializePersistentStore(): Promise<void> {
       process.env.RENDER_SERVICE_ID === 'srv-dc5q46mi0phs73en1sj0' ||
       process.env.PUBLIC_ORIGIN?.replace(/\/+$/, '') === 'https://seba-bondhu-charu-preview.onrender.com';
     const cleanupMigrationId = 'aud-preview-category-mobile-cleanup-20261208';
-    if (isTargetPreviewService && !cachedState.auditLogs.some((entry) => entry.id === cleanupMigrationId)) {
+    const state = cachedState;
+    if (!state) throw new Error('Preview cleanup cannot run before the persistent state is loaded.');
+    if (isTargetPreviewService && !state.auditLogs.some((entry) => entry.id === cleanupMigrationId)) {
       const categoryRedirects: Record<string, string> = {
         'cat-pharmacy-ac4a': 'cat-pharmacy',
         'cat-isp-2026': 'cat-internet',
@@ -783,7 +785,7 @@ export async function initializePersistentStore(): Promise<void> {
         'cat-pet-service-4a83': 'cat-healthcare',
       };
       const targetCategoryIds = [...new Set(Object.values(categoryRedirects))];
-      const missingTargets = targetCategoryIds.filter((id) => !cachedState.categories.some((category) => category.id === id));
+      const missingTargets = targetCategoryIds.filter((id) => !state.categories.some((category) => category.id === id));
       if (missingTargets.length > 0) {
         throw new Error(`Preview category cleanup aborted; canonical categories are missing: ${missingTargets.join(', ')}`);
       }
@@ -796,9 +798,9 @@ export async function initializePersistentStore(): Promise<void> {
       const findProviderMobile = (provider: ProviderProfile): string | undefined =>
         [provider.phoneNormalized, provider.altPhone, ...(Array.isArray(provider.phoneNumbers) ? provider.phoneNumbers : [])]
           .find(isBangladeshMobile);
-      const providersById = new Map(cachedState.providers.map((provider) => [provider.id, provider]));
+      const providersById = new Map(state.providers.map((provider) => [provider.id, provider]));
       let candidatePhoneBackfills = 0;
-      const candidates = Array.isArray(cachedState.providerCandidates) ? cachedState.providerCandidates : [];
+      const candidates = Array.isArray(state.providerCandidates) ? state.providerCandidates : [];
       const candidatesWithPhoneBackfill = candidates.map((candidate) => {
         if (isBangladeshMobile(candidate.phone)) return candidate;
         const linkedProvider = candidate.publishedProviderId ? providersById.get(candidate.publishedProviderId) : undefined;
@@ -812,11 +814,11 @@ export async function initializePersistentStore(): Promise<void> {
         .filter((candidate) => !isBangladeshMobile(candidate.phone))
         .map((candidate) => candidate.id));
 
-      const providersWithoutMobile = cachedState.providers.filter((provider) => !findProviderMobile(provider));
+      const providersWithoutMobile = state.providers.filter((provider) => !findProviderMobile(provider));
       const providersWithoutMobileIds = new Set(providersWithoutMobile.map((provider) => provider.id));
       const providersWithHistory = new Set([
-        ...cachedState.bookings.map((booking) => booking.providerId),
-        ...cachedState.reviews.map((review) => review.providerId),
+        ...state.bookings.map((booking) => booking.providerId),
+        ...state.reviews.map((review) => review.providerId),
       ].filter((id): id is string => typeof id === 'string' && id.length > 0));
       const blockedProviderDeletes = [...providersWithoutMobileIds].filter((id) => providersWithHistory.has(id));
       if (blockedProviderDeletes.length > 0) {
@@ -826,7 +828,7 @@ export async function initializePersistentStore(): Promise<void> {
       const remapCategoryIds = (ids: string[] | undefined): string[] =>
         [...new Set((Array.isArray(ids) ? ids : []).map((id) => categoryRedirects[id] || id))];
       let providerCategoryUpdates = 0;
-      for (const provider of cachedState.providers) {
+      for (const provider of state.providers) {
         const nextIds = remapCategoryIds(provider.categoryIds);
         if (JSON.stringify(nextIds) !== JSON.stringify(provider.categoryIds)) {
           provider.categoryIds = nextIds;
@@ -855,7 +857,7 @@ export async function initializePersistentStore(): Promise<void> {
         if (changed) candidateCategoryUpdates += 1;
       }
       let serviceCategoryUpdates = 0;
-      for (const service of cachedState.services) {
+      for (const service of state.services) {
         const canonicalId = categoryRedirects[service.categoryId];
         if (canonicalId) {
           service.categoryId = canonicalId;
@@ -863,7 +865,7 @@ export async function initializePersistentStore(): Promise<void> {
         }
       }
       let archivedCategoryCount = 0;
-      for (const category of cachedState.categories) {
+      for (const category of state.categories) {
         if (categoryRedirects[category.id]) {
           category.status = 'archived';
           archivedCategoryCount += 1;
@@ -872,7 +874,7 @@ export async function initializePersistentStore(): Promise<void> {
       }
 
       const removedProviderIds = new Set(providersWithoutMobileIds);
-      for (const user of cachedState.users) {
+      for (const user of state.users) {
         if (Array.isArray(user.savedProviderIds)) {
           user.savedProviderIds = user.savedProviderIds.filter((id) => !removedProviderIds.has(id));
         }
@@ -884,10 +886,10 @@ export async function initializePersistentStore(): Promise<void> {
         SELECT state, revision, 'pre-preview-category-mobile-cleanup-2026-12-08'
         FROM public.app_state WHERE id = 1`;
 
-      cachedState.providers = cachedState.providers.filter((provider) => !removedProviderIds.has(provider.id));
-      cachedState.providerCandidates = retainedCandidates;
-      if (!Array.isArray(cachedState.auditLogs)) cachedState.auditLogs = [];
-      cachedState.auditLogs.unshift({
+      state.providers = state.providers.filter((provider) => !removedProviderIds.has(provider.id));
+      state.providerCandidates = retainedCandidates;
+      if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
+      state.auditLogs.unshift({
         id: cleanupMigrationId,
         timestamp: new Date().toISOString(),
         actorId: 'system',
@@ -898,7 +900,7 @@ export async function initializePersistentStore(): Promise<void> {
         entityId: 'preview',
         summary: `Archived ${archivedCategoryCount} duplicate categories; remapped ${providerCategoryUpdates} provider and ${candidateCategoryUpdates} candidate category assignments; removed ${removedProviderIds.size} provider and ${removedCandidateIds.size} candidate records without a Bangladesh mobile number; backfilled ${candidatePhoneBackfills} linked candidate contact(s).`,
       });
-      cachedState.auditLogs = cachedState.auditLogs.slice(0, 500);
+      state.auditLogs = state.auditLogs.slice(0, 500);
       persistDb();
       await flushPersistentStore();
       console.log(`Preview category/mobile cleanup complete: archived ${archivedCategoryCount} categories, removed ${removedProviderIds.size} providers and ${removedCandidateIds.size} candidates, backfilled ${candidatePhoneBackfills} candidate phones.`);

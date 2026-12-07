@@ -167,6 +167,19 @@ export const api = {
       { method: 'POST', body: JSON.stringify(body) }
     ),
 
+  generateRecoveryCodes: (body: { currentPassword: string }) =>
+    requestJson<{ ok: boolean; codes: string[]; warning: string }>('/api/auth/recovery-codes/generate', {
+      method: 'POST', body: JSON.stringify(body),
+    }),
+
+  recoveryCodesStatus: () =>
+    requestJson<{ unusedCount: number }>('/api/auth/recovery-codes/status'),
+
+  resetPasswordWithRecoveryCode: (body: { phone: string; code: string; newPassword: string }) =>
+    requestJson<{ ok: boolean; message: string }>('/api/auth/password-reset/by-code', {
+      method: 'POST', body: JSON.stringify(body),
+    }),
+
   requestPasswordReset: (body: { phone: string; reason: string }) =>
     requestJson<{ ok: boolean; message: string; requestId?: string }>(
       '/api/auth/password-reset/request',

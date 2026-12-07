@@ -234,7 +234,7 @@ function MarketplaceApp() {
           }
         },
         () => { void useSavedArea(); },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }
+        { enableHighAccuracy: false, timeout: 7000, maximumAge: 120000 }
       );
     }
     return () => { cancelled = true; };

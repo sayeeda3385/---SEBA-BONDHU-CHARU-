@@ -110,12 +110,12 @@ const ASSISTANT_TRAINING = {
 };
 
 export function classifyAssistantIntent(message: string): AssistantIntent {
-  const q = normalizeSearchText(message);
-  // Product/help questions take precedence; the brand word "সেবা" alone
-  // must never be interpreted as a request to find a service provider.
-  if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name/.test(q)) return 'identity';
-  if (/(তোমার|আপনার).*(পরিচ[য়য়]|নাম|কে).*(কাজ|সাহায্য)|পরিচ[য়য়].*কাজ|who are you.*(work|do)|introduce yourself.*(work|do)/.test(q)) return 'capabilities';
-  if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit/.test(q)) return 'capabilities';
+  const q = normalizeSearchText(message).normalize('NFKC').toLocaleLowerCase();
+  // Recognize Bangla, English and common Banglish spellings before invoking Gemini.
+  // Identity/capability replies are deterministic and must work even if the API is down.
+  if (/(তোমার|আপনার|তুই|তুমি).*(পরিচ[য়য়]|নাম|কে|কী|কি)|নিজের পরিচ[য়য়]|কে তুমি|who are you|your name|introduce yourself|what is your name|tomar nam|tomar naam|tomar name|apnar nam|apnar naam|apnar name|tumi ke|ke tumi|who r u/.test(q)) return 'identity';
+  if (/(তোমার|আপনার).*(পরিচ[য়য়]|নাম|কে).*(কাজ|সাহায্য)|পরিচ[য়য়].*কাজ|who are you.*(work|do)|introduce yourself.*(work|do)|tomar kaj ki|tomar ki kaj|apnar kaj ki|ki kaj koro|ki koro tumi/.test(q)) return 'capabilities';
+  if (/(তোমার|আপনার).*(কাজ|কি করতে পার|কী করতে পার|সাহায্য|সেবা)|কি করতে পার|কী করতে পার|কিভাবে সাহায্য|how can you help|what can you do|your job|your work|capabilit|tomake diye ki hoy|ki help korte paro/.test(q)) return 'capabilities';
   if (/(সফটওয়্যার|সফটওয়্যার|অ্যাপ|প্ল্যাটফর্ম|ব্যবহারবিধি|ফিচার|বৈশিষ্ট্য|ড্যাশবোর্ড|প্রোফাইল|নিবন্ধন|রেজিস্ট্রেশন|লগইন|পাসওয়ার্ড|পাসওয়ার্ড|ঠিকানা|লোকেশন|ক্যাটাগরি|কোটেশন|বুকিং|নোটিফিকেশন|নোটিশ|অভিযোগ|ম্যাপ|ম্যাপের|প্রশিক্ষণ|ট্রেনিং|জ্ঞানভান্ডার|নিরাপত্তা|নিরাপদ|গোপনীয়তা|গোপনীয়তা|ব্যক্তিগত তথ্য|অ্যাকাউন্ট|একাউন্ট|সিকিউরিটি|privacy|security|data protection|how to use|software|platform|app feature|dashboard|profile|registration|login|quotation|booking|notification|complaint|map)/u.test(q)) return 'how_it_works';
   if (/(কিভাবে কাজ|কীভাবে কাজ|কিভাবে বুকিং|বুকিং কিভাবে|how does it work|how do i book)/.test(q)) return 'how_it_works';
   // Service-search intent requires a concrete trade, service type, or vehicle.
@@ -192,7 +192,10 @@ export function buildPublicPlatformContext(db: ReturnType<typeof getDb>) {
 }
 
 function inferLanguage(message: string): 'bn' | 'en' {
-  return /[\u0980-\u09FF]/.test(message) ? 'bn' : 'en';
+  if (/[\u0980-\u09FF]/.test(message)) return 'bn';
+  // Banglish is commonly used by customers who expect a Bangla reply.
+  if (/\b(ami|amar|amake|apni|apnar|tumi|tomar|ki|kivabe|kemon|lagbe|chai|dorkar|nam|naam|kothay|elaka|thana|basha|basay|kaj|korbo|bolun)\b/i.test(message)) return 'bn';
+  return 'en';
 }
 
 export function inferIntent(message: string, db: ReturnType<typeof getDb>, historyText = '', userLocationQuery = ''): ExtractedSearchIntent {

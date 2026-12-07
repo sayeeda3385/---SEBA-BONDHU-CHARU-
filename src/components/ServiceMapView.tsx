@@ -92,41 +92,10 @@ export function ServiceMapView({
   const mapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
 
-  const [addressCoords, setAddressCoords] = useState<Record<string, {lat:number;lng:number} | null>>({});
-  const [geocodeStatus, setGeocodeStatus] = useState('');
-  const coordinatesFor = (provider?: ProviderProfile | null) => getCoordinates(provider) || (provider ? addressCoords[provider.id] || null : null);
+  // Map rendering uses already verified/stored coordinates only.
+  // Address geocoding belongs to profile save/update, not map page load.
+  const coordinatesFor = (provider?: ProviderProfile | null) => getCoordinates(provider);
   const focused = providers.find((provider) => provider.id === selectedProviderId) || providers[0] || null;
-
-  // GPS is optional: address lookup can supply an approximate provider pin.
-  useEffect(() => {
-    let cancelled = false;
-    const missing = providers.filter(p => !getCoordinates(p) && p.addressBn?.trim() && !(p.id in addressCoords));
-    if (!missing.length) { setGeocodeStatus(''); return; }
-    setGeocodeStatus('ঠিকানা দিয়ে মানচিত্রের অবস্থান খোঁজা হচ্ছে…');
-    (async () => {
-      const found: Record<string, {lat:number;lng:number} | null> = {};
-      for (const p of missing) {
-        if (cancelled) return;
-        try {
-          const query = [p.addressBn, p.addressEn, p.shopName, 'Bangladesh'].filter(Boolean).join(', ');
-          const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(query);
-          const response = await fetch(url, { headers: { Accept: 'application/json' } });
-          if (response.ok) {
-            const results = await response.json();
-            const first = Array.isArray(results) ? results[0] : null;
-            const lat = Number(first?.lat), lng = Number(first?.lon);
-            found[p.id] = first && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20 && lat <= 27 && lng >= 88 && lng <= 93
-              ? { lat, lng } : null;
-          } else found[p.id] = null;
-        } catch { found[p.id] = null; }
-        // Nominatim public service has a strict rate limit.
-        if (missing.length > 1) await new Promise(resolve => setTimeout(resolve, 1100));
-      }
-      if (!cancelled && Object.keys(found).length) setAddressCoords(prev => ({ ...prev, ...found }));
-      if (!cancelled) setGeocodeStatus('ঠিকানা-ভিত্তিক অবস্থান আনুমানিক; GPS দিয়ে নিশ্চিত করা হয়নি।');
-    })();
-    return () => { cancelled = true; };
-  }, [providers, addressCoords]);
 
   useEffect(() => {
     const element = mapRef.current;
@@ -168,7 +137,7 @@ export function ServiceMapView({
     const bottomRight = project(minLat, maxLng, fitZoom);
     setZoom(fitZoom);
     setCenter({ x: (topLeft.x + bottomRight.x) / 2, y: (topLeft.y + bottomRight.y) / 2 });
-  }, [providers, userCoords, addressCoords, viewport.width, viewport.height]);
+  }, [providers, userCoords, viewport.width, viewport.height]);
 
   // Keep a selection made in List View when switching back to the map.
   useEffect(() => {
@@ -265,9 +234,9 @@ export function ServiceMapView({
         </button>
       </header>
 
-      {(gpsStatus || geocodeStatus) && (
+      {gpsStatus && (
         <p role="status" aria-live="polite" className="p-2 text-xs text-emerald-300">
-          {[gpsStatus, geocodeStatus].filter(Boolean).join(' · ')}
+          {gpsStatus}
         </p>
       )}
 

@@ -1,4 +1,4 @@
-import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users } from 'lucide-react';
+import { Archive, CheckCircle2, Copy, Edit3, FolderPlus, Globe, KeyRound, MapPin, Megaphone, Pin, Shield, Star, Trash2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type {
@@ -45,6 +45,53 @@ interface AdminDashboardProps {
   initialSection?: AdminSection;
   onRefreshCatalog: () => void;
   onNoticesUpdated?: () => void;
+}
+
+function RecoveryCodeManager() {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [codes, setCodes] = useState<string[]>([]);
+  const [unusedCount, setUnusedCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function refreshCount() {
+    try { const result = await api.recoveryCodesStatus(); setUnusedCount(result.unusedCount); } catch { /* status is optional until signed in */ }
+  }
+  useEffect(() => { void refreshCount(); }, []);
+
+  async function generate(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError(''); setNotice(''); setCodes([]);
+    try {
+      const result = await api.generateRecoveryCodes({ currentPassword });
+      setCodes(result.codes); setNotice(result.warning); setCurrentPassword('');
+      setUnusedCount(result.codes.length);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Recovery Code তৈরি করা যায়নি।'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4 space-y-3">
+      <div className="flex items-center gap-2 text-[#6EE7B7] font-bold"><KeyRound className="w-4 h-4" /> নিজের অ্যাকাউন্টের Recovery Code</div>
+      <p className="text-xs text-[#BBD6CB]">১০টি একবার-ব্যবহারযোগ্য কোড তৈরি হবে। পুরোনো অব্যবহৃত কোড বাতিল হবে। কোডগুলো শুধু এই মুহূর্তে একবার দেখানো হবে—অফলাইনে নিরাপদে রাখুন।</p>
+      <p className="text-xs text-[#9CC0B1]">অব্যবহৃত কোড: {unusedCount === null ? 'লোড হচ্ছে…' : unusedCount}</p>
+      <form onSubmit={generate} className="flex flex-wrap gap-2">
+        <input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="বর্তমান পাসওয়ার্ড দিয়ে নিশ্চিত করুন" className="min-w-0 flex-1 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" />
+        <button disabled={busy} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">{busy ? 'তৈরি হচ্ছে…' : '১০টি কোড তৈরি / রোটেট'}</button>
+      </form>
+      {error && <p className="text-xs text-rose-300">{error}</p>}
+      {notice && <p className="text-xs text-emerald-200">{notice}</p>}
+      {codes.length > 0 && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {codes.map((code) => <code key={code} className="p-2 rounded bg-[#061812] border border-[#235643] text-sm text-white select-all">{code}</code>)}
+          </div>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')); }} className="px-3 py-2 rounded-lg border border-[#39765D] text-xs text-[#C7DFD4]">সব কোড কপি করুন</button>
+          <p className="text-xs text-amber-200">এই প্যানেল বন্ধ করলে কোডগুলো আর দেখা যাবে না। কাউকে চ্যাট/ফোনে পাঠাবেন না।</p>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function AdminDashboard({
@@ -433,7 +480,7 @@ export function AdminDashboard({
         </div>
       )}
 
-      {section === 'analytics' && <AdminAnalyticsSection />}
+      {(currentUser.role === 'admin' || currentUser.role === 'super_admin') && <RecoveryCodeManager />}\n\n      {section === 'analytics' && <AdminAnalyticsSection />}
 
       {section === 'private-notes' && currentUser.role === 'super_admin' && <PrivateNotesWorkspace />}
 

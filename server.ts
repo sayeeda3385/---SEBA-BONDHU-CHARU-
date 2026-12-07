@@ -4,6 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import path from 'node:path';
 import {
   calculateDistanceKm,
+  createProviderMapCoordinateResolver,
   calculateProviderRatingStats,
   calculateQuotationTotal,
   canTransitionBookingStatus,
@@ -937,6 +938,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   app.get('/api/providers/nearby', (req, res) => {
     const db = getDb();
+    const resolveCoordinates = createProviderMapCoordinateResolver(db.locations);
     const q = normalizeSearchText(String(req.query.q || ''));
     const qTokens = q.split(' ').filter(Boolean);
     const categoryId = req.query.category_id ? String(req.query.category_id) : '';
@@ -992,7 +994,7 @@ export function createApp() {
         if (policeStation && !isProviderInLocationScope(p, policeStation)) return false;
         if (selectedLocation && !isProviderInLocationScope(p, selectedLocation)) {
           if (refLat === null || refLng === null) return false;
-          const resolved = resolveProviderMapCoordinates(p, db.locations);
+          const resolved = resolveCoordinates(p);
           if (resolved.lat === null || resolved.lng === null) return false;
           const dist = calculateDistanceKm(refLat, refLng, resolved.lat, resolved.lng);
           if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
@@ -1064,6 +1066,7 @@ export function createApp() {
 
   app.get('/api/shops/nearby', (req, res) => {
     const db = getDb();
+    const resolveCoordinates = createProviderMapCoordinateResolver(db.locations);
     const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
     const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
     const hasReference = lat !== null && lng !== null &&
@@ -1072,7 +1075,7 @@ export function createApp() {
     const shops = db.providers
       .filter((p) => p.entityKind === 'shop' && p.verificationStatus !== 'suspended' && p.verificationStatus !== 'rejected')
       .map((p) => {
-        const point = resolveProviderMapCoordinates(p, db.locations);
+        const point = resolveCoordinates(p);
         const distanceKm = hasReference && point.lat !== null && point.lng !== null
           ? calculateDistanceKm(lat as number, lng as number, point.lat, point.lng)
           : null;

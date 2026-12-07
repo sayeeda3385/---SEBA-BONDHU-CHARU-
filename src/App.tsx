@@ -1,8 +1,9 @@
 import { Bot, ChevronRight, Contact, Languages, List, Map as MapIcon, Search, Shield, Sparkles, Wrench } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { AdminDashboard, type AdminSection } from './components/AdminDashboard';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { AdminSection } from './components/AdminDashboard';
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
-import { BookingWorkspace } from './components/BookingWorkspace';
+const BookingWorkspace = lazy(() => import('./components/BookingWorkspace').then((module) => ({ default: module.BookingWorkspace })));
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GeminiAssistant } from './components/GeminiAssistant';
 import { type AppTab, Header } from './components/Header';
@@ -12,9 +13,9 @@ import { NoticeTicker } from './components/NoticeTicker';
 import { ProviderCard } from './components/ProviderCard';
 import { CategoryImage } from './components/CategoryImage';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
-import { ServiceMapView } from './components/ServiceMapView';
-import { SupportCenter } from './components/SupportCenter';
-import { UserPanel } from './components/UserPanel';
+const ServiceMapView = lazy(() => import('./components/ServiceMapView').then((module) => ({ default: module.ServiceMapView })));
+const SupportCenter = lazy(() => import('./components/SupportCenter').then((module) => ({ default: module.SupportCenter })));
+const UserPanel = lazy(() => import('./components/UserPanel').then((module) => ({ default: module.UserPanel })));
 import assistantBadgeArt from './assets/images/assistant_badge_art_1795913188618.jpg';
 import heroServicesBanner from './assets/images/hero_bd_services_banner_1795913188519.jpg';
 import { api, restoreAuthSession, setAuthSessionTokens } from './lib/api';
@@ -1101,6 +1102,7 @@ function MarketplaceApp() {
                   </div>
                 </div>
               ) : viewMode === 'map' ? (
+                <Suspense fallback={<div className="rounded-xl border border-[#235643] bg-[#0B2119] p-6 text-center text-sm text-[#9CC0B1]">ম্যাপ লোড হচ্ছে…</div>}>
                 <ServiceMapView
                   providers={providers}
                   categories={categories}
@@ -1117,6 +1119,7 @@ function MarketplaceApp() {
                   userCoords={userCoords}
                   focusProviderId={mapFocusProviderId}
                 />
+                </Suspense>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {providers.map((p) => (
@@ -1136,6 +1139,7 @@ function MarketplaceApp() {
         )}
 
         {activeTab === 'bookings' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#9CC0B1]">বুকিং লোড হচ্ছে…</div>}>
           <BookingWorkspace
             currentUser={currentUser}
             bookings={bookings}
@@ -1145,9 +1149,11 @@ function MarketplaceApp() {
             }}
             onOpenAuth={() => openAuth('login')}
           />
+          </Suspense>
         )}
 
         {activeTab === 'user_panel' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#9CC0B1]">প্রোফাইল লোড হচ্ছে…</div>}>
           <UserPanel
             currentUser={currentUser}
             myProviderProfile={myProviderProfile}
@@ -1163,11 +1169,13 @@ function MarketplaceApp() {
             onSelectProvider={(p) => setSelectedProvider(p)}
             onOpenAuth={(mode) => openAuth(mode || 'login')}
           />
+          </Suspense>
         )}
 
-        {activeTab === 'support' && <SupportCenter currentUser={currentUser} siteConfig={siteConfig} />}
+        {activeTab === 'support' && <Suspense fallback={<div className="p-6 text-center text-sm text-[#9CC0B1]">সহায়তা কেন্দ্র লোড হচ্ছে…</div>}><SupportCenter currentUser={currentUser} siteConfig={siteConfig} /></Suspense>}
 
         {activeTab === 'admin' && (
+          <Suspense fallback={<div className="p-6 text-center text-sm text-[#9CC0B1]">Admin Control Panel লোড হচ্ছে…</div>}>
           <AdminDashboard
             currentUser={currentUser}
             categories={categories}
@@ -1179,6 +1187,7 @@ function MarketplaceApp() {
             }}
             onNoticesUpdated={loadNotices}
           />
+          </Suspense>
         )}
       </main>
 

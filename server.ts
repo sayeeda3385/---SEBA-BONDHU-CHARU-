@@ -1751,6 +1751,25 @@ export function createApp() {
       if (history !== undefined && (!Array.isArray(history) || history.length > 6)) {
         return res.status(400).json({ error: 'Conversation history is too long.' });
       }
+
+      // Password recovery guidance must remain available even if the database
+      // or Gemini provider is temporarily unavailable. This route returns only
+      // public instructions and never processes credentials, codes or reset tokens.
+      if (/password|পাসওয়ার্ড|পাসওয়ার্ড|recovery code|রিকভারি কোড|account recovery|অ্যাকাউন্ট পুনরুদ্ধার|লগইন করতে পারছি না|রিকভার|রিকভারি|ভুলে গেছি/i.test(message)) {
+        const isBangla = /[\\u0980-\\u09FF]/.test(message);
+        return res.json({
+          reply: isBangla
+            ? 'পাসওয়ার্ড রিকভার করতে লগইন স্ক্রিনে “পাসওয়ার্ড ভুলে গেছেন?/রিকভারি” নির্বাচন করুন। (১) আগে থেকে সংরক্ষণ করা Recovery Code থাকলে সেটি দিয়ে নতুন পাসওয়ার্ড তৈরি করুন। (২) Recovery Code না থাকলে Creator/Admin সহায়তার অনুরোধ পাঠান এবং অনুরোধের অবস্থা অনুসরণ করুন। SMS/Email/ফোন OTP ব্যবহার করা হয় না। Recovery Code, পাসওয়ার্ড, reset link/token বা পরিচয়পত্রের ছবি AI চ্যাটে দেবেন না। AI সহকারী পরিচয় যাচাই বা পাসওয়ার্ড পরিবর্তন করতে পারে না।'
+            : 'To recover your password, choose “Forgot password/Recovery” on the login screen. (1) If you saved a Recovery Code, use it to set a new password. (2) If you do not have a code, submit a Creator/Admin assistance request and track its status. SMS, email and phone OTP are not used. Never share a recovery code, password, reset link/token or identity document in AI chat. The assistant cannot verify identity or change your password.',
+          matchedProviders: [],
+          matchedCategoryIds: [],
+          matchedLocationLabel: null,
+          escalateToSupport: true,
+          clarifyingQuestions: [],
+          detectedServiceMode: 'all',
+        });
+      }
+
       const result = await runGroundedAiAssistant({ message: message.trim(), history });
       res.json(result);
     } catch (err: unknown) {

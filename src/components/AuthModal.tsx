@@ -27,6 +27,9 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
   const [addressLocation, setAddressLocation] = useState<LocationSearchResult | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [recoveryReason, setRecoveryReason] = useState('');
+  const [recoveryMethod, setRecoveryMethod] = useState<'code' | 'admin'>('code');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
   const [creatorStatus, setCreatorStatus] = useState<{
     canClaimInitialCreator: boolean;
     requiresSetupCode: boolean;
@@ -157,6 +160,26 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       setInfoMsg(res.message);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'রিকভারি অনুরোধ ব্যর্থ হয়েছে।');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRecoveryByCode(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setInfoMsg('');
+    setLoading(true);
+    try {
+      const res = await api.resetPasswordWithRecoveryCode({
+        phone, code: recoveryCode, newPassword: recoveryNewPassword,
+      });
+      setInfoMsg(res.message);
+      setRecoveryCode('');
+      setRecoveryNewPassword('');
+      setMode('login');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Recovery Code দিয়ে পাসওয়ার্ড পরিবর্তন করা যায়নি।');
     } finally {
       setLoading(false);
     }
@@ -594,49 +617,34 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
         )}
 
         {mode === 'recovery' && (
-          <form onSubmit={handleRecovery} className="space-y-4">
-            <div className="p-3 bg-[#0D261D] border border-[#1E4A3A] rounded-xl text-xs text-[#BBD6CB] flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#6EE7B7] shrink-0 mt-0.5" />
-              <span>
-                নিরাপত্তার জন্য আমরা কোনো SMS/Email OTP ব্যবহার করি না। পাসওয়ার্ড রিসেটের জন্য নিচে মোবাইল নম্বর ও কারণ জমা দিন — অ্যাডমিন যাচাই করে অস্থায়ী পাসওয়ার্ড প্রদান করবেন।
-              </span>
+          <div className="space-y-4">
+            <div className="p-3 bg-[#0D261D] border border-[#1E4A3A] rounded-xl text-xs text-[#BBD6CB]">
+              নিরাপত্তার জন্য কোনো SMS/Email OTP ব্যবহার করা হয় না। আপনার Recovery Code অথবা Creator/Admin সহায়তা ব্যবহার করুন।
             </div>
-            <div>
-              <label htmlFor="rec-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                নিবন্ধিত মোবাইল নম্বর
-              </label>
-              <input
-                id="rec-phone"
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="017XXXXXXXX"
-                className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setRecoveryMethod('code'); setError(''); setInfoMsg(''); }} className={`py-2 rounded-lg text-xs font-bold border ${recoveryMethod === 'code' ? 'bg-emerald-800 border-emerald-400 text-white' : 'border-[#235643] text-[#9CC0B1]'}`}>Recovery Code আছে</button>
+              <button type="button" onClick={() => { setRecoveryMethod('admin'); setError(''); setInfoMsg(''); }} className={`py-2 rounded-lg text-xs font-bold border ${recoveryMethod === 'admin' ? 'bg-emerald-800 border-emerald-400 text-white' : 'border-[#235643] text-[#9CC0B1]'}`}>সহায়তা প্রয়োজন</button>
             </div>
-            <div>
-              <label htmlFor="rec-reason" className="block text-xs font-semibold text-[#C7DFD4] mb-1">
-                পরিচয় যাচাই তথ্য / মন্তব্য
-              </label>
-              <textarea
-                id="rec-reason"
-                rows={3}
-                value={recoveryReason}
-                onChange={(e) => setRecoveryReason(e.target.value)}
-                placeholder="আপনার নাম ও সর্বশেষ বুকিং বা এলাকার তথ্য লিখুন"
-                className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 text-sm font-bold text-[#05241B] bg-[#7DE0C1] hover:bg-[#95ECD0] rounded-xl transition-colors flex items-center justify-center gap-2"
-            >
-              <KeyRound className="w-4 h-4" />
-              <span>অ্যাডমিন রিকভারি অনুরোধ পাঠান</span>
-            </button>
-          </form>
+            {recoveryMethod === 'code' ? (
+              <form onSubmit={handleRecoveryByCode} className="space-y-3">
+                <label className="block text-xs font-semibold text-[#C7DFD4]">নিবন্ধিত মোবাইল নম্বর</label>
+                <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="017XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <label className="block text-xs font-semibold text-[#C7DFD4]">Recovery Code</label>
+                <input required autoComplete="off" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-..." className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4] font-mono" />
+                <label className="block text-xs font-semibold text-[#C7DFD4]">নতুন পাসওয়ার্ড (কমপক্ষে ১০ অক্ষর)</label>
+                <input type="password" required minLength={10} autoComplete="new-password" value={recoveryNewPassword} onChange={(e) => setRecoveryNewPassword(e.target.value)} className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <button type="submit" disabled={loading} className="w-full py-2.5 text-sm font-bold text-[#05241B] bg-[#7DE0C1] rounded-xl">{loading ? 'যাচাই হচ্ছে…' : 'Recovery Code দিয়ে পাসওয়ার্ড পরিবর্তন'}</button>
+              </form>
+            ) : (
+              <form onSubmit={handleRecovery} className="space-y-3">
+                <label htmlFor="rec-phone" className="block text-xs font-semibold text-[#C7DFD4]">নিবন্ধিত মোবাইল নম্বর</label>
+                <input id="rec-phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="017XXXXXXXX" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <label htmlFor="rec-reason" className="block text-xs font-semibold text-[#C7DFD4]">সহায়তার কারণ (গোপন তথ্য লিখবেন না)</label>
+                <textarea id="rec-reason" rows={3} value={recoveryReason} onChange={(e) => setRecoveryReason(e.target.value)} placeholder="আপনার পরিচয় যাচাইয়ের জন্য সহায়ক সাধারণ তথ্য লিখুন" className="w-full px-3.5 py-2 text-sm bg-[#0D261D] border border-[#235643] rounded-xl text-[#F1F7F4]" />
+                <button type="submit" disabled={loading} className="w-full py-2.5 text-sm font-bold text-[#05241B] bg-[#7DE0C1] rounded-xl">Creator/Admin সহায়তার অনুরোধ পাঠান</button>
+              </form>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -60,6 +60,7 @@ export type AdminSection =
   | 'complaints'
   | 'audit'
   | 'publish'
+  | 'password-recovery'
   | 'private-notes';
 
 interface AdminDashboardProps {
@@ -926,6 +927,7 @@ export function AdminDashboard({
     ['reviews', 'রিভিউ মডারেশন', 'গ্রাহকের রেটিং ও মতামত', '☆'],
     ['locations', 'লোকেশন ব্যবস্থাপনা', 'বিভাগ থেকে গ্রাম পর্যন্ত লোকেশন', '⌖'],
     ['users', 'ইউজার ও অ্যাডমিন', 'অ্যাকাউন্ট, ভূমিকা ও অনুমতি', '♧'],
+    ...(currentUser.role === 'super_admin' ? [['password-recovery', `পাসওয়ার্ড রিকভারি ইনবক্স (${resetReqs.filter((r) => r.status === 'pending').length})`, 'পাসওয়ার্ড সহায়তার অনুরোধ দেখুন', '🔑'] as const] : []),
     ['complaints', 'অভিযোগ নিষ্পত্তি', 'অভিযোগ ও বিরোধ পর্যালোচনা', '⚑'],
     ['audit', 'অডিট লগ', 'সিস্টেমের কার্যক্রমের ইতিহাস', '≡'],
     ['publish', 'পাবলিশ ও শেয়ার', 'প্রিভিউ ও প্রকাশনার তথ্য', '↗'],
@@ -1059,6 +1061,41 @@ export function AdminDashboard({
       )}
 
       {section === 'analytics' && <AdminAnalyticsSection />}
+
+      {section === 'password-recovery' && currentUser.role === 'super_admin' && (
+        <section className="rounded-2xl border border-emerald-700/50 bg-[#0D261D] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">পাসওয়ার্ড রিকভারি ইনবক্স</h3>
+              <p className="mt-1 text-xs text-[#BBD6CB]">OTP ছাড়া পাসওয়ার্ড সহায়তার অনুরোধ এখানে দেখুন। এই ইনবক্সে পাসওয়ার্ড বা Recovery Code প্রকাশ করা হয় না।</p>
+            </div>
+            <button type="button" onClick={() => void loadAdminData()} className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs font-bold text-emerald-100">রিফ্রেশ করুন</button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">মোট অনুরোধ</div><div className="text-xl font-bold text-white">{resetReqs.length}</div></div>
+            <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">অপেক্ষমাণ</div><div className="text-xl font-bold text-amber-300">{resetReqs.filter((r) => r.status === 'pending').length}</div></div>
+            <div className="rounded-xl bg-[#081D16] p-3 col-span-2 sm:col-span-1"><div className="text-[11px] text-[#9CC0B1]">সম্পন্ন</div><div className="text-xl font-bold text-emerald-300">{resetReqs.filter((r) => r.status === 'completed').length}</div></div>
+          </div>
+          {resetReqs.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#39765D] p-6 text-center text-sm text-[#BBD6CB]">এখনো কোনো পাসওয়ার্ড রিকভারি অনুরোধ পাওয়া যায়নি।</div>
+          ) : (
+            <div className="space-y-3">
+              {[...resetReqs].sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()).map((r) => (
+                <article key={r.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-sm text-white">{r.fullName}</div>
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${r.status === 'pending' ? 'bg-amber-900/60 text-amber-200' : r.status === 'completed' ? 'bg-emerald-900/60 text-emerald-200' : r.status === 'rejected' ? 'bg-rose-900/60 text-rose-200' : 'bg-sky-900/60 text-sky-200'}`}>{r.status === 'pending' ? 'অপেক্ষমাণ' : r.status === 'completed' ? 'সম্পন্ন' : r.status === 'rejected' ? 'প্রত্যাখ্যাত' : 'অনুমোদিত'}</span>
+                  </div>
+                  <div className="text-xs text-[#BBD6CB]">মোবাইল: {r.phoneNormalized.slice(0, 4)}••••{r.phoneNormalized.slice(-2)} · User ID: {r.userId}</div>
+                  <div className="text-xs text-[#BBD6CB]">কারণ: {r.reason || 'কারণ উল্লেখ করা হয়নি'}</div>
+                  <div className="text-[11px] text-[#82A998]">Request ID: {r.id} · {new Date(r.createdAt).toLocaleString('bn-BD')}</div>
+                </article>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-amber-200">নিরাপত্তা: এটি অনুরোধ দেখার ইনবক্স; পরিচয় যাচাই ও অনুমোদনের পূর্ণ workflow আলাদা। কোনো OTP, অস্থায়ী পাসওয়ার্ড বা Recovery Code এখানে দেখানো হবে না।</p>
+        </section>
+      )}
 
       {section === 'private-notes' && currentUser.role === 'super_admin' && <PrivateNotesWorkspace />}
 

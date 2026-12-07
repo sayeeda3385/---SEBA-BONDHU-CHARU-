@@ -106,6 +106,7 @@ function MarketplaceApp() {
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
   const [mapFocusProviderId, setMapFocusProviderId] = useState<string | null>(null);
+  const providerSearchRequestId = useRef(0);
   const tabHistory = useRef<AppTab[]>(['discover']);
   const tabHistoryIndex = useRef(0);
   const skipNextTabHistory = useRef(false);
@@ -298,6 +299,7 @@ function MarketplaceApp() {
   }
 
   async function loadProviders() {
+    const requestId = ++providerSearchRequestId.current;
     setLoadingProviders(true);
     try {
       const selectedPoint = selectedLocation?.location ?? discoveryAreaLocation?.location ?? discoveryPoliceStation?.location;
@@ -313,7 +315,10 @@ function MarketplaceApp() {
       // Do not fetch every provider nationwide when no location or explicit search exists.
       // Customers see local results first; a location/name search can still discover other areas.
       if (referenceLat === undefined && referenceLng === undefined && !selectedPoint?.id && !searchQuery.trim()) {
-        setProviders([]);
+        if (requestId === providerSearchRequestId.current) {
+          setProviders([]);
+          setLoadingProviders(false);
+        }
         return;
       }
       const res = await api.searchProviders({
@@ -331,11 +336,11 @@ function MarketplaceApp() {
         lat: referenceLat,
         lng: referenceLng,
       });
-      setProviders(res.items);
+      if (requestId === providerSearchRequestId.current) setProviders(res.items);
     } catch {
-      setProviders([]);
+      if (requestId === providerSearchRequestId.current) setProviders([]);
     } finally {
-      setLoadingProviders(false);
+      if (requestId === providerSearchRequestId.current) setLoadingProviders(false);
     }
   }
 

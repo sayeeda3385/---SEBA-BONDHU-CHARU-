@@ -980,7 +980,9 @@ export function createApp() {
       providers: publicDirectory.filter((p) => p.entityKind === 'worker').length,
       shops: publicDirectory.filter((p) => p.entityKind === 'shop').length,
     };
-    res.json({ items: results, totals });
+    const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 30));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    res.json({ items: results.slice(offset, offset + limit), totals, hasMore: offset + limit < results.length, nextOffset: offset + limit, matchingCount: results.length });
   });
 
   app.get('/api/shops/nearby', (req, res) => {

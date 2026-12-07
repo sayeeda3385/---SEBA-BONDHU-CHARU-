@@ -2814,9 +2814,12 @@ export function createApp() {
     const cleanBranches = [];
     for (const branch of branches) {
       const location = db.locations.find(item=>item.id===branch?.locationId && item.status==='active');
-      const lat = Number(branch?.lat); const lng = Number(branch?.lng);
-      if (!branch || typeof branch.id!=='string' || typeof branch.name!=='string' || branch.name.trim().length<2 || typeof branch.address!=='string' || branch.address.trim().length<5 || !location || !Number.isFinite(lat) || !Number.isFinite(lng) || lat<20.5 || lat>26.8 || lng<88 || lng>93 || lat===0 || lng===0) return res.status(400).json({ error:'প্রতিটি শাখার নাম, ঠিকানা, সক্রিয় লোকেশন এবং বৈধ বাংলাদেশ স্থানাঙ্ক প্রয়োজন।' });
-      cleanBranches.push({ id:branch.id.slice(0,80), name:branch.name.trim().slice(0,120), address:branch.address.trim().slice(0,500), locationId:location.id, openingHours:String(branch.openingHours||'').slice(0,160), lat, lng });
+      const lat = branch?.lat === null || branch?.lat === undefined || branch?.lat === '' ? null : Number(branch.lat);
+      const lng = branch?.lng === null || branch?.lng === undefined || branch?.lng === '' ? null : Number(branch.lng);
+      const hasLat = lat !== null; const hasLng = lng !== null;
+      const validCoordinates = hasLat && hasLng && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20.5 && lat <= 26.8 && lng >= 88 && lng <= 93;
+      if (!branch || typeof branch.id!=='string' || typeof branch.name!=='string' || branch.name.trim().length<2 || typeof branch.address!=='string' || branch.address.trim().length<5 || !location || hasLat !== hasLng || (hasLat && !validCoordinates)) return res.status(400).json({ error:'প্রতিটি শাখার নাম, ঠিকানা ও সক্রিয় লোকেশন প্রয়োজন। GPS থাকলে বৈধ বাংলাদেশ স্থানাঙ্ক দিন; GPS না থাকলে স্থানাঙ্ক খালি রাখা যাবে।' });
+      cleanBranches.push({ id:branch.id.slice(0,80), name:branch.name.trim().slice(0,120), address:branch.address.trim().slice(0,500), locationId:location.id, openingHours:String(branch.openingHours||'').slice(0,160), lat:validCoordinates ? lat : null, lng:validCoordinates ? lng : null });
     }
     provider.branches = cleanBranches;
     if (Array.isArray(staffNames)) provider.staffNames = [...new Set(staffNames.filter((name:unknown)=>typeof name==='string').map((name:string)=>name.trim()).filter(Boolean).map((name:string)=>name.slice(0,120)))].slice(0,100);

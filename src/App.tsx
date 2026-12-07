@@ -178,16 +178,36 @@ function MarketplaceApp() {
         limit: 30,
         offset,
       });
-      // Server already calculates straight-line distance and sorts nearby profiles.
-      // Do not block first paint on sequential road-routing requests.
+      // Render provider cards immediately; road routing runs asynchronously after first paint.
+      // Never label straight-line distance as road distance.
+      const routeable = userCoords
+        ? res.items.filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng)) &&
+            !(Number(item.lat) === 0 && Number(item.lng) === 0) &&
+            Number(item.lat) >= -90 && Number(item.lat) <= 90 &&
+            Number(item.lng) >= -180 && Number(item.lng) <= 180)
+        : [];
       if (requestId === providerSearchRequest.current) {
-        setProviders((current) => append ? [...current, ...res.items] : res.items);
+        const visibleItems = res.items.map((item) => ({ ...item, distanceKm: null }));
+        setProviders((current) => append ? [...current, ...visibleItems] : visibleItems);
         setDirectoryTotals(res.totals || { providers: 0, shops: 0 });
         setProviderHasMore(Boolean(res.hasMore));
         setProviderNextOffset(res.nextOffset ?? offset + res.items.length);
         if (selectedMapProviderId && !res.items.some((item) => item.id === selectedMapProviderId) && !append) {
           setSelectedMapProviderId('');
         }
+      }
+      if (userCoords && routeable.length > 0) {
+        void api.getRoadDistances(userCoords, routeable.map((item) => ({
+          lat: Number(item.lat), lng: Number(item.lng),
+        }))).then(({ distancesKm }) => {
+          if (requestId !== providerSearchRequest.current) return;
+          const roadById = new Map(routeable.map((item, index) => [item.id, distancesKm[index] ?? null]));
+          setProviders((current) => current.map((item) =>
+            roadById.has(item.id) ? { ...item, distanceKm: roadById.get(item.id) ?? null } : item
+          ));
+        }).catch(() => {
+          // Keep the explicit "road distance unavailable" state; never substitute straight-line distance.
+        });
       }
     } catch {
       if (requestId === providerSearchRequest.current && !append) setProviders([]);

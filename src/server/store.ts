@@ -387,9 +387,23 @@ export async function initializePersistentStore(): Promise<void> {
     // databases because they never create provider profiles, accounts, or public map listings.
     if (!Array.isArray(cachedState.providerCandidates)) cachedState.providerCandidates = [];
     const knownCandidateIds = new Set(cachedState.providerCandidates.map((candidate) => candidate.id));
+    const isSeedBangladeshMobile = (value: unknown): value is string => {
+      if (typeof value !== 'string') return false;
+      const digits = value.replace(/\D/g, '');
+      return /^(?:01[3-9]\d{8}|8801[3-9]\d{8})$/.test(digits);
+    };
+    const providerMobileForCandidate = (candidate: ProviderCandidate): string | undefined => {
+      const linked = candidate.publishedProviderId
+        ? cachedState.providers.find((provider) => provider.id === candidate.publishedProviderId)
+        : undefined;
+      return [candidate.phone, linked?.phoneNormalized, linked?.altPhone, ...(linked?.phoneNumbers || [])]
+        .find(isSeedBangladeshMobile);
+    };
     for (const candidate of UTTARA_PROVIDER_CANDIDATES) {
       if (!knownCandidateIds.has(candidate.id)) {
-        cachedState.providerCandidates.push(structuredClone(candidate));
+        const mobile = providerMobileForCandidate(candidate);
+        if (!mobile) continue;
+        cachedState.providerCandidates.push({ ...structuredClone(candidate), phone: mobile });
         discoveryMigrationChanged = true;
       }
     }
@@ -614,7 +628,14 @@ export async function initializePersistentStore(): Promise<void> {
     ];
     const existingDirectoryIds = new Set(cachedState.providers.map((provider) => provider.id));
     const existingDirectoryPhones = new Set(cachedState.providers.flatMap((provider) => provider.phoneNumbers || []).filter(Boolean));
+    const hasDirectoryMobile = (provider: ProviderProfile) =>
+      [provider.phoneNormalized, provider.altPhone, ...(provider.phoneNumbers || [])].some((value) => {
+        if (typeof value !== 'string') return false;
+        const digits = value.replace(/\D/g, '');
+        return /^(?:01[3-9]\d{8}|8801[3-9]\d{8})$/.test(digits);
+      });
     const newDirectoryEntries = researchedDirectoryEntries.filter((provider) =>
+      hasDirectoryMobile(provider) &&
       !existingDirectoryIds.has(provider.id) &&
       !(provider.phoneNumbers || []).some((phone) => existingDirectoryPhones.has(phone))
     );
@@ -774,7 +795,7 @@ export async function initializePersistentStore(): Promise<void> {
     const cleanupMigrationId = 'aud-preview-category-mobile-cleanup-20261208';
     const state = cachedState;
     if (!state) throw new Error('Preview cleanup cannot run before the persistent state is loaded.');
-    if (isTargetPreviewService && !state.auditLogs.some((entry) => entry.id === cleanupMigrationId)) {
+    if (isTargetPreviewService) {
       const categoryRedirects: Record<string, string> = {
         'cat-pharmacy-ac4a': 'cat-pharmacy',
         'cat-isp-2026': 'cat-internet',
@@ -865,12 +886,16 @@ export async function initializePersistentStore(): Promise<void> {
         }
       }
       let archivedCategoryCount = 0;
+      let categoryParentUpdates = 0;
       for (const category of state.categories) {
-        if (categoryRedirects[category.id]) {
+        if (categoryRedirects[category.id] && category.status !== 'archived') {
           category.status = 'archived';
           archivedCategoryCount += 1;
         }
-        if (category.parentId && categoryRedirects[category.parentId]) category.parentId = categoryRedirects[category.parentId];
+        if (category.parentId && categoryRedirects[category.parentId]) {
+          category.parentId = categoryRedirects[category.parentId];
+          categoryParentUpdates += 1;
+        }
       }
 
       const removedProviderIds = new Set(providersWithoutMobileIds);
@@ -880,30 +905,46 @@ export async function initializePersistentStore(): Promise<void> {
         }
       }
 
-      // Persist a full rollback point before changing any Preview records.
-      await flushPersistentStore();
-      await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
-        SELECT state, revision, 'pre-preview-category-mobile-cleanup-2026-12-08'
-        FROM public.app_state WHERE id = 1`;
+      const hasCleanupChanges =
+        removedProviderIds.size > 0 ||
+        removedCandidateIds.size > 0 ||
+        candidatePhoneBackfills > 0 ||
+        providerCategoryUpdates > 0 ||
+        candidateCategoryUpdates > 0 ||
+        serviceCategoryUpdates > 0 ||
+        archivedCategoryCount > 0 ||
+        categoryParentUpdates > 0;
+      if (hasCleanupChanges) {
+        // Persist a full rollback point before changing any Preview records.
+        await flushPersistentStore();
+        await sql`INSERT INTO public.app_state_backups (state, revision, backup_reason)
+          SELECT state, revision, 'pre-preview-category-mobile-cleanup-2026-12-08'
+          FROM public.app_state WHERE id = 1`;
 
-      state.providers = state.providers.filter((provider) => !removedProviderIds.has(provider.id));
-      state.providerCandidates = retainedCandidates;
-      if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
-      state.auditLogs.unshift({
-        id: cleanupMigrationId,
-        timestamp: new Date().toISOString(),
-        actorId: 'system',
-        actorName: 'System Migration',
-        actorRole: 'super_admin',
-        action: 'PREVIEW_CATEGORY_AND_MOBILE_DATA_CLEANUP',
-        entity: 'database',
-        entityId: 'preview',
-        summary: `Archived ${archivedCategoryCount} duplicate categories; remapped ${providerCategoryUpdates} provider and ${candidateCategoryUpdates} candidate category assignments; removed ${removedProviderIds.size} provider and ${removedCandidateIds.size} candidate records without a Bangladesh mobile number; backfilled ${candidatePhoneBackfills} linked candidate contact(s).`,
-      });
-      state.auditLogs = state.auditLogs.slice(0, 500);
-      persistDb();
-      await flushPersistentStore();
-      console.log(`Preview category/mobile cleanup complete: archived ${archivedCategoryCount} categories, removed ${removedProviderIds.size} providers and ${removedCandidateIds.size} candidates, backfilled ${candidatePhoneBackfills} candidate phones.`);
+        state.providers = state.providers.filter((provider) => !removedProviderIds.has(provider.id));
+        state.providerCandidates = retainedCandidates;
+        if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
+        const auditId = state.auditLogs.some((entry) => entry.id === cleanupMigrationId)
+          ? `${cleanupMigrationId}-${Date.now()}`
+          : cleanupMigrationId;
+        state.auditLogs.unshift({
+          id: auditId,
+          timestamp: new Date().toISOString(),
+          actorId: 'system',
+          actorName: 'System Migration',
+          actorRole: 'super_admin',
+          action: 'PREVIEW_CATEGORY_AND_MOBILE_DATA_CLEANUP',
+          entity: 'database',
+          entityId: 'preview',
+          summary: `Archived ${archivedCategoryCount} duplicate categories; remapped ${providerCategoryUpdates} provider and ${candidateCategoryUpdates} candidate category assignments; removed ${removedProviderIds.size} provider and ${removedCandidateIds.size} candidate records without a Bangladesh mobile number; backfilled ${candidatePhoneBackfills} linked candidate contact(s).`,
+        });
+        state.auditLogs = state.auditLogs.slice(0, 500);
+        persistDb();
+        await flushPersistentStore();
+        console.log(`Preview category/mobile cleanup complete: archived ${archivedCategoryCount} categories, removed ${removedProviderIds.size} providers and ${removedCandidateIds.size} candidates, backfilled ${candidatePhoneBackfills} candidate phones.`);
+      } else {
+        console.log('Preview category/mobile cleanup verified: no further changes required.');
+      }
     } else if (!isTargetPreviewService) {
       console.log('Preview-only category/mobile cleanup skipped outside the SEBA Preview service.');
     }

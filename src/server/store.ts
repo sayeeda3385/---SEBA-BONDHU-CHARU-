@@ -466,7 +466,7 @@ export async function initializePersistentStore(): Promise<void> {
     // Repair the one legacy provider category ID that predates the dynamic
     // Category Builder. Resolve the replacement by its stable slug, back up
     // the full state first, and keep this migration safe to run on every start.
-    const laundryShopCategory = cachedState.categories.find((category) => category.slug === 'laundry-shop');
+    const laundryShopCategory = cachedState.categories.find((category) => category.slug === 'laundry-dry-cleaning' && category.status === 'active');
     if (laundryShopCategory && Array.isArray(cachedState.providers)) {
       const categoryRepair = remapLegacyProviderCategoryIds(
         cachedState.providers,
@@ -801,6 +801,7 @@ export async function initializePersistentStore(): Promise<void> {
         'cat-isp-2026': 'cat-internet',
         'cat-resturent-8fec': 'cat-food',
         'cat-laundry-shop-19da': 'cat-laundry',
+        'cat-laundry-shop': 'cat-laundry',
         'cat-taolors-b243': 'cat-tailoring',
         // This legacy ID was incorrectly named Pet Service but its saved label is Hospital.
         'cat-pet-service-4a83': 'cat-healthcare',

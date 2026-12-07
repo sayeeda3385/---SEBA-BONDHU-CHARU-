@@ -358,6 +358,24 @@ export function createProviderMapCoordinateResolver(locations: BangladeshLocatio
     location.lng >= 88 && location.lng <= 93 &&
     location.lat !== 0 && location.lng !== 0
   );
+  // Index each active village by its normalized Bangla/English name and aliases.
+  // Nearby search resolves many providers per request; scanning every village for
+  // every provider made this an O(providers × villages) hot path.
+  const villageLocationsByName = new Map<string, BangladeshLocation[]>();
+  let maxVillageNameWords = 1;
+  for (const location of villageLocations) {
+    const names = new Set(
+      [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)]
+        .map(normalizeSearchText)
+        .filter(Boolean)
+    );
+    for (const name of names) {
+      const matches = villageLocationsByName.get(name) || [];
+      matches.push(location);
+      villageLocationsByName.set(name, matches);
+      maxVillageNameWords = Math.max(maxVillageNameWords, name.split(' ').length);
+    }
+  }
   const isValid = (lat: number | null | undefined, lng: number | null | undefined) =>
     typeof lat === 'number' && typeof lng === 'number' &&
     Number.isFinite(lat) && Number.isFinite(lng) &&
@@ -384,17 +402,28 @@ export function createProviderMapCoordinateResolver(locations: BangladeshLocatio
       .map((value) => normalizeSearchText(value || ''))
       .filter(Boolean);
     const addressText = normalizeSearchText(provider.addressBn || '');
-    const matchingVillageLocations = villageLocations.filter((location) => {
-      const names = [location.nameBn, location.nameEn, ...normalizeLocationAliases(location.aliases)]
-        .map(normalizeSearchText).filter(Boolean);
-      const nameMatch = explicitVillageNames.length
-        ? explicitVillageNames.some((value) => names.includes(value))
-        : names.some((name) => (` ${addressText} `).includes(` ${name} `));
-      if (!nameMatch) return false;
+    const candidateVillageLocations = new Set< BangladeshLocation >();
+    if (explicitVillageNames.length) {
+      for (const name of explicitVillageNames) {
+        for (const location of villageLocationsByName.get(name) || []) candidateVillageLocations.add(location);
+      }
+    } else if (addressText) {
+      // Match the previous whole-name-in-address rule by looking up address n-grams.
+      // This keeps multi-word village names and aliases exact without rescanning all villages.
+      const addressWords = addressText.split(' ').filter(Boolean);
+      const maxWords = Math.min(maxVillageNameWords, addressWords.length);
+      for (let wordCount = 1; wordCount <= maxWords; wordCount++) {
+        for (let start = 0; start + wordCount <= addressWords.length; start++) {
+          const phrase = addressWords.slice(start, start + wordCount).join(' ');
+          for (const location of villageLocationsByName.get(phrase) || []) candidateVillageLocations.add(location);
+        }
+      }
+    }
+    const expectedParentIds = [provider.wardId, provider.unionOrAreaId].filter(Boolean);
+    const matchingVillageLocations = [...candidateVillageLocations].filter((location) => {
       if (provider.districtId && location.districtId && location.districtId !== provider.districtId) return false;
       if (provider.upazilaId && location.upazilaId && location.upazilaId !== provider.upazilaId) return false;
       if (provider.divisionId && location.divisionId && location.divisionId !== provider.divisionId) return false;
-      const expectedParentIds = [provider.wardId, provider.unionOrAreaId].filter(Boolean);
       if (expectedParentIds.length && location.parentId && !expectedParentIds.includes(location.parentId)) return false;
       return true;
     });

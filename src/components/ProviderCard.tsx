@@ -138,7 +138,7 @@ export function ProviderCard({
       <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#183F30]">
         <div>
           <div className="text-sm font-bold text-[#F1F7F4] font-mono-tabular">
-            ৳{provider.baseRate} থেকে শুরু
+            {provider.baseRate > 0 ? `৳${provider.baseRate} থেকে শুরু` : 'মজুরি আলোচনা সাপেক্ষে'}
           </div>
           <div className="text-xs text-[#9CC0B1] flex items-center gap-1 mt-0.5 tabular-nums">
             {provider.reviewCount > 0 ? (

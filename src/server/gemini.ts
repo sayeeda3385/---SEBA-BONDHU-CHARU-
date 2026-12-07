@@ -360,12 +360,9 @@ export async function runGroundedAiAssistant(params: {
   if (!db.systemConfig.aiEnabled) {
     return { reply: 'এই মুহূর্তে AI সহকারী অ্যাডমিন দ্বারা সাময়িকভাবে বন্ধ রাখা হয়েছে। অনুগ্রহ করে সরাসরি সার্চ ব্যবহার করুন অথবা কাস্টমার কেয়ারে যোগাযোগ করুন।', matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: true, clarifyingQuestions: [], detectedServiceMode: 'all' };
   }
-  if (db.systemConfig.aiTokensUsedToday >= db.systemConfig.aiDailyBudgetTokens) {
-    return { reply: 'দৈনিক AI ব্যবহারের সীমা পূর্ণ হয়েছে। অনুগ্রহ করে সরাসরি ক্যাটাগরি ও লোকেশন ফিল্টার দিয়ে প্রোভাইডার খুঁজুন বা কাস্টমার কেয়ার টিকেট খুলুন।', matchedProviders: [], matchedCategoryIds: [], matchedLocationLabel: null, escalateToSupport: true, clarifyingQuestions: [], detectedServiceMode: 'all' };
-  }
-
   const language = inferLanguage(message);
-  const ai = getAiClient();
+  // Daily Gemini quota limits only the remote model; local answers and directory search remain available.
+  const ai = db.systemConfig.aiTokensUsedToday < db.systemConfig.aiDailyBudgetTokens ? getAiClient() : null;
   // Resolve identity and capability questions before knowledge retrieval.
   // Otherwise a generic keyword such as "নাম" can incorrectly match an unrelated
   // profile-editing FAQ and override the user's actual question.

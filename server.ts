@@ -714,39 +714,6 @@ export function createApp() {
     res.json({ ok: true, message: 'আপনার অনুরোধ গ্রহণ করা হলে যাচাইয়ের পর সহায়তা করা হবে। অ্যাকাউন্টের তথ্য প্রকাশ করা হবে না।' });
   });
 
-  app.post('/api/auth/password-reset/request', (req, res) => {
-    const { phone, reason } = req.body || {};
-    const phoneRes = normalizeBdPhone(String(phone || ''));
-    if (!phoneRes.valid || !phoneRes.normalized) {
-      return res.status(400).json({ error: phoneRes.error });
-    }
-    const db = getDb();
-    const user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
-    if (!user) {
-      // Do not leak account existence bluntly, still create safe guidance response
-      return res.json({
-        ok: true,
-        message: 'আপনার রিকভারি অনুরোধ নথিভুক্ত হয়েছে। যাচাইয়ের পর অ্যাডমিন আপনার সাথে যোগাযোগ করবেন।',
-      });
-    }
-    const resetReq: PasswordResetRequest = {
-      id: `pwr-${crypto.randomUUID().slice(0, 8)}`,
-      userId: user.id,
-      phoneNormalized: user.phoneNormalized,
-      fullName: user.fullName,
-      reason: String(reason || 'পাসওয়ার্ড ভুলে গেছেন — অ্যাডমিন যাচাইয়ের অনুরোধ').slice(0, 300),
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    db.passwordResetRequests.unshift(resetReq);
-    persistDb();
-    res.json({
-      ok: true,
-      requestId: resetReq.id,
-      message: 'অ্যাডমিন-সহায়তা পাসওয়ার্ড রিকভারি অনুরোধ জমা হয়েছে (OTP ছাড়া)।',
-    });
-  });
-
   app.post('/api/auth/password-reset/complete', requireAuth, (req: AuthedRequest, res) => {
     const { currentPassword, newPassword } = req.body || {};
     if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {

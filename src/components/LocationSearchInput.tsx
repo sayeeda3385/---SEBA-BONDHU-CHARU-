@@ -26,7 +26,7 @@ export function LocationSearchInput({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const searchTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const searchTimerRef = useRef<number | null>(null);
   const searchRequestRef = useRef(0);
 
   useEffect(() => {

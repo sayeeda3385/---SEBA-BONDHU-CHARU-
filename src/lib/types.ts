@@ -123,6 +123,7 @@ export interface ProviderProfile {
   submittedByUserId?: string;
   entityKind: 'worker' | 'shop';
   displayName: string;
+  profileImageUrl?: string;
   shopName?: string;
   shopType?: string;
   phoneNormalized: string;

@@ -393,7 +393,7 @@ export function AdminDashboard({
               ['analytics', 'অ্যানালিটিক্স'],
               ['notices', 'নোটিশ বোর্ড'],
               ['categories', 'ক্যাটাগরি বিল্ডার'],
-              ['providers', 'কর্মী ও দোকান'],
+              ['providers', `কর্মী ও দোকান · যাচাই অপেক্ষমাণ ${providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length}`],
               ['provider-candidates', 'নতুন প্রতিষ্ঠান/সেবাদাতা যাচাই'],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],

@@ -26,12 +26,19 @@ export function LocationSearchInput({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const searchRequestRef = useRef(0);
 
   useEffect(() => {
     if (selectedLocation) {
       setQuery(selectedLocation.displayBn);
     }
   }, [selectedLocation]);
+
+  useEffect(() => () => {
+    if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
+    searchRequestRef.current += 1;
+  }, []);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -43,20 +50,26 @@ export function LocationSearchInput({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  async function runSearch(text: string) {
+  function runSearch(text: string) {
+    if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
+    const requestId = ++searchRequestRef.current;
     setLoading(true);
-    try {
-      const res = await api.searchLocations(text, locationType, {
+
+    // Debounce rapid typing and ignore stale responses so mobile users do not
+    // queue a separate location search for every keystroke.
+    searchTimerRef.current = window.setTimeout(() => {
+      void api.searchLocations(text, locationType, {
         types: allowedTypes,
         districtId: parentLocation?.location.districtId || undefined,
         upazilaId: parentLocation?.location.upazilaId || (parentLocation?.location.type === 'upazila' ? parentLocation.location.id : undefined),
+      }).then((res) => {
+        if (requestId === searchRequestRef.current) setResults(res.results);
+      }).catch(() => {
+        if (requestId === searchRequestRef.current) setResults([]);
+      }).finally(() => {
+        if (requestId === searchRequestRef.current) setLoading(false);
       });
-      setResults(res.results);
-    } catch {
-      setResults([]);
-    } finally {
-      setLoading(false);
-    }
+    }, 250);
   }
 
   return (

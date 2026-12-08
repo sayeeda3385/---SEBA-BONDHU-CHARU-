@@ -1770,7 +1770,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     const db = getDb();
-    const pendingProviders = db.providers.filter((p) => p.verificationStatus === 'pending_review').length;
+    const pendingProviders = db.providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length;
     const activeBookings = db.bookings.filter(
       (b) => b.status !== 'completed' && b.status !== 'cancelled'
     ).length;

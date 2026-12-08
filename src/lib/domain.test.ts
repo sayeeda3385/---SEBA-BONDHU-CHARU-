@@ -7,6 +7,7 @@ import {
   calculateQuotationTotal,
   canTransitionBookingStatus,
   computeAdminAnalytics,
+  isProviderPendingReview,
   matchesServiceLocationFilter,
   normalizeBdPhone,
   remapLegacyProviderCategoryIds,
@@ -18,6 +19,13 @@ import {
 } from './domain';
 import { SEED_LOCATIONS } from '../server/seedData';
 import { createInitialDbForEnv } from '../server/store';
+
+test('community-submitted unverified profiles appear in the Admin review inbox until reviewed', () => {
+  assert.equal(isProviderPendingReview({ verificationStatus: 'pending_review', source: 'self_registered' } as any), true);
+  assert.equal(isProviderPendingReview({ verificationStatus: 'unverified', source: 'community_submitted' } as any), true);
+  assert.equal(isProviderPendingReview({ verificationStatus: 'unverified', source: 'admin_created' } as any), false);
+  assert.equal(isProviderPendingReview({ verificationStatus: 'verified', source: 'community_submitted' } as any), false);
+});
 
 test('normalizeBdPhone normalizes 01XXXXXXXXX, +8801XXXXXXXXX, and Bengali numerals without OTP', () => {
   const local = normalizeBdPhone('01711000001');

@@ -929,7 +929,13 @@ export function createApp() {
           refLat !== null && refLng !== null && hasDistanceCoordinates
             ? calculateDistanceKm(refLat, refLng, p.lat, p.lng)
             : null;
-        return { ...p, coordinateAccuracy, distanceKm };
+        const linkedUser = db.users.find((user) => user.id === p.userId);
+        return {
+          ...p,
+          profileImageUrl: p.profileImageUrl || linkedUser?.profileImageUrl || undefined,
+          coordinateAccuracy,
+          distanceKm,
+        };
       })
       .filter((p) => {
         if (radiusKm && refLat !== null && refLng !== null) return p.distanceKm !== null && p.distanceKm <= radiusKm;
@@ -1096,7 +1102,15 @@ export function createApp() {
     const reviews = allProviderReviews
       .filter((r) => r.moderationStatus === 'approved')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    res.json({ provider, reviews, ratingDistribution: stats.distribution });
+    const linkedUser = db.users.find((user) => user.id === provider.userId);
+    res.json({
+      provider: {
+        ...provider,
+        profileImageUrl: provider.profileImageUrl || linkedUser?.profileImageUrl || undefined,
+      },
+      reviews,
+      ratingDistribution: stats.distribution,
+    });
   });
 
   app.put('/api/providers/:id', requireAuth, (req: AuthedRequest, res) => {

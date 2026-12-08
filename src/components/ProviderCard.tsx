@@ -1,4 +1,4 @@
-import { Bookmark, CheckCircle2, Clock, Home, MapPin, Star, Store } from 'lucide-react';
+import { Bookmark, CheckCircle2, Clock, Home, MapPin, MessageCircle, Phone, Star, Store } from 'lucide-react';
 import type { ProviderProfile, ServiceCategory } from '../lib/types';
 
 interface ProviderCardProps {
@@ -8,6 +8,7 @@ interface ProviderCardProps {
   isSelected?: boolean;
   isSaved?: boolean;
   onToggleSave?: (providerId: string) => void;
+  canContact?: boolean;
 }
 
 export function ProviderCard({
@@ -17,6 +18,7 @@ export function ProviderCard({
   isSelected = false,
   isSaved = false,
   onToggleSave,
+  canContact = false,
 }: ProviderCardProps) {
   const catNames = categories
     .filter((c) => provider.categoryIds.includes(c.id))
@@ -30,6 +32,9 @@ export function ProviderCard({
       : provider.serviceMode === 'shop'
         ? 'দোকানে গিয়ে করাব'
         : 'বাসা ও দোকান উভয়ই';
+
+  const contactNumber = provider.phoneNormalized.replace(/[^\d+]/g, '');
+  const whatsappNumber = contactNumber.replace(/\D/g, '');
 
   const initials = provider.displayName
     .split(' ')
@@ -144,31 +149,55 @@ export function ProviderCard({
       </div>
 
       {/* Bottom Row: Price, Real Rating & Primary Action */}
-      <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#183F30]">
-        <div>
-          <div className="text-sm font-bold text-[#F1F7F4] font-mono-tabular">
-            ৳{provider.baseRate} থেকে শুরু
+      <div className="pt-3 border-t border-[#183F30] space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-[#F1F7F4] font-mono-tabular">
+              ৳{provider.baseRate} থেকে শুরু
+            </div>
+            <div className="text-xs text-[#9CC0B1] flex items-center gap-1 mt-0.5 tabular-nums">
+              {provider.reviewCount > 0 ? (
+                <>
+                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                  <span className="font-semibold text-[#F1F7F4]">{provider.ratingAvg}</span>
+                  <span>({provider.reviewCount} রিভিউ · {provider.completedJobs} কাজ)</span>
+                </>
+              ) : (
+                <span>নতুন প্রোভাইডার · এখনো রিভিউ নেই</span>
+              )}
+            </div>
           </div>
-          <div className="text-xs text-[#9CC0B1] flex items-center gap-1 mt-0.5 tabular-nums">
-            {provider.reviewCount > 0 ? (
+          <button
+            type="button"
+            onClick={() => onSelect(provider)}
+            className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors whitespace-nowrap shrink-0"
+          >
+            প্রোফাইল ও বুকিং
+          </button>
+        </div>
+        {contactNumber && (
+          <div className="grid grid-cols-2 gap-2">
+            {canContact ? (
               <>
-                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span className="font-semibold text-[#F1F7F4]">{provider.ratingAvg}</span>
-                <span>({provider.reviewCount} রিভিউ · {provider.completedJobs} কাজ)</span>
+                <a href={`tel:${contactNumber}`} aria-label={`${provider.displayName} কে কল করুন`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#14532D] hover:bg-[#166534] border border-[#22C55E]/40 px-3 py-2.5 text-xs font-semibold text-white transition-colors">
+                  <Phone className="w-4 h-4" /> কল করুন
+                </a>
+                <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`${provider.displayName} কে WhatsApp করুন`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#075E54] hover:bg-[#087F6E] border border-[#25D366]/40 px-3 py-2.5 text-xs font-semibold text-white transition-colors">
+                  <MessageCircle className="w-4 h-4" /> WhatsApp
+                </a>
               </>
             ) : (
-              <span>নতুন প্রোভাইডার · এখনো রিভিউ নেই</span>
+              <>
+                <button type="button" disabled title="বুকিং গ্রহণের পর যোগাযোগ চালু হবে" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#315447] bg-[#102B21] px-3 py-2.5 text-xs font-semibold text-[#8EAA9E] opacity-80 cursor-not-allowed">
+                  <Phone className="w-4 h-4" /> বুকিংয়ের পর কল
+                </button>
+                <button type="button" disabled title="বুকিং গ্রহণের পর যোগাযোগ চালু হবে" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#315447] bg-[#102B21] px-3 py-2.5 text-xs font-semibold text-[#8EAA9E] opacity-80 cursor-not-allowed">
+                  <MessageCircle className="w-4 h-4" /> বুকিংয়ের পর WhatsApp
+                </button>
+              </>
             )}
           </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onSelect(provider)}
-          className="px-4 py-2 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl transition-colors whitespace-nowrap shrink-0"
-        >
-          প্রোফাইল ও বুকিং
-        </button>
+        )}
       </div>
     </article>
   );

@@ -1704,3 +1704,33 @@ Google Play Store Publishing এই Development Scope-এর বাইরে থ
 **Detailed Specification:** [docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md](docs/PASSWORD_RECOVERY_SPEC_OTP_FREE_BN_EN.md)
 
 **Change Control:** শুধু `phase-0-1-preview-foundation` Preview Branch ও বিদ্যমান Preview Neon Database-এ বাস্তবায়ন; unrelated branch merge, main/Production, PRINT CHARU বা Supabase migration নয়। Preview Database migration-এর আগে backup বাধ্যতামূলক।
+
+
+---
+
+## ৩৩. Canonical Active Render Service & Development Target
+
+**এই প্রকল্পের বর্তমান ও একমাত্র নির্ধারিত কাজের Render Web Service:**
+
+- **Live Service URL:** https://seba-bondhu-charu.onrender.com/
+- **Render Dashboard:** https://dashboard.render.com/web/srv-dcc0n7bm8hqs73bghgb0
+- **Render Service ID:** `srv-dcc0n7bm8hqs73bghgb0`
+- **Render Workspace:** Masud's workspace (`tea-dcc0lns9v7es73cpdug0`)
+- **Connected GitHub Repository:** `sayeeda3385/---SEBA-BONDHU-CHARU-`
+- **Connected Branch:** `phase-0-1-preview-foundation`
+- **Runtime / Build / Start:** Node; `bun install --frozen-lockfile && bun run build`; `bun run start`
+- **Auto Deploy:** Enabled (commit-triggered)
+- **Region:** Oregon
+
+### বাধ্যতামূলক Development & Change-Control Rules
+
+1. এখন থেকে SEBA BONDHU CHARU-এর সব Code Change, Bug Fix, Feature, Documentation, Build/Deploy Check, Runtime Test ও পরবর্তী Development এই নির্ধারিত Render Service এবং এর সঙ্গে সংযুক্ত Repository/Branch লক্ষ্য করে করতে হবে।
+2. উপরের URL ও Service ID-ই বর্তমান কাজের জন্য Canonical Render Target। পুরোনো Billing-Suspended Preview Service `srv-dc5q46mi0phs73en1sj0` পরিত্যক্ত/অব্যবহৃত; সেটিকে আর Development বা Deployment Target হিসেবে ব্যবহার করা যাবে না।
+3. নতুন নির্ধারিত Service-এর Branch হলো `phase-0-1-preview-foundation`; কোনো কাজ অন্য Branch-এ করে ফেলে রাখা যাবে না। প্রয়োজন হলে পরিবর্তন নিরাপদে এই সংযুক্ত Branch-এ আনতে হবে; অপ্রয়োজনীয় Branch Merge নিষিদ্ধ।
+4. এই Service-এ কাজ করার অর্থ Database Reset, Seed, Replace, Migration বা Data Delete করার অনুমতি নয়। বিদ্যমান Neon Database ও ব্যবহারকারীর তথ্য অক্ষত রাখতে হবে। Database Target নিশ্চিত না করে কোনো migration বা destructive operation করা যাবে না।
+5. বিদ্যমান ২৭টি ব্যবহারকারী-যুক্ত Category এবং ২৭টি Provider/Shop Profile-সহ সব বিদ্যমান User/Provider/Shop/Booking/Review/Location Data সংরক্ষণ করতে হবে। কোনো Deploy, Branch Update বা Migration-এর কারণে এগুলো Delete, Duplicate বা অনিচ্ছাকৃতভাবে পরিবর্তন করা যাবে না।
+6. Production/Live Service-এ পরিবর্তনের আগে সংশ্লিষ্ট Commit, Build, Environment Configuration (Secret Value প্রকাশ না করে), Database Target, Backup ও Rollback Plan যাচাই করতে হবে। এই Master README-তে Service-টিকে বর্তমান কাজের Target হিসেবে নির্ধারণ করা হয়েছে; এটি আলাদা করে কোনো Data Reset বা Production Database পরিবর্তনের অনুমোদন নয়।
+7. Render Dashboard-এ Service Status, Deployment Commit SHA ও Build Result যাচাই না করে কোনো পরিবর্তন Live হয়েছে বলে দাবি করা যাবে না। Build Success একা Runtime বা Feature Test PASS হওয়ার প্রমাণ নয়।
+8. PRINT CHARU-এর Repository, Database ও Deployment সম্পূর্ণ পৃথক থাকবে; SEBA BONDHU CHARU-এর কাজের জন্য সেগুলো স্পর্শ করা যাবে না।
+
+**Source of Truth:** এই Service/Branch Target-সংক্রান্ত নির্দেশনা পরবর্তী সব Development, AI Coding Agent, Developer, README Update ও Deployment Checklist-এর জন্য বাধ্যতামূলক।

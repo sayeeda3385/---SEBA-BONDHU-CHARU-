@@ -11,6 +11,7 @@ import {
   computeAdminAnalytics,
   formatLocationResult,
   isAdminRole,
+  isProviderPendingReview,
   isProviderInLocationScope,
   matchesServiceLocationFilter,
   normalizeBdPhone,
@@ -2172,7 +2173,7 @@ export function createApp() {
   // ---------------------------------------------------------------------------
   app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     const db = getDb();
-    const pendingProviders = db.providers.filter((p) => p.verificationStatus === 'pending_review').length;
+    const pendingProviders = db.providers.filter((p) => isProviderPendingReview(p)).length;
     const activeBookings = db.bookings.filter(
       (b) => b.status !== 'completed' && b.status !== 'cancelled'
     ).length;
@@ -2489,13 +2490,13 @@ export function createApp() {
     const openCounts = new Map<string, number>();
     for (const admin of activeAdmins) openCounts.set(admin.id, 0);
     for (const provider of db.providers) {
-      if (provider.verificationStatus === 'pending_review' && provider.reviewAssignedToUserId && openCounts.has(provider.reviewAssignedToUserId)) {
+      if (isProviderPendingReview(provider) && provider.reviewAssignedToUserId && openCounts.has(provider.reviewAssignedToUserId)) {
         openCounts.set(provider.reviewAssignedToUserId, (openCounts.get(provider.reviewAssignedToUserId) || 0) + 1);
       }
     }
     let assignmentsChanged = false;
     const unassigned = db.providers
-      .filter((provider) => provider.verificationStatus === 'pending_review' &&
+      .filter((provider) => isProviderPendingReview(provider) &&
         (!provider.reviewAssignedToUserId || !activeAdminIds.has(provider.reviewAssignedToUserId)))
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     for (const provider of unassigned) {
@@ -2527,11 +2528,11 @@ export function createApp() {
     }
     if (assignmentsChanged) await persistDb();
     const items = db.providers
-      .filter((provider) => provider.verificationStatus === 'pending_review')
+      .filter((provider) => isProviderPendingReview(provider))
       .filter((provider) => actor.role === 'super_admin' || actor.role === 'admin')
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
       .map((provider) => ({ ...provider, profileImageUrl: provider.profileImageUrl || db.users.find((user) => user.id === provider.userId)?.profileImageUrl }));
-    res.json({ items, totalPending: db.providers.filter((provider) => provider.verificationStatus === 'pending_review').length });
+    res.json({ items, totalPending: db.providers.filter((provider) => isProviderPendingReview(provider)).length });
   });
 
   // Admin Worker / Shop Creation (with phone deduplication)
@@ -2885,7 +2886,7 @@ export function createApp() {
     const db = getDb();
     const provider = db.providers.find((p) => p.id === req.params.id);
     if (!provider) return res.status(404).json({ error: 'Provider not found.' });
-    if (provider.verificationStatus === 'pending_review' && req.authUser!.role !== 'super_admin' && provider.reviewAssignedToUserId && provider.reviewAssignedToUserId !== req.authUser!.userId) {
+    if (isProviderPendingReview(provider) && req.authUser!.role !== 'super_admin' && provider.reviewAssignedToUserId && provider.reviewAssignedToUserId !== req.authUser!.userId) {
       return res.status(403).json({ error: 'এই প্রোফাইলটি অন্য Admin-এর রিভিউ দায়িত্বে বরাদ্দ।' });
     }
     const allowed = ['unverified', 'pending_review', 'verified', 'rejected', 'suspended'];

@@ -110,6 +110,8 @@ export interface UserAccount {
   role: UserRole;
   phoneVerificationStatus: PhoneVerificationStatus;
   accountStatus: AccountStatus;
+  /** Optional account-level photo used when a provider profile has no separate image. */
+  profileImageUrl?: string;
   locationId: string | null;
   savedProviderIds?: string[];
   mustChangePassword?: boolean;

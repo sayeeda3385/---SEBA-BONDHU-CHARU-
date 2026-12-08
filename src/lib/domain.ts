@@ -39,6 +39,12 @@ export function normalizeSearchText(input: string): string {
     .trim();
 }
 
+/** Community submissions remain reviewable until an Admin explicitly approves or rejects them. */
+export function isProviderPendingReview(provider: Pick<ProviderProfile, 'verificationStatus' | 'source'>): boolean {
+  return provider.verificationStatus === 'pending_review' ||
+    (provider.source === 'community_submitted' && provider.verificationStatus === 'unverified');
+}
+
 /**
  * Remap legacy category IDs without mutating the source provider list.
  * Returns the number of provider records whose category references changed.

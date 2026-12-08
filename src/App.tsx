@@ -970,6 +970,11 @@ function MarketplaceApp() {
                       }}
                       isSelected={selectedMapProviderId === p.id}
                       isSaved={currentUser?.savedProviderIds?.includes(p.id) ?? false}
+                      canContact={Boolean(currentUser && bookings.some((booking) =>
+                        booking.providerId === p.id &&
+                        booking.customerId === currentUser.id &&
+                        ['accepted', 'confirmed', 'in_progress', 'completed'].includes(booking.status)
+                      ))}
                       onToggleSave={handleToggleFavorite}
                     />
                   ))}

@@ -252,8 +252,27 @@ export function ProviderDetailModal({
         <div className="p-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Left Column: Profile Info & Verified Reviews */}
           <div className="lg:col-span-2 space-y-5">
+            <div className="flex items-center gap-4">
+              <div className="relative w-24 h-24 rounded-2xl overflow-hidden border border-[#24614B] bg-[#143D2F] flex items-center justify-center text-2xl font-bold text-[#6EE7B7] shrink-0">
+                <span aria-hidden="true">{activeProvider.displayName.split(' ').slice(0, 2).map((part) => part[0]).join('') || 'সে'}</span>
+                {activeProvider.profileImageUrl && (
+                  <img
+                    src={activeProvider.profileImageUrl}
+                    alt={`${activeProvider.displayName} প্রোফাইল ছবি`}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#F1F7F4]">পরিচিতি ও দক্ষতা</h3>
+                <p className="text-xs text-[#9CC0B1] mt-1">{activeProvider.entityKind === 'shop' ? 'দোকান / প্রতিষ্ঠান' : 'ব্যক্তি / কর্মী'}</p>
+              </div>
+            </div>
             <div className="space-y-2">
-              <h3 className="text-sm font-bold text-[#F1F7F4]">পরিচিতি ও দক্ষতা</h3>
               <p className="text-sm text-[#C7DFD4] leading-relaxed">{provider.bioBn}</p>
               {provider.skills.length > 0 && (
                 <div className="text-xs text-[#6EE7B7] pt-1">

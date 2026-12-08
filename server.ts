@@ -989,6 +989,13 @@ export function createApp() {
       ? new Set(searchLocations(db.locations, q).map((r) => r.location.id))
       : new Set<string>();
 
+    // Build per-request lookup maps once. The old hot path scanned all categories
+    // and all users separately for every provider returned by Nearby Search.
+    const categoryNamesById = new Map(db.categories.map((category) => [
+      category.id,
+      `${category.nameBn} ${category.nameEn}`,
+    ]));
+    const userAvatarById = new Map(db.users.map((user) => [user.id, user.profileImageUrl]));
     const results = db.providers
       .filter((p) => {
         if (p.verificationStatus === 'suspended' || p.verificationStatus === 'rejected') return false;
@@ -1009,9 +1016,8 @@ export function createApp() {
           if (effectiveRadiusKm !== null && dist > effectiveRadiusKm) return false;
         }
         if (q) {
-          const catNames = db.categories
-            .filter((c) => p.categoryIds.includes(c.id))
-            .map((c) => `${c.nameBn} ${c.nameEn}`)
+          const catNames = p.categoryIds
+            .map((id) => categoryNamesById.get(id) || '')
             .join(' ');
           const haystack = normalizeSearchText(
             `${p.displayName} ${p.shopName || ''} ${p.bioBn} ${p.bioEn} ${p.addressBn} ${p.addressEn} ${p.wardName || ''} ${p.municipalityId || ''} ${p.localAreaName || ''} ${p.villageName || ''} ${p.stationName || ''} ${p.skills.join(' ')} ${catNames}`
@@ -1039,7 +1045,7 @@ export function createApp() {
         return {
           ...p,
           // Fall back to the linked account avatar for legacy profiles missing a provider-level copy.
-          profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl,
+          profileImageUrl: p.profileImageUrl || userAvatarById.get(p.userId),
           lat: mapCoordinates.lat,
           lng: mapCoordinates.lng,
           mapLocationPrecision: mapCoordinates.precision,
@@ -1078,6 +1084,7 @@ export function createApp() {
   app.get('/api/shops/nearby', (req, res) => {
     const db = getDb();
     const resolveCoordinates = createProviderMapCoordinateResolver(db.locations);
+    const userAvatarById = new Map(db.users.map((user) => [user.id, user.profileImageUrl]));
     const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
     const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
     const hasReference = lat !== null && lng !== null &&
@@ -1090,7 +1097,7 @@ export function createApp() {
         const distanceKm = hasReference && point.lat !== null && point.lng !== null
           ? calculateDistanceKm(lat as number, lng as number, point.lat, point.lng)
           : null;
-        return { ...p, profileImageUrl: p.profileImageUrl || db.users.find((user) => user.id === p.userId)?.profileImageUrl, lat: point.lat, lng: point.lng, mapLocationPrecision: point.precision, distanceKm };
+        return { ...p, profileImageUrl: p.profileImageUrl || userAvatarById.get(p.userId), lat: point.lat, lng: point.lng, mapLocationPrecision: point.precision, distanceKm };
       })
       .sort((a, b) => {
         if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;

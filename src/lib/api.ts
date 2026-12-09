@@ -283,6 +283,7 @@ export const api = {
     openingHours: string;
     bioBn?: string;
     skills?: string[];
+    profileImageUrl?: string;
   }) =>
     requestJson<{ provider: ProviderProfile }>('/api/providers/community', {
       method: 'POST',

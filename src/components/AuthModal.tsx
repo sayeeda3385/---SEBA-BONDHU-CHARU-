@@ -45,12 +45,19 @@ export function AuthModal({ open, initialMode = 'login', onClose, onSuccess }: A
       setMode(initialMode);
       setError('');
       setInfoMsg('');
-      api
-        .getCreatorSetupStatus()
-        .then((res) => setCreatorStatus(res))
-        .catch(() => {});
     }
   }, [open, initialMode]);
+
+  // Creator setup status is only needed in Creator mode. Do not make an
+  // unnecessary database request whenever an ordinary customer opens Login.
+  useEffect(() => {
+    if (!open || mode !== 'creator') return;
+    let active = true;
+    api.getCreatorSetupStatus()
+      .then((res) => { if (active) setCreatorStatus(res); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [open, mode]);
 
   if (!open) return null;
 

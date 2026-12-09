@@ -1921,16 +1921,31 @@ export function createApp() {
   });
 
   // Super Admin: create another Admin/Creator account or change user role
-  app.post('/api/admin/users', requireAdmin, async (req:AuthedRequest,res)=>{
-    const {fullName,phone,password,role}=req.body||{};
-    if(!fullName||String(fullName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});
-    const pn=normalizeBdPhone(String(phone||''));if(!pn.valid||!pn.normalized)return res.status(400).json({error:pn.error});
-    if(!password||String(password).length<6)return res.status(400).json({error:'পাসওয়ার্ড অন্তত ৬ অক্ষর।'});
-    const allowed=['customer','provider','shop_owner'];if(!allowed.includes(role))return res.status(403).json({error:'Admin এই role তৈরি করতে পারবেন না।'});
-    const db=getDb();if(db.users.some(u=>u.phoneNormalized===pn.normalized))return res.status(409).json({error:'এই নম্বর ইতোমধ্যে ব্যবহৃত।'});
-    const now=new Date().toISOString();const user={id:`usr-${crypto.randomUUID().slice(0,8)}`,fullName:String(fullName).trim(),phoneNormalized:pn.normalized,passwordHash:hashPassword(String(password)),role:role as UserRole,phoneVerificationStatus:'unverified' as const,accountStatus:'active' as const,locationId:null,mustChangePassword:true,createdAt:now,updatedAt:now};
-    db.users.push(user);appendAuditLog({actorId:req.authUser!.userId,actorName:req.authUser!.fullName,actorRole:req.authUser!.role,action:'ADMIN_CREATED_USER',entity:'user',entityId:user.id,summary:`Created user ${user.fullName} as ${user.role}`});await flushPersistentStore();
-    res.status(201).json({user:sanitizeUser(user)});
+  app.post('/api/admin/users', requireAdmin, async (req: AuthedRequest, res) => {
+    const { fullName, phone, mobileNumbers, password, role } = req.body || {};
+    if (!fullName || String(fullName).trim().length < 2) return res.status(400).json({ error: 'নাম লিখুন।' });
+    const pn = normalizeBdPhone(String(phone || ''));
+    if (!pn.valid || !pn.normalized) return res.status(400).json({ error: pn.error });
+    if (!password || String(password).length < 6) return res.status(400).json({ error: 'পাসওয়ার্ড অন্তত ৬ অক্ষর।' });
+    if (!['customer', 'provider', 'shop_owner'].includes(role)) return res.status(403).json({ error: 'Admin এই role তৈরি করতে পারবেন না।' });
+    const db = getDb(); const primary = pn.normalized;
+    if (db.users.some(u => u.phoneNormalized === primary || (u.mobileNumbers || []).includes(primary)) || db.providers.some(p => p.phoneNormalized === primary || (p.additionalPhones || []).includes(primary))) return res.status(409).json({ error: 'এই নম্বর ইতোমধ্যে ব্যবহৃত।' });
+    if (mobileNumbers !== undefined && (!Array.isArray(mobileNumbers) || mobileNumbers.length > 4)) return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+    const normalizedAdditionalPhones: string[] = [];
+    for (const raw of Array.isArray(mobileNumbers) ? mobileNumbers : []) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const parsed = normalizeBdPhone(raw);
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+      const value = parsed.normalized;
+      if (value === primary || normalizedAdditionalPhones.includes(value)) return res.status(409).json({ error: 'একই অ্যাকাউন্টে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+      if (db.users.some(u => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value)) || db.providers.some(p => p.phoneNormalized === value || (p.additionalPhones || []).includes(value))) return res.status(409).json({ error: 'এই বিকল্প মোবাইল নম্বরটি অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।' });
+      normalizedAdditionalPhones.push(value);
+    }
+    const now = new Date().toISOString();
+    const user = { id: `usr-${crypto.randomUUID().slice(0, 8)}`, fullName: String(fullName).trim(), phoneNormalized: primary, mobileNumbers: normalizedAdditionalPhones, passwordHash: hashPassword(String(password)), role: role as UserRole, phoneVerificationStatus: 'unverified' as const, accountStatus: 'active' as const, locationId: null, mustChangePassword: true, createdAt: now, updatedAt: now };
+    db.users.push(user);
+    appendAuditLog({ actorId: req.authUser!.userId, actorName: req.authUser!.fullName, actorRole: req.authUser!.role, action: 'ADMIN_CREATED_USER', entity: 'user', entityId: user.id, summary: `Created user ${user.fullName} as ${user.role}` });
+    await flushPersistentStore(); res.status(201).json({ user: sanitizeUser(user) });
   });
   app.post('/api/admin/admins', requireAdmin, async (req: AuthedRequest, res) => {
     if (req.authUser?.role !== 'super_admin') {

@@ -393,8 +393,8 @@ export function AdminDashboard({
               ['analytics', 'অ্যানালিটিক্স'],
               ['notices', 'নোটিশ বোর্ড'],
               ['categories', 'ক্যাটাগরি বিল্ডার'],
-              ['providers', `কর্মী ও দোকান · যাচাই অপেক্ষমাণ ${providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length}`],
-              ['provider-candidates', 'নতুন প্রতিষ্ঠান/সেবাদাতা যাচাই'],
+              ['providers', `কর্মী ও দোকান · প্রোফাইল যাচাই ${providers.filter((p) => p.verificationStatus === 'pending_review' || p.verificationStatus === 'unverified').length}`],
+              ['provider-candidates', `নতুন প্রতিষ্ঠান/সেবাদাতা · অপেক্ষমাণ ${candidateSummary.pending}`],
               ['reviews', 'রিভিউ মডারেশন'],
               ['locations', 'লোকেশন (থানা/ইউনিয়ন)'],
               ['users', 'ইউজার ও অ্যাডমিন'],
@@ -410,7 +410,7 @@ export function AdminDashboard({
               type="button"
               onClick={() => setSection(id)}
               className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
-                section === id ? 'bg-[#9A3D12] text-white' : 'text-[#9CC0B1] hover:text-white'
+                section === id ? 'bg-emerald-600 text-white shadow-sm' : 'text-[#9CC0B1] hover:text-white hover:bg-[#164B37]'
               }`}
             >
               {label}
@@ -436,7 +436,9 @@ export function AdminDashboard({
             {[
               { label: 'মোট ব্যবহারকারী', value: stats.totalUsers ?? 0 },
               { label: 'কর্মী ও দোকান', value: (stats.totalProviders ?? 0) + (stats.totalShops ?? 0) },
-              { label: 'যাচাই অপেক্ষমাণ', value: stats.pendingApprovals ?? 0 },
+              { label: 'বিদ্যমান প্রোফাইল যাচাই অপেক্ষমাণ', value: stats.pendingApprovals ?? 0 },
+              { label: 'নতুন আবেদন অপেক্ষমাণ', value: candidateSummary.pending },
+              { label: 'সর্বমোট কর্মী ও দোকান', value: (stats.totalProviders ?? 0) + (stats.totalShops ?? 0) },
               { label: 'সক্রিয় বুকিং', value: stats.activeBookings ?? 0 },
               { label: 'হোম বুকিং', value: stats.homeBookings ?? 0 },
               { label: 'দোকান বুকিং', value: stats.shopBookings ?? 0 },
@@ -606,7 +608,7 @@ export function AdminDashboard({
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl"
+              className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl"
             >
               ক্যাটাগরি সংরক্ষণ করুন
             </button>
@@ -1540,7 +1542,7 @@ export function AdminDashboard({
                           setNtcPinned(n.pinned);
                           setNtcActive(n.isActive);
                         }}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 bg-[#9A3D12]/30 border border-[#C25A27]/50 rounded-md inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 bg-emerald-950/40 border border-emerald-600/50 rounded-md inline-flex items-center gap-1"
                       >
                         <Edit3 className="w-3 h-3" /> এডিট
                       </button>
@@ -1611,7 +1613,7 @@ export function AdminDashboard({
                       setTimeout(() => setCopiedUrl(false), 2000);
                     }
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#9A3D12] hover:bg-[#B44B18] text-white rounded-lg inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg inline-flex items-center gap-1.5"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{copiedUrl ? 'কপি হয়েছে' : 'URL কপি করুন'}</span>

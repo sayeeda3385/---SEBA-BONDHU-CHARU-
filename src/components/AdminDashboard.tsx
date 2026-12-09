@@ -78,7 +78,7 @@ function RecoveryCodeManager() {
       <p className="text-xs text-[#9CC0B1]">অব্যবহৃত কোড: {unusedCount === null ? 'লোড হচ্ছে…' : unusedCount}</p>
       <form onSubmit={generate} className="flex flex-wrap gap-2">
         <input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="বর্তমান পাসওয়ার্ড দিয়ে নিশ্চিত করুন" className="min-w-0 flex-1 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]" />
-        <button disabled={busy} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">{busy ? 'তৈরি হচ্ছে…' : '১০টি কোড তৈরি / রোটেট'}</button>
+        <button disabled={busy} className="min-h-12 px-5 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md">{busy ? 'তৈরি হচ্ছে…' : '১০টি কোড তৈরি / রোটেট'}</button>
       </form>
       {error && <p className="text-xs text-rose-300">{error}</p>}
       {notice && <p className="text-xs text-emerald-200">{notice}</p>}
@@ -87,7 +87,7 @@ function RecoveryCodeManager() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {codes.map((code) => <code key={code} className="p-2 rounded bg-[#061812] border border-[#235643] text-sm text-white select-all">{code}</code>)}
           </div>
-          <button type="button" onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')); }} className="px-3 py-2 rounded-lg border border-[#39765D] text-xs text-[#C7DFD4]">সব কোড কপি করুন</button>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')); }} className="min-h-11 px-4 py-2.5 rounded-xl border border-[#39765D] text-sm text-[#C7DFD4]">সব কোড কপি করুন</button>
           <p className="text-xs text-amber-200">এই প্যানেল বন্ধ করলে কোডগুলো আর দেখা যাবে না। কাউকে চ্যাট/ফোনে পাঠাবেন না।</p>
         </div>
       )}
@@ -386,7 +386,7 @@ export function AdminDashboard({
             Role: <span className="text-[#6EE7B7] font-semibold">{currentUser.role}</span> · সার্ভার-সাইড RBAC ও অডিট লগ সক্রিয়
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5 bg-[#0D261D] border border-[#1E4A3A] p-1 rounded-xl text-xs font-semibold">
+        <div className="flex flex-wrap gap-2 bg-[#0D261D] border border-[#1E4A3A] p-2 rounded-2xl text-sm font-semibold shadow-lg">
           {(
             [
               ['overview', 'ওভারভিউ ও সেটিংস'],
@@ -409,7 +409,7 @@ export function AdminDashboard({
               key={id}
               type="button"
               onClick={() => setSection(id)}
-              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+              className={`min-h-12 px-4 py-3 text-sm rounded-xl transition-all whitespace-nowrap ${
                 section === id ? 'bg-emerald-600 text-white shadow-sm' : 'text-[#9CC0B1] hover:text-white hover:bg-[#164B37]'
               }`}
             >
@@ -446,9 +446,9 @@ export function AdminDashboard({
               { label: 'সক্রিয় ক্যাটাগরি', value: stats.activeCategories ?? 0 },
               { label: 'খোলা অভিযোগ', value: stats.openComplaints ?? 0 },
             ].map((kpi) => (
-              <div key={kpi.label} className="bg-[#0D261D] border border-[#1E4A3A] rounded-2xl p-4">
-                <div className="text-xs text-[#9CC0B1]">{kpi.label}</div>
-                <div className="text-2xl font-extrabold text-[#F1F7F4] mt-1 font-mono-tabular">
+              <div key={kpi.label} className="bg-gradient-to-br from-[#123B2C] to-[#0D261D] border border-emerald-700/50 rounded-2xl p-5 shadow-md">
+                <div className="text-sm font-medium text-[#BBD6CB] leading-snug">{kpi.label}</div>
+                <div className="text-3xl font-extrabold text-[#F1F7F4] mt-2 font-mono-tabular">
                   {kpi.value}
                 </div>
               </div>
@@ -471,7 +471,7 @@ export function AdminDashboard({
                     const res = await api.adminUpdateSettings({ aiEnabled: !sysConfig.aiEnabled });
                     setSysConfig(res.systemConfig);
                   }}
-                  className={`px-4 py-2 text-xs font-bold rounded-xl ${
+                  className={`min-h-12 px-5 py-3 text-sm font-bold rounded-xl shadow-md ${
                     sysConfig.aiEnabled
                       ? 'bg-[#7DE0C1] text-[#05241B]'
                       : 'bg-[#081D16] border border-[#235643] text-[#9CC0B1]'
@@ -609,7 +609,7 @@ export function AdminDashboard({
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl"
+              className="w-full min-h-12 px-5 py-3 text-base font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-md"
             >
               ক্যাটাগরি সংরক্ষণ করুন
             </button>
@@ -776,7 +776,7 @@ export function AdminDashboard({
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl"
+              className="w-full min-h-12 px-5 py-3 text-base font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-md"
             >
               সংরক্ষণ ও যাচাই করুন
             </button>
@@ -962,7 +962,7 @@ export function AdminDashboard({
               <h3 className="text-base font-bold text-white">পাসওয়ার্ড রিকভারি ইনবক্স</h3>
               <p className="mt-1 text-xs text-[#BBD6CB]">কাস্টমারের OTP-বিহীন সহায়তার অনুরোধ এখানে দেখুন। এই ইনবক্স থেকে পাসওয়ার্ড বা Recovery Code দেখা যায় না।</p>
             </div>
-            <button type="button" onClick={() => void loadAdminData()} className="rounded-lg border border-emerald-500/50 px-3 py-2 text-xs font-bold text-emerald-100">রিফ্রেশ করুন</button>
+            <button type="button" onClick={() => void loadAdminData()} className="min-h-11 rounded-xl border border-emerald-500/50 px-4 py-3 text-sm font-bold text-emerald-100">রিফ্রেশ করুন</button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <div className="rounded-xl bg-[#081D16] p-3"><div className="text-[11px] text-[#9CC0B1]">মোট অনুরোধ</div><div className="text-xl font-bold text-white">{resetReqs.length}</div></div>
@@ -1218,7 +1218,7 @@ export function AdminDashboard({
                   const id=chosen.trim().split(' — ')[0];
                   try{await api.adminReviewProviderCandidate(item.id,item.status,undefined,id);await loadAdminData();setNotice('রিভিউ দায়িত্ব সংরক্ষণ হয়েছে।');}
                   catch(err:unknown){setError(err instanceof Error?err.message:'দায়িত্ব দেওয়া যায়নি।');}
-                }} className="px-3 py-1.5 text-xs rounded-lg border border-sky-500/40 text-sky-200">রিভিউ দায়িত্ব দিন</button>
+                }} className="min-h-11 px-4 py-2.5 text-sm rounded-xl border border-sky-500/40 text-sky-200">রিভিউ দায়িত্ব দিন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('প্রার্থী প্রাথমিকভাবে অনুমোদিত হয়েছে; এটি মালিকানা/লাইসেন্স যাচাই বা লাইভ প্রকাশ বোঝায় না।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">প্রাথমিক অনুমোদন</button>
                 <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-rose-500/40 text-rose-200">বাতিল</button>

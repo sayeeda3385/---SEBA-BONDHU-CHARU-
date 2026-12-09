@@ -23,6 +23,7 @@ import { LocationSearchInput } from './LocationSearchInput';
 import { AddressHierarchySelect } from './AddressHierarchySelect';
 import { PhonebookContactButton } from './PhonebookContactButton';
 import { ProviderWorkspace } from './ProviderWorkspace';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 interface UserPanelProps {
   currentUser: UserAccount | null;
@@ -75,6 +76,7 @@ export function UserPanel({
   const [openingHours, setOpeningHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
   const [skillsText, setSkillsText] = useState('');
   const [bioBn, setBioBn] = useState('');
+  const [providerProfileImageUrl, setProviderProfileImageUrl] = useState('');
   const [providerCoords, setProviderCoords] = useState<{lat:number;lng:number} | null>(null);
   const [providerGpsStatus, setProviderGpsStatus] = useState('');
   const [submittingProvider, setSubmittingProvider] = useState(false);
@@ -139,6 +141,7 @@ export function UserPanel({
     setOpeningHours('সকাল ৯:০০ – রাত ৯:০০');
     setSkillsText('');
     setBioBn('');
+    setProviderProfileImageUrl('');
     setProviderCoords(null);
     setProviderGpsStatus('');
   }
@@ -177,6 +180,7 @@ export function UserPanel({
     setOpeningHours(item.openingHours);
     setSkillsText(item.skills.join(', '));
     setBioBn(item.bioBn);
+    setProviderProfileImageUrl(item.profileImageUrl || '');
     setProviderCoords(item.coordinateAccuracy === 'gps' ? {lat:item.lat,lng:item.lng} : null);
     setProviderGpsStatus(item.coordinateAccuracy === 'gps' ? 'আগে সংরক্ষিত GPS পিন লোড হয়েছে।' : 'সঠিক GPS পিন এখনো সংরক্ষিত নেই।');
     setError('');
@@ -218,6 +222,7 @@ export function UserPanel({
           openingHours,
           skills: skillsArr,
           bioBn,
+          profileImageUrl: providerProfileImageUrl,
         });
         setNotice('প্রতিষ্ঠান / কর্মীর তথ্য সফলভাবে এডিট ও সংরক্ষণ হয়েছে।');
       } else {
@@ -235,6 +240,7 @@ export function UserPanel({
           openingHours,
           skills: skillsArr,
           bioBn,
+          profileImageUrl: providerProfileImageUrl,
         });
         setNotice('নতুন তথ্য যুক্ত হয়েছে। প্রশাসনিক রিভিউ ও অনুমোদনের পর এটি পাবলিক সার্চে প্রদর্শিত হবে।');
       }
@@ -551,6 +557,8 @@ export function UserPanel({
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]"
               />
             </div>
+
+            <ProfileImagePicker value={providerProfileImageUrl} onChange={setProviderProfileImageUrl} label="প্রতিষ্ঠান / কর্মীর ছবি" />
 
             <div>
               <label htmlFor="comm-phone" className="block text-xs font-semibold text-[#C7DFD4] mb-1">

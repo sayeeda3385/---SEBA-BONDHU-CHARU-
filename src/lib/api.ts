@@ -210,6 +210,16 @@ export const api = {
   getLocationsHierarchy: () =>
     requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy'),
 
+  getLocationChildren: async (parentId: string | null, types: string[]) => {
+    const response = await requestJson<{ items: LocationSearchResult[] }>('/api/locations/hierarchy');
+    return {
+      items: response.items.filter((item) =>
+        item.location.parentId === parentId &&
+        (types.length === 0 || types.includes(item.location.type))
+      ),
+    };
+  },
+
   // Categories & Services
   getCategories: (includeAll = false) =>
     requestJson<{ items: ServiceCategory[] }>(`/api/categories${includeAll ? '?include_all=1' : ''}`),

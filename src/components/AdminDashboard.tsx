@@ -568,12 +568,12 @@ export function AdminDashboard({
                   value={cfLabelBn}
                   onChange={(e) => setCfLabelBn(e.target.value)}
                   placeholder="ফিল্ডের নাম"
-                  className="flex-1 px-2.5 py-1.5 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
+                  className="flex-1 min-h-10 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4] placeholder:text-[#789D8D]"
                 />
                 <select
                   value={cfType}
                   onChange={(e) => setCfType(e.target.value as 'text' | 'number' | 'dropdown' | 'checkbox')}
-                  className="px-2 py-1.5 text-xs bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
+                  className="min-h-10 px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-lg text-[#F1F7F4]"
                 >
                   <option value="text">Text</option>
                   <option value="number">Number</option>
@@ -596,7 +596,7 @@ export function AdminDashboard({
                     ]);
                     setCfLabelBn('');
                   }}
-                  className="px-2.5 py-1.5 text-xs font-semibold bg-[#133A2C] text-[#6EE7B7] border border-[#245C47] rounded-lg"
+                  className="min-h-10 px-3 py-2 text-sm font-semibold bg-[#133A2C] text-[#6EE7B7] border border-[#245C47] rounded-lg"
                 >
                   +
                 </button>
@@ -646,18 +646,18 @@ export function AdminDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <label className="inline-flex px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-amber-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
+                      <label className="inline-flex min-h-10 px-3 py-2 text-xs font-semibold bg-[#081D16] text-amber-300 border border-[#235643] rounded-md cursor-pointer mr-1">ছবি বদল<input type="file" accept="image/*" className="hidden" onChange={(e)=>{const file=e.target.files?.[0];if(file)handleCategoryImageUpload(cat,file);e.currentTarget.value="";}}/></label>
                       <button
                         type="button"
                         onClick={() => handleEditCategory(cat)}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-[#6EE7B7] border border-[#235643] rounded-md hover:border-emerald-400 inline-flex items-center gap-1 mr-1"
+                        className="min-h-10 px-3 py-2 text-xs font-semibold bg-[#081D16] text-[#6EE7B7] border border-[#235643] rounded-md hover:border-emerald-400 inline-flex items-center gap-1 mr-1"
                       >
                         <Edit3 className="w-3 h-3" /> সম্পাদনা
                       </button>
                       <button
                         type="button"
                         onClick={() => handleArchiveCategory(cat.id)}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-amber-400 inline-flex items-center gap-1"
+                        className="min-h-10 px-3 py-2 text-xs font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-amber-400 inline-flex items-center gap-1"
                       >
                         <Archive className="w-3 h-3" />
                         {cat.status === 'archived' ? 'সক্রিয় করুন' : 'আর্কাইভ'}
@@ -685,7 +685,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setWrkKind('worker')}
-                className={`py-1.5 text-xs font-semibold rounded-xl border ${
+                className={`min-h-11 py-2.5 text-sm font-semibold rounded-xl border ${
                   wrkKind === 'worker'
                     ? 'bg-[#7DE0C1] text-[#05241B] border-[#7DE0C1]'
                     : 'bg-[#081D16] text-[#C7DFD4] border-[#235643]'
@@ -696,7 +696,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setWrkKind('shop')}
-                className={`py-1.5 text-xs font-semibold rounded-xl border ${
+                className={`min-h-11 py-2.5 text-sm font-semibold rounded-xl border ${
                   wrkKind === 'shop'
                     ? 'bg-[#7DE0C1] text-[#05241B] border-[#7DE0C1]'
                     : 'bg-[#081D16] text-[#C7DFD4] border-[#235643]'
@@ -977,7 +977,7 @@ export function AdminDashboard({
                 <article key={r.id} className="rounded-xl border border-[#285943] bg-[#081D16] p-3 sm:p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-bold text-sm text-white">{r.fullName}</div>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${r.status === 'pending' ? 'bg-amber-900/60 text-amber-200' : r.status === 'completed' ? 'bg-emerald-900/60 text-emerald-200' : r.status === 'rejected' ? 'bg-rose-900/60 text-rose-200' : 'bg-sky-900/60 text-sky-200'}`}>{r.status === 'pending' ? 'অপেক্ষমাণ' : r.status === 'completed' ? 'সম্পন্ন' : r.status === 'rejected' ? 'প্রত্যাখ্যাত' : 'অনুমোদিত'}</span>
+                    <span className={`rounded-full min-h-10 px-3 py-2 text-xs font-bold ${r.status === 'pending' ? 'bg-amber-900/60 text-amber-200' : r.status === 'completed' ? 'bg-emerald-900/60 text-emerald-200' : r.status === 'rejected' ? 'bg-rose-900/60 text-rose-200' : 'bg-sky-900/60 text-sky-200'}`}>{r.status === 'pending' ? 'অপেক্ষমাণ' : r.status === 'completed' ? 'সম্পন্ন' : r.status === 'rejected' ? 'প্রত্যাখ্যাত' : 'অনুমোদিত'}</span>
                   </div>
                   <div className="text-xs text-[#BBD6CB]">মোবাইল: {r.phoneNormalized.slice(0, 4)}••••{r.phoneNormalized.slice(-2)} · User ID: {r.userId}</div>
                   <div className="text-xs text-[#BBD6CB]">কারণ: {r.reason || 'কারণ উল্লেখ করা হয়নি'}</div>
@@ -1195,7 +1195,7 @@ export function AdminDashboard({
               <span className="px-2 py-1 rounded bg-[#081D16] text-[#C7DFD4]">সর্বমোট: {candidateSummary.total}</span>
               <span className="px-2 py-1 rounded bg-violet-950/50 text-violet-200">বিদ্যমান প্রোফাইলে একই ফোন: {candidateSummary.matchedExistingProfiles}</span>
             </div>
-            <button type="button" onClick={loadAdminData} className="px-3 py-1.5 text-xs rounded-lg border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
+            <button type="button" onClick={loadAdminData} className="min-h-11 px-4 py-2.5 text-sm rounded-xl border border-[#235643] text-[#C7DFD4]">রিফ্রেশ</button>
           </div>
           <p className="text-xs text-[#9CC0B1]">পাবলিক ডিরেক্টরি থেকে পাওয়া প্রার্থীদের তথ্য, ক্যাটাগরি ও সম্ভাব্য ডুপ্লিকেট এখানে পর্যালোচনা করুন। উৎস, ঠিকানা ও অবস্থান যাচাই না হওয়া পর্যন্ত প্রার্থী লাইভ তালিকা/ম্যাপে যাবে না। মালিকানা বা লাইসেন্স যাচাইকে বাধ্যতামূলক ধরা হচ্ছে না। অজানা GPS-কে বানানো স্থানাঙ্কে রূপান্তর করা হয় না।</p>
           {providerCandidates.length === 0 ? <p className="text-xs text-[#9CC0B1]">এখন কোনো নতুন প্রার্থী নেই।</p> : providerCandidates.map((item) => (
@@ -1219,9 +1219,9 @@ export function AdminDashboard({
                   try{await api.adminReviewProviderCandidate(item.id,item.status,undefined,id);await loadAdminData();setNotice('রিভিউ দায়িত্ব সংরক্ষণ হয়েছে।');}
                   catch(err:unknown){setError(err instanceof Error?err.message:'দায়িত্ব দেওয়া যায়নি।');}
                 }} className="min-h-11 px-4 py-2.5 text-sm rounded-xl border border-sky-500/40 text-sky-200">রিভিউ দায়িত্ব দিন</button>
-                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
-                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('প্রার্থী প্রাথমিকভাবে অনুমোদিত হয়েছে; এটি মালিকানা/লাইসেন্স যাচাই বা লাইভ প্রকাশ বোঝায় না।'); }} className="px-3 py-1.5 text-xs rounded-lg bg-[#7DE0C1] text-[#05241B]">প্রাথমিক অনুমোদন</button>
-                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="px-3 py-1.5 text-xs rounded-lg border border-rose-500/40 text-rose-200">বাতিল</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'pending_review'); await loadAdminData(); setNotice('প্রার্থীকে যাচাই অপেক্ষমাণ রাখা হয়েছে।'); }} className="min-h-11 px-4 py-2.5 text-sm rounded-xl border border-amber-500/40 text-amber-200">অপেক্ষমাণ রাখুন</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'approved'); await loadAdminData(); setNotice('প্রার্থী প্রাথমিকভাবে অনুমোদিত হয়েছে; এটি মালিকানা/লাইসেন্স যাচাই বা লাইভ প্রকাশ বোঝায় না।'); }} className="min-h-11 px-4 py-2.5 text-sm rounded-xl bg-[#7DE0C1] text-[#05241B]">প্রাথমিক অনুমোদন</button>
+                <button type="button" onClick={async () => { await api.adminReviewProviderCandidate(item.id, 'rejected'); await loadAdminData(); setNotice('প্রার্থী বাতিল করা হয়েছে।'); }} className="min-h-11 px-4 py-2.5 text-sm rounded-xl border border-rose-500/40 text-rose-200">বাতিল</button>
               </div>
             </div>
           ))}
@@ -1528,7 +1528,7 @@ export function AdminDashboard({
                           await loadAdminData();
                           onNoticesUpdated?.();
                         }}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-emerald-400"
+                        className="min-h-10 px-3 py-2 text-xs font-semibold bg-[#081D16] text-[#D6EAE1] border border-[#235643] rounded-md hover:border-emerald-400"
                       >
                         {n.isActive ? 'লুকান' : 'চালু করুন'}
                       </button>
@@ -1543,7 +1543,7 @@ export function AdminDashboard({
                           setNtcPinned(n.pinned);
                           setNtcActive(n.isActive);
                         }}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 bg-emerald-950/40 border border-emerald-600/50 rounded-md inline-flex items-center gap-1"
+                        className="min-h-10 px-3 py-2 text-xs font-semibold text-emerald-200 bg-emerald-950/40 border border-emerald-600/50 rounded-md inline-flex items-center gap-1"
                       >
                         <Edit3 className="w-3 h-3" /> এডিট
                       </button>
@@ -1555,7 +1555,7 @@ export function AdminDashboard({
                           await loadAdminData();
                           onNoticesUpdated?.();
                         }}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded-md inline-flex items-center gap-1"
+                        className="min-h-10 px-3 py-2 text-xs font-semibold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded-md inline-flex items-center gap-1"
                       >
                         <Trash2 className="w-3 h-3" /> মুছুন
                       </button>

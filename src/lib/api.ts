@@ -282,6 +282,7 @@ export const api = {
     entityKind: 'worker' | 'shop';
     displayName: string;
     phone: string;
+    additionalPhones?: string[];
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId?: string;

@@ -63,6 +63,7 @@ export function UserPanel({
   const [entityKind, setEntityKind] = useState<'worker' | 'shop'>('shop');
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
+  const [providerAdditionalPhones, setProviderAdditionalPhones] = useState<string[]>(['', '', '', '']);
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>([categories[0]?.id || 'cat-electric']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
   const [selectedLocation, setSelectedLocation] = useState<LocationSearchResult | null>(null);
@@ -128,6 +129,7 @@ export function UserPanel({
     setEntityKind('shop');
     setDisplayName('');
     setPhone('');
+    setProviderAdditionalPhones(['', '', '', '']);
     setSelectedCatIds([categories[0]?.id || 'cat-electric']);
     setServiceMode('both');
     setSelectedLocation(null);
@@ -171,6 +173,7 @@ export function UserPanel({
     setEntityKind(item.entityKind);
     setDisplayName(item.displayName);
     setPhone(item.phoneNormalized);
+    setProviderAdditionalPhones([...(item.additionalPhones || []), '', '', '', ''].slice(0, 4));
     setSelectedCatIds(item.categoryIds.length > 0 ? item.categoryIds : [categories[0]?.id || 'cat-other']);
     setServiceMode(item.serviceMode);
     setAddressBn(item.addressBn);
@@ -212,6 +215,7 @@ export function UserPanel({
           entityKind,
           displayName,
           phone,
+          additionalPhones: providerAdditionalPhones.map((value) => value.trim()).filter(Boolean),
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
@@ -230,6 +234,7 @@ export function UserPanel({
           entityKind,
           displayName,
           phone,
+          additionalPhones: providerAdditionalPhones.map((value) => value.trim()).filter(Boolean),
           categoryIds: selectedCatIds,
           serviceMode,
           locationId: selectedLocation?.location.id,
@@ -573,6 +578,18 @@ export function UserPanel({
                 placeholder="017XXXXXXXX"
                 className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D] font-mono-tabular"
               />
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[#C7DFD4]">অতিরিক্ত যোগাযোগ নম্বর (ঐচ্ছিক; মূল নম্বরসহ সর্বোচ্চ ৫টি)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {providerAdditionalPhones.map((value, index) => (
+                  <input key={index} type="tel" inputMode="tel" maxLength={17} value={value}
+                    onChange={(e) => setProviderAdditionalPhones((old) => old.map((item, i) => i === index ? e.target.value : item))}
+                    placeholder={`বিকল্প নম্বর ${index + 1} (ঐচ্ছিক)`}
+                    className="w-full px-3 py-2 text-sm bg-[#081D16] border border-[#235643] rounded-xl text-[#F1F7F4] placeholder:text-[#789D8D]" />
+                ))}
+              </div>
             </div>
 
             <div>

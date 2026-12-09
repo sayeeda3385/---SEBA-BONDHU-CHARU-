@@ -977,6 +977,7 @@ export function createApp() {
       entityKind,
       displayName,
       phone,
+      additionalPhones,
       categoryIds,
       serviceMode,
       locationId,
@@ -1000,6 +1001,23 @@ export function createApp() {
     }
 
     const db = getDb();
+    if (additionalPhones !== undefined && (!Array.isArray(additionalPhones) || additionalPhones.length > 4)) {
+      return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+    }
+    const normalizedAdditionalPhones: string[] = [];
+    for (const raw of Array.isArray(additionalPhones) ? additionalPhones : []) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const parsed = normalizeBdPhone(raw);
+      if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' });
+      const value = parsed.normalized;
+      if (value === phoneRes.normalized || normalizedAdditionalPhones.includes(value)) {
+        return res.status(409).json({ error: 'একই প্রোফাইলে একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' });
+      }
+      const usedByUser = db.users.some((u) => u.phoneNormalized === value || (u.mobileNumbers || []).includes(value));
+      const usedByProvider = db.providers.some((p) => p.phoneNormalized === value || (p.additionalPhones || []).includes(value));
+      if (usedByUser || usedByProvider) return res.status(409).json({ error: 'এই মোবাইল নম্বরটি অন্য অ্যাকাউন্ট বা প্রোফাইলে ব্যবহৃত হচ্ছে।' });
+      normalizedAdditionalPhones.push(value);
+    }
     const kind = entityKind === 'shop' ? 'shop' : 'worker';
     const duplicate = db.providers.find(
       (p) => p.phoneNormalized === phoneRes.normalized && p.entityKind === kind
@@ -1035,6 +1053,7 @@ export function createApp() {
       profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.startsWith('data:image/') ? profileImageUrl.slice(0, 1_200_000) : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       phoneNormalized: phoneRes.normalized,
+      additionalPhones: normalizedAdditionalPhones,
       bioBn:
         typeof bioBn === 'string' && bioBn.trim()
           ? bioBn.trim().slice(0, 500)

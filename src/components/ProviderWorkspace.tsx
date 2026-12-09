@@ -2,6 +2,7 @@ import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { ProviderProfile, ServiceCategory, ServiceLocationType, UserAccount } from '../lib/types';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 interface ProviderWorkspaceProps {
   currentUser: UserAccount | null;
@@ -19,6 +20,7 @@ export function ProviderWorkspace({
   onOpenAuth,
 }: ProviderWorkspaceProps) {
   const [displayName, setDisplayName] = useState('');
+  const [profileImageUrl, setProfileImageUrl] = useState('');
   const [bioBn, setBioBn] = useState('');
   const [additionalPhones, setAdditionalPhones] = useState<string[]>(['', '', '', '']);
   const [serviceMode, setServiceMode] = useState<ServiceLocationType>('both');
@@ -34,6 +36,7 @@ export function ProviderWorkspace({
   useEffect(() => {
     if (!providerProfile) return;
     setDisplayName(providerProfile.displayName);
+    setProfileImageUrl(providerProfile.profileImageUrl || '');
     setBioBn(providerProfile.bioBn);
     setAdditionalPhones([...(providerProfile.additionalPhones || []), '', '', '', ''].slice(0, 4));
     setServiceMode(providerProfile.serviceMode);
@@ -82,6 +85,7 @@ export function ProviderWorkspace({
     try {
       await api.updateProvider(providerProfile.id, {
         displayName,
+        profileImageUrl,
         bioBn,
         additionalPhones: additionalPhones.map((value) => value.trim()).filter(Boolean),
         serviceMode,
@@ -131,6 +135,8 @@ export function ProviderWorkspace({
       )}
 
       <form onSubmit={handleSave} className="space-y-4">
+        <ProfileImagePicker value={profileImageUrl} onChange={setProfileImageUrl} label="কর্মী / প্রতিষ্ঠানের প্রোফাইল ছবি" />
+
         <div>
           <label className="block text-xs font-semibold text-[#C7DFD4] mb-1">প্রদর্শিত নাম / দোকানের নাম</label>
           <input

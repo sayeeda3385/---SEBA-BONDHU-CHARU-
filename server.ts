@@ -988,6 +988,7 @@ export function createApp() {
       skills,
       lat,
       lng,
+      profileImageUrl,
     } = req.body || {};
 
     if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
@@ -1031,6 +1032,7 @@ export function createApp() {
       submittedByUserId: auth.userId,
       entityKind: kind,
       displayName: displayName.trim().slice(0, 120),
+      profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.startsWith('data:image/') ? profileImageUrl.slice(0, 1_200_000) : undefined,
       shopName: kind === 'shop' ? displayName.trim().slice(0, 120) : undefined,
       phoneNormalized: phoneRes.normalized,
       bioBn:
@@ -1146,6 +1148,7 @@ export function createApp() {
       serviceAreaIds,
       lat,
       lng,
+      profileImageUrl,
     } = req.body || {};
 
     if (entityKind === 'worker' || entityKind === 'shop') {
@@ -1205,6 +1208,7 @@ export function createApp() {
       if (!Number.isFinite(gpsLat) || !Number.isFinite(gpsLng) || gpsLat < -90 || gpsLat > 90 || gpsLng < -180 || gpsLng > 180 || (gpsLat === 0 && gpsLng === 0)) return res.status(400).json({error:'সঠিক GPS latitude ও longitude দিন।'});
       provider.lat = gpsLat; provider.lng = gpsLng; provider.coordinateAccuracy = 'gps';
     }
+    if (typeof profileImageUrl === 'string') provider.profileImageUrl = profileImageUrl.startsWith('data:image/') ? profileImageUrl.slice(0, 1_200_000) : undefined;
     if (typeof bioBn === 'string') provider.bioBn = bioBn.slice(0, 500);
     if (typeof bioEn === 'string') provider.bioEn = bioEn.slice(0, 500);
     if (serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both') {

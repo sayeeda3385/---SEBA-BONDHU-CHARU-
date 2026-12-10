@@ -742,7 +742,7 @@ export function AdminDashboard({
               onChange={(e) => setWrkCatId(e.target.value)}
               className={inputClass}
             >
-              {categories.map((c) => (
+              {categories.filter((c) => c.status === 'active').map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nameBn}
                 </option>

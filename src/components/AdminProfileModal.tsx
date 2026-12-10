@@ -25,6 +25,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [editLocationId, setEditLocationId] = useState(user?.locationId || '');
+  const [editLocation, setEditLocation] = useState<LocationSearchResult | null>(null);
   const [savingUser, setSavingUser] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -55,7 +56,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         phoneNormalized: providerDraft.phoneNormalized.trim(),
         locationId: providerLocation?.location.id || providerLocationId.trim() || undefined,
         profileImageUrl: providerDraft.profileImageUrl || undefined,
-        ...(Number.isFinite(providerDraft.lat) && Number.isFinite(providerDraft.lng) && !(providerDraft.lat === 0 && providerDraft.lng === 0) ? { lat: providerDraft.lat, lng: providerDraft.lng } : {}),
+        lat: Number.isFinite(providerDraft.lat) && Number.isFinite(providerDraft.lng) && !(providerDraft.lat === 0 && providerDraft.lng === 0) ? providerDraft.lat : undefined,
+        lng: Number.isFinite(providerDraft.lat) && Number.isFinite(providerDraft.lng) && !(providerDraft.lat === 0 && providerDraft.lng === 0) ? providerDraft.lng : undefined,
         additionalPhones: (providerDraft.additionalPhones || []).map((v) => v.trim()).filter(Boolean).slice(0, 4),
         categoryIds: providerDraft.categoryIds,
         skills: providerDraft.skills,
@@ -83,6 +85,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     setEditEmail(user?.email || '');
     setEditLocationId(user?.locationId || '');
+    setEditLocation(null);
+    if (user?.locationId) void api.getLocationsHierarchy().then(({ items }) => setEditLocation(items.find((item) => item.location.id === user.locationId) || null)).catch(() => setEditLocation(null));
     setEditingUser(false);
     setSaveError('');
     setSaveNotice('');
@@ -107,7 +111,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         phone: editPhone.trim(),
         mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: editEmail.trim() || undefined,
-        locationId: editLocationId.trim() || null,
+        locationId: editLocation?.location.id || editLocationId.trim() || null,
       });
       onUserUpdated(result.user);
       setEditingUser(false);
@@ -173,9 +177,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
                     <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
-                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা/বর্তমান এলাকার Location ID (ঐচ্ছিক)
-                    <input value={editLocationId} onChange={(event) => setEditLocationId(event.target.value)} placeholder="সঠিক Location ID" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
-                  </label>
+                  <div className="grid gap-1 text-xs text-[#BBD6CB]"><span>ঠিকানা (বিভাগ → জেলা → উপজেলা/থানা → ইউনিয়ন/ওয়ার্ড)</span><AddressHierarchySelect selectedLocation={editLocation} onSelectLocation={(location) => { setEditLocation(location); setEditLocationId(location?.location.id || ''); }} showVillage={false} /></div>
                   {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
                   <div className="flex flex-wrap gap-2">
                     <button disabled={savingUser} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingUser ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>

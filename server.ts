@@ -1818,7 +1818,7 @@ export function createApp() {
   });
 
   app.put('/api/admin/users/:id/profile', requireAdmin, async (req: AuthedRequest, res) => {
-    const { fullName, phone, mobileNumbers, email } = req.body || {};
+    const { fullName, phone, mobileNumbers, email, locationId } = req.body || {};
     const db = getDb();
     const target = db.users.find((user) => user.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি।' });
@@ -1858,6 +1858,10 @@ export function createApp() {
       return res.status(400).json({ error: 'সঠিক ইমেইল ঠিকানা লিখুন।' });
     }
     const phoneChanged = target.phoneNormalized !== normalizedPhone.normalized;
+    if (locationId !== undefined && locationId !== null && locationId !== '') {
+      if (typeof locationId !== 'string' || !db.locations.some((location) => location.id === locationId)) return res.status(400).json({ error: 'নির্বাচিত এলাকা পাওয়া যায়নি।' });
+      target.locationId = locationId;
+    } else if (locationId === null || locationId === '') target.locationId = null;
     target.fullName = fullName.trim();
     target.phoneNormalized = normalizedPhone.normalized;
     target.mobileNumbers = normalizedAdditionalPhones;

@@ -23,6 +23,42 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [savingUser, setSavingUser] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
+  const [editingProvider, setEditingProvider] = useState(false);
+  const [providerDraft, setProviderDraft] = useState<ProviderProfile | null>(provider ? { ...provider } : null);
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [providerError, setProviderError] = useState('');
+  const [providerNotice, setProviderNotice] = useState('');
+
+  async function saveProviderProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!provider || !providerDraft) return;
+    setSavingProvider(true);
+    setProviderError('');
+    setProviderNotice('');
+    try {
+      const payload = {
+        ...providerDraft,
+        displayName: providerDraft.displayName.trim(),
+        phone: providerDraft.phoneNormalized.trim(),
+        phoneNormalized: providerDraft.phoneNormalized.trim(),
+        additionalPhones: (providerDraft.additionalPhones || []).map((v) => v.trim()).filter(Boolean).slice(0, 4),
+        categoryIds: providerDraft.categoryIds,
+        skills: providerDraft.skills,
+        addressBn: providerDraft.addressBn.trim(),
+      };
+      await api.adminUpdateProvider(provider.id, payload);
+      setEditingProvider(false);
+      setProviderNotice('প্রোফাইলের পরিবর্তন সংরক্ষিত হয়েছে।');
+    } catch (error) {
+      setProviderError(error instanceof Error ? error.message : 'প্রোফাইল আপডেট করা যায়নি।');
+    } finally {
+      setSavingProvider(false);
+    }
+  }
+
+  function updateProviderDraft<K extends keyof ProviderProfile>(key: K, value: ProviderProfile[K]) {
+    setProviderDraft((current) => current ? { ...current, [key]: value } : current);
+  }
 
   useEffect(() => {
     setEditName(user?.fullName || '');
@@ -32,7 +68,11 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditingUser(false);
     setSaveError('');
     setSaveNotice('');
-  }, [user]);
+    setProviderDraft(provider ? { ...provider, additionalPhones: [...(provider.additionalPhones || [])] } : null);
+    setEditingProvider(false);
+    setProviderError('');
+    setProviderNotice('');
+  }, [user, provider]);
 
   async function saveUserProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -148,6 +188,83 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                 <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">Provider ID</p><p className="break-all font-mono text-xs">{provider.id}</p></div>
                 <div className="sm:col-span-2"><p className="text-[11px] text-[#8BB3A3]">User ID</p><p className="break-all font-mono text-xs">{provider.userId}</p></div>
               </div>
+              {editingProvider && providerDraft && (
+                <form onSubmit={saveProviderProfile} className="grid gap-3 border-t border-[#235643] pt-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">নাম
+                    <input required value={providerDraft.displayName} onChange={(e) => updateProviderDraft('displayName', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">প্রধান মোবাইল
+                    <input required type="tel" value={providerDraft.phoneNormalized} onChange={(e) => updateProviderDraft('phoneNormalized', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">বিকল্প মোবাইল
+                    <input value={(providerDraft.additionalPhones || []).join(', ')} onChange={(e) => updateProviderDraft('additionalPhones', e.target.value.split(',').map((v) => v.trim()).filter(Boolean).slice(0, 4))} placeholder="কমা দিয়ে সর্বোচ্চ ৪টি" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">ঠিকানা
+                    <textarea required value={providerDraft.addressBn} onChange={(e) => updateProviderDraft('addressBn', e.target.value)} className="min-h-20 rounded-lg border border-[#235643] bg-[#102C21] px-3 py-2 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সার্ভিস মোড
+                    <select value={providerDraft.serviceMode} onChange={(e) => updateProviderDraft('serviceMode', e.target.value as ProviderProfile['serviceMode'])} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white">
+                      <option value="home">Home</option><option value="shop">Shop</option><option value="both">Both</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">অভিজ্ঞতা (বছর)
+                    <input type="number" min="0" value={providerDraft.experienceYears} onChange={(e) => updateProviderDraft('experienceYears', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা মূল্য
+                    <input type="number" min="0" value={providerDraft.baseRate} onChange={(e) => updateProviderDraft('baseRate', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">যাতায়াত ফি
+                    <input type="number" min="0" value={providerDraft.travelFeeBase} onChange={(e) => updateProviderDraft('travelFeeBase', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সর্বোচ্চ সেবা দূরত্ব (KM)
+                    <input type="number" min="0" value={providerDraft.maxTravelRadiusKm} onChange={(e) => updateProviderDraft('maxTravelRadiusKm', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">বিভাগ ID
+                    <input value={providerDraft.divisionId} onChange={(e) => updateProviderDraft('divisionId', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">জেলা ID
+                    <input value={providerDraft.districtId} onChange={(e) => updateProviderDraft('districtId', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">উপজেলা ID
+                    <input value={providerDraft.upazilaId || ''} onChange={(e) => updateProviderDraft('upazilaId', e.target.value || null)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">থানা ID
+                    <input value={providerDraft.policeStationId || ''} onChange={(e) => updateProviderDraft('policeStationId', e.target.value || null)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">ইউনিয়ন/এলাকা ID
+                    <input value={providerDraft.unionOrAreaId || ''} onChange={(e) => updateProviderDraft('unionOrAreaId', e.target.value || null)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">Latitude
+                    <input type="number" step="any" value={providerDraft.lat} onChange={(e) => updateProviderDraft('lat', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">Longitude
+                    <input type="number" step="any" value={providerDraft.lng} onChange={(e) => updateProviderDraft('lng', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">প্রোফাইল ছবির URL
+                    <input value={providerDraft.profileImageUrl || ''} onChange={(e) => updateProviderDraft('profileImageUrl', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">দক্ষতা (কমা দিয়ে)
+                    <input value={providerDraft.skills.join(', ')} onChange={(e) => updateProviderDraft('skills', e.target.value.split(',').map((v) => v.trim()).filter(Boolean))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">পরিচিতি
+                    <textarea value={providerDraft.bioBn} onChange={(e) => updateProviderDraft('bioBn', e.target.value)} className="min-h-20 rounded-lg border border-[#235643] bg-[#102C21] px-3 py-2 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">কাজের সময়
+                    <input value={providerDraft.openingHours} onChange={(e) => updateProviderDraft('openingHours', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-[#BBD6CB]"><input type="checkbox" checked={providerDraft.availableNow} onChange={(e) => updateProviderDraft('availableNow', e.target.checked)} /> এখন সেবা উপলব্ধ</label>
+                  <div className="sm:col-span-2"><p className="mb-2 text-xs font-semibold text-[#BBD6CB]">সেবা ক্যাটাগরি</p><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {categories.map((category) => <label key={category.id} className="flex items-center gap-2 text-xs text-[#D6EAE1]"><input type="checkbox" checked={providerDraft.categoryIds.includes(category.id)} onChange={(e) => updateProviderDraft('categoryIds', e.target.checked ? [...providerDraft.categoryIds, category.id] : providerDraft.categoryIds.filter((id) => id !== category.id))} />{category.nameBn}</label>)}
+                  </div></div>
+                  {providerError && <p role="alert" className="sm:col-span-2 text-xs text-rose-300">{providerError}</p>}
+                  <div className="sm:col-span-2 flex flex-wrap gap-2">
+                    <button disabled={savingProvider} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingProvider ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
+                    <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setEditingProvider(false); setProviderError(''); }} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button>
+                  </div>
+                </form>
+              )}
+              {providerNotice && <p role="status" className="text-xs text-emerald-300">{providerNotice}</p>}
+              {!editingProvider && <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setEditingProvider(true); setProviderNotice(''); }} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">প্রোফাইল সম্পাদনা করুন</button>}
               {provider.branches && provider.branches.length > 0 && (
                 <div className="border-t border-[#235643] pt-3"><h4 className="mb-2 text-xs font-bold">শাখাসমূহ</h4>{provider.branches.map((branch) => <div key={branch.id} className="mb-2 rounded-lg bg-[#102C21] p-2 text-xs"><p className="font-semibold">{branch.name}</p><p className="text-[#BBD6CB]">{branch.address}</p><p className="text-[#8BB3A3]">{branch.openingHours}</p></div>)}</div>
               )}

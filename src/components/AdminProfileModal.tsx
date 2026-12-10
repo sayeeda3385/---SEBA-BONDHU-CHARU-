@@ -1,7 +1,10 @@
 import { BadgeCheck, MapPin, Phone, Save, Store, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { ProviderProfile, UserAccount, ServiceCategory } from '../lib/types';
+import type { ProviderProfile, UserAccount, ServiceCategory, LocationSearchResult } from '../lib/types';
+import { AddressHierarchySelect } from './AddressHierarchySelect';
+import { LocationSearchInput } from './LocationSearchInput';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 interface AdminProfileModalProps {
   user: UserAccount | null;
@@ -28,6 +31,12 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editingProvider, setEditingProvider] = useState(false);
   const [providerDraft, setProviderDraft] = useState<ProviderProfile | null>(provider ? { ...provider } : null);
   const [providerLocationId, setProviderLocationId] = useState(provider?.serviceAreaIds?.[0] || '');
+  const [providerLocation, setProviderLocation] = useState<LocationSearchResult | null>(null);
+  const [providerPostOffice, setProviderPostOffice] = useState<LocationSearchResult | null>(null);
+  const [providerVillage, setProviderVillage] = useState<LocationSearchResult | null>(null);
+  const [providerVillageText, setProviderVillageText] = useState('');
+  const [providerStation, setProviderStation] = useState('');
+  const [providerGpsStatus, setProviderGpsStatus] = useState('');
   const [savingProvider, setSavingProvider] = useState(false);
   const [providerError, setProviderError] = useState('');
   const [providerNotice, setProviderNotice] = useState('');
@@ -44,11 +53,13 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         displayName: providerDraft.displayName.trim(),
         phone: providerDraft.phoneNormalized.trim(),
         phoneNormalized: providerDraft.phoneNormalized.trim(),
-        locationId: providerLocationId.trim() || undefined,
+        locationId: providerLocation?.location.id || providerLocationId.trim() || undefined,
+        profileImageUrl: providerDraft.profileImageUrl || undefined,
+        ...(Number.isFinite(providerDraft.lat) && Number.isFinite(providerDraft.lng) && !(providerDraft.lat === 0 && providerDraft.lng === 0) ? { lat: providerDraft.lat, lng: providerDraft.lng } : {}),
         additionalPhones: (providerDraft.additionalPhones || []).map((v) => v.trim()).filter(Boolean).slice(0, 4),
         categoryIds: providerDraft.categoryIds,
         skills: providerDraft.skills,
-        addressBn: providerDraft.addressBn.trim(),
+        addressBn: [providerStation.trim() ? `স্টেশন: ${providerStation.trim()}` : '', providerPostOffice ? `পোস্ট অফিস: ${providerPostOffice.location.nameBn}` : '', providerVillage ? `গ্রাম: ${providerVillage.location.nameBn}` : '', providerVillageText.trim() ? `গ্রাম/মহল্লা: ${providerVillageText.trim()}` : '', providerDraft.addressBn.trim()].filter(Boolean).join(', '),
       };
       const result = await api.adminUpdateProvider(provider.id, payload);
       setProviderDraft(result.provider);
@@ -77,6 +88,8 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setSaveNotice('');
     setProviderDraft(provider ? { ...provider, additionalPhones: [...(provider.additionalPhones || [])] } : null);
     setProviderLocationId(provider?.serviceAreaIds?.[0] || '');
+    setProviderLocation(null); setProviderPostOffice(null); setProviderVillage(null); setProviderVillageText(''); setProviderStation(''); setProviderGpsStatus('');
+    if (provider) { void api.getLocationsHierarchy().then(({ items }) => { const id = provider.serviceAreaIds?.[0] || provider.unionOrAreaId || provider.policeStationId || provider.upazilaId || provider.districtId || provider.divisionId; setProviderLocation(items.find((item) => item.location.id === id) || null); }).catch(() => setProviderLocation(null)); }
     setEditingProvider(false);
     setProviderError('');
     setProviderNotice('');
@@ -205,6 +218,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">নাম
                     <input required value={providerDraft.displayName} onChange={(e) => updateProviderDraft('displayName', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
+                  <div className="sm:col-span-2"><ProfileImagePicker value={providerDraft.profileImageUrl || ''} onChange={(value) => updateProviderDraft('profileImageUrl', value)} label="প্রতিষ্ঠান / কর্মীর ছবি" /></div>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">প্রধান মোবাইল
                     <input required type="tel" value={providerDraft.phoneNormalized} onChange={(e) => updateProviderDraft('phoneNormalized', e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
@@ -231,15 +245,12 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">সর্বোচ্চ সেবা দূরত্ব (KM)
                     <input type="number" min="0" value={providerDraft.maxTravelRadiusKm} onChange={(e) => updateProviderDraft('maxTravelRadiusKm', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
-                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">সেবা এলাকার Location ID
-                    <input value={providerLocationId} onChange={(e) => setProviderLocationId(e.target.value)} placeholder="বর্তমান Location ID" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
-                  </label>
-                  <label className="grid gap-1 text-xs text-[#BBD6CB]">Latitude
-                    <input type="number" step="any" value={providerDraft.lat} onChange={(e) => updateProviderDraft('lat', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
-                  </label>
-                  <label className="grid gap-1 text-xs text-[#BBD6CB]">Longitude
-                    <input type="number" step="any" value={providerDraft.lng} onChange={(e) => updateProviderDraft('lng', Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
-                  </label>
+                  <div className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#BBD6CB]">ঠিকানা (বিভাগ → জেলা → উপজেলা/থানা → ইউনিয়ন/ওয়ার্ড)</span><AddressHierarchySelect selectedLocation={providerLocation} onSelectLocation={(location) => { setProviderLocation(location); setProviderLocationId(location?.location.id || ''); }} showVillage={false} /></div>
+                  <div className="sm:col-span-2"><LocationSearchInput selectedLocation={providerPostOffice} onSelectLocation={setProviderPostOffice} locationType="post_office" parentLocation={providerLocation} placeholder="পোস্ট অফিস নির্বাচন (ঐচ্ছিক)" /></div>
+                  <div className="sm:col-span-2"><LocationSearchInput selectedLocation={providerVillage} onSelectLocation={setProviderVillage} locationType="village" parentLocation={providerLocation} placeholder="গ্রাম / মহল্লা নির্বাচন (ঐচ্ছিক)" /></div>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">তালিকায় না থাকলে গ্রাম / মহল্লা<input value={providerVillageText} onChange={(e) => setProviderVillageText(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">স্টেশন / বাজার / পরিচিত স্থান<input value={providerStation} onChange={(e) => setProviderStation(e.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label>
+                  <div className="sm:col-span-2 rounded-xl border border-[#26785F] bg-[#081D16] p-3 space-y-2"><div className="text-xs font-semibold text-[#BBD6CB]">দোকান / কর্মস্থলের GPS</div><button type="button" onClick={() => { if (!navigator.geolocation) { setProviderGpsStatus('এই ব্রাউজারে GPS পাওয়া যাচ্ছে না।'); return; } setProviderGpsStatus('GPS নেওয়া হচ্ছে…'); navigator.geolocation.getCurrentPosition((pos) => { updateProviderDraft('lat', pos.coords.latitude); updateProviderDraft('lng', pos.coords.longitude); updateProviderDraft('coordinateAccuracy', 'gps'); setProviderGpsStatus('GPS পিন নেওয়া হয়েছে।'); }, () => setProviderGpsStatus('GPS পাওয়া যায়নি; অনুমতি ও অবস্থান পরীক্ষা করুন।'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); }} className="min-h-10 rounded-lg bg-[#14533D] px-3 text-xs font-semibold text-white">বর্তমান জায়গার GPS পিন নিন</button>{providerGpsStatus && <p className="text-xs text-emerald-200">{providerGpsStatus}</p>}<div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-[11px]">Latitude<input type="number" step="any" value={Number.isFinite(providerDraft.lat) ? providerDraft.lat : ''} onChange={(e) => updateProviderDraft('lat', e.target.value === '' ? Number.NaN : Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label><label className="grid gap-1 text-[11px]">Longitude<input type="number" step="any" value={Number.isFinite(providerDraft.lng) ? providerDraft.lng : ''} onChange={(e) => updateProviderDraft('lng', e.target.value === '' ? Number.NaN : Number(e.target.value))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" /></label></div></div>
                   <label className="grid gap-1 text-xs text-[#BBD6CB] sm:col-span-2">দক্ষতা (কমা দিয়ে)
                     <input value={providerDraft.skills.join(', ')} onChange={(e) => updateProviderDraft('skills', e.target.value.split(',').map((v) => v.trim()).filter(Boolean))} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
@@ -256,12 +267,12 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   {providerError && <p role="alert" className="sm:col-span-2 text-xs text-rose-300">{providerError}</p>}
                   <div className="sm:col-span-2 flex flex-wrap gap-2">
                     <button disabled={savingProvider} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7DE0C1] px-4 text-xs font-bold text-[#05241B] disabled:opacity-60"><Save className="h-4 w-4" />{savingProvider ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ'}</button>
-                    <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setProviderLocationId(provider.serviceAreaIds?.[0] || ''); setEditingProvider(false); setProviderError(''); }} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button>
+                    <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setProviderLocationId(provider.serviceAreaIds?.[0] || ''); setProviderLocation(null); setProviderPostOffice(null); setProviderVillage(null); setProviderVillageText(''); setProviderStation(''); setProviderGpsStatus(''); setEditingProvider(false); setProviderError(''); }} className="min-h-10 rounded-lg border border-[#426C5A] px-4 text-xs text-[#D6EAE1]">বাতিল</button>
                   </div>
                 </form>
               )}
               {providerNotice && <p role="status" className="text-xs text-emerald-300">{providerNotice}</p>}
-              {!editingProvider && <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setProviderLocationId(provider.serviceAreaIds?.[0] || ''); setEditingProvider(true); setProviderNotice(''); }} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">প্রোফাইল সম্পাদনা করুন</button>}
+              {!editingProvider && <button type="button" onClick={() => { setProviderDraft({ ...provider, additionalPhones: [...(provider.additionalPhones || [])] }); setProviderLocationId(provider.serviceAreaIds?.[0] || ''); setProviderLocation(null); void api.getLocationsHierarchy().then(({ items }) => { const id = provider.serviceAreaIds?.[0] || provider.unionOrAreaId || provider.policeStationId || provider.upazilaId || provider.districtId || provider.divisionId; setProviderLocation(items.find((item) => item.location.id === id) || null); }); setEditingProvider(true); setProviderNotice(''); }} className="min-h-10 rounded-lg border border-emerald-600/50 bg-[#164B37] px-4 text-xs font-bold text-[#B8F3DC]">প্রোফাইল সম্পাদনা করুন</button>}
               {provider.branches && provider.branches.length > 0 && (
                 <div className="border-t border-[#235643] pt-3"><h4 className="mb-2 text-xs font-bold">শাখাসমূহ</h4>{provider.branches.map((branch) => <div key={branch.id} className="mb-2 rounded-lg bg-[#102C21] p-2 text-xs"><p className="font-semibold">{branch.name}</p><p className="text-[#BBD6CB]">{branch.address}</p><p className="text-[#8BB3A3]">{branch.openingHours}</p></div>)}</div>
               )}

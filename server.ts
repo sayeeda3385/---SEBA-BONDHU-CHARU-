@@ -2068,6 +2068,11 @@ export function createApp() {
     const normalizedExtras: string[] = [];
     for (const raw of extraPhones) { const parsed = normalizeBdPhone(String(raw || '')); if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' }); if (parsed.normalized === phoneRes.normalized || normalizedExtras.includes(parsed.normalized)) return res.status(409).json({ error: 'একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' }); normalizedExtras.push(parsed.normalized); }
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
+    for (const extra of normalizedExtras) {
+      const conflict = db.users.some((u) => u.id !== user?.id && (u.phoneNormalized === extra || (u.mobileNumbers || []).includes(extra)));
+      if (conflict) return res.status(409).json({ error: 'একটি বিকল্প মোবাইল নম্বর অন্য অ্যাকাউন্টে ব্যবহৃত।' });
+    }
+    if (user) user.mobileNumbers = [...new Set([...(user.mobileNumbers || []), ...normalizedExtras])].slice(0, 4);
     let deduplicated = false;
     const now = new Date().toISOString();
 
@@ -2082,6 +2087,7 @@ export function createApp() {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         fullName: String(displayName).trim(),
         phoneNormalized: phoneRes.normalized,
+      additionalPhones: normalizedExtras,
         passwordHash: hashPassword(pw),
         role: entityKind === 'shop' ? 'shop_owner' : 'provider',
         phoneVerificationStatus: 'admin_verified',

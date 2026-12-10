@@ -21,6 +21,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
   const [editPhone, setEditPhone] = useState(user?.phoneNormalized || '');
   const [editMobileNumbers, setEditMobileNumbers] = useState<string[]>([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
   const [editEmail, setEditEmail] = useState(user?.email || '');
+  const [editLocationId, setEditLocationId] = useState(user?.locationId || '');
   const [savingUser, setSavingUser] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -70,6 +71,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
     setEditPhone(user?.phoneNormalized || '');
     setEditMobileNumbers([...(user?.mobileNumbers || []), '', '', '', ''].slice(0, 4));
     setEditEmail(user?.email || '');
+    setEditLocationId(user?.locationId || '');
     setEditingUser(false);
     setSaveError('');
     setSaveNotice('');
@@ -92,6 +94,7 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
         phone: editPhone.trim(),
         mobileNumbers: editMobileNumbers.map((value) => value.trim()).filter(Boolean),
         email: editEmail.trim() || undefined,
+        locationId: editLocationId.trim() || null,
       });
       onUserUpdated(result.user);
       setEditingUser(false);
@@ -156,6 +159,9 @@ export function AdminProfileModal({ user, provider, categories, onClose, onUserU
                   </div>
                   <label className="grid gap-1 text-xs text-[#BBD6CB]">ইমেইল (ঐচ্ছিক)
                     <input type="email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
+                  </label>
+                  <label className="grid gap-1 text-xs text-[#BBD6CB]">সেবা/বর্তমান এলাকার Location ID (ঐচ্ছিক)
+                    <input value={editLocationId} onChange={(event) => setEditLocationId(event.target.value)} placeholder="সঠিক Location ID" className="min-h-10 rounded-lg border border-[#235643] bg-[#102C21] px-3 text-sm text-white" />
                   </label>
                   {saveError && <p role="alert" className="text-xs text-rose-300">{saveError}</p>}
                   <div className="flex flex-wrap gap-2">

@@ -2155,9 +2155,10 @@ export function createApp() {
 
   app.put('/api/admin/workers/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const db=getDb(); const p=db.providers.find(x=>x.id===req.params.id); if(!p)return res.status(404).json({error:'Profile not found.'});
-    const {displayName,phone,additionalPhones,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng}=req.body||{};
+    const {displayName,phone,additionalPhones,categoryIds,serviceMode,locationId,addressBn,baseRate,travelFeeBase,openingHours,bioBn,experienceYears,skills,availableNow,maxTravelRadiusKm,lat,lng,profileImageUrl}=req.body||{};
     if(displayName!==undefined){if(String(displayName).trim().length<2)return res.status(400).json({error:'নাম লিখুন।'});p.displayName=String(displayName).trim();if(p.entityKind==='shop')p.shopName=p.displayName;const linked=db.users.find(u=>u.id===p.userId);if(linked){linked.fullName=p.displayName;linked.updatedAt=new Date().toISOString();}}
     if(phone!==undefined){const normalized=normalizeBdPhone(String(phone));if(!normalized.valid||!normalized.normalized)return res.status(400).json({error:normalized.error});if(db.users.some(u=>u.phoneNormalized===normalized.normalized&&u.id!==p.userId))return res.status(409).json({error:'এই মোবাইল অন্য অ্যাকাউন্টে ব্যবহৃত।'});p.phoneNormalized=normalized.normalized;const linked=db.users.find(u=>u.id===p.userId);if(linked)linked.phoneNormalized=normalized.normalized;}
+    if(profileImageUrl!==undefined){ if(typeof profileImageUrl !== 'string' || (profileImageUrl && !profileImageUrl.startsWith('data:image/'))) return res.status(400).json({error:'প্রোফাইল ছবি সঠিক নয়।'}); p.profileImageUrl=profileImageUrl || undefined; }
     if(additionalPhones!==undefined){
       if(!Array.isArray(additionalPhones)||additionalPhones.length>4)return res.status(400).json({error:'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।'});
       const normalizedExtras:string[]=[];

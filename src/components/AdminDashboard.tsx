@@ -288,23 +288,8 @@ export function AdminDashboard({
     }
   }
 
-  async function handleEditProvider(p:ProviderProfile){
-    const name=window.prompt('কর্মী/দোকানের নাম',p.displayName);if(name===null)return;
-    const phone=window.prompt('মোবাইল',p.phoneNormalized);if(phone===null)return;
-    const additionalPhones=window.prompt('অতিরিক্ত মোবাইল নম্বর (কমা দিয়ে, ঐচ্ছিক; মূল নম্বরসহ সর্বোচ্চ ৫টি)',(p.additionalPhones||[]).join(','));if(additionalPhones===null)return;
-    const address=window.prompt('ঠিকানা',p.addressBn);if(address===null)return;
-    const rate=window.prompt('সেবা মূল্য',String(p.baseRate));if(rate===null)return;
-    const travel=window.prompt('যাতায়াত ফি',String(p.travelFeeBase));if(travel===null)return;
-    const mode=window.prompt('Service mode: home/shop/both',p.serviceMode);if(mode===null)return;
-    const category=window.prompt('Category ID',(Array.isArray(p.categoryIds) ? p.categoryIds : []).join(','));if(category===null)return;
-    const loc=window.prompt('Location ID (বর্তমান: '+(p.serviceAreaIds[0]||'')+')',p.serviceAreaIds[0]||'');if(loc===null)return;
-    const bio=window.prompt('বিস্তারিত পরিচিতি',p.bioBn||'');if(bio===null)return;
-    const years=window.prompt('অভিজ্ঞতা (বছর)',String(p.experienceYears||0));if(years===null)return;
-    const skills=window.prompt('দক্ষতা (কমা দিয়ে)',(p.skills||[]).join(','));if(skills===null)return;
-    const hours=window.prompt('খোলার/কাজের সময়',p.openingHours||'');if(hours===null)return;
-    const available=window.prompt('এখন সেবা উপলব্ধ? yes/no',p.availableNow?'yes':'no');if(available===null)return;
-    const radius=window.prompt('সেবা দেওয়ার সর্বোচ্চ দূরত্ব KM',String(p.maxTravelRadiusKm||0));if(radius===null)return;
-    try{await api.adminUpdateProvider(p.id,{displayName:name,phone,additionalPhones:additionalPhones.split(',').map(x=>x.trim()).filter(Boolean),categoryIds:category.split(',').map(x=>x.trim()).filter(Boolean),serviceMode:mode as ServiceLocationType,addressBn:address,baseRate:Number(rate)||0,travelFeeBase:Number(travel)||0,locationId:loc,bioBn:bio,experienceYears:Number(years)||0,skills:skills.split(',').map(x=>x.trim()).filter(Boolean),openingHours:hours,availableNow:available.toLowerCase()==='yes',maxTravelRadiusKm:Number(radius)||0});setNotice('কর্মী/দোকানের তথ্য আপডেট হয়েছে।');onRefreshCatalog();loadAdminData();}catch(err:unknown){setError(err instanceof Error?err.message:'সংশোধন ব্যর্থ হয়েছে।');}
+  function handleEditProvider(p: ProviderProfile) {
+    setProfileToView({ user: null, provider: p });
   }
 
   async function handleCreateWorker(e: React.FormEvent) {

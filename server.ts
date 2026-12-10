@@ -2039,6 +2039,12 @@ export function createApp() {
       baseRate,
       travelFeeBase,
       openingHours,
+      additionalPhones,
+      profileImageUrl,
+      skills,
+      bioBn,
+      lat,
+      lng,
     } = req.body || {};
 
     const phoneRes = normalizeBdPhone(String(phone || ''));
@@ -2057,6 +2063,10 @@ export function createApp() {
       });
     }
 
+    const extraPhones = Array.isArray(additionalPhones) ? additionalPhones.slice(0, 4) : [];
+    if (Array.isArray(additionalPhones) && additionalPhones.length > 4) return res.status(400).json({ error: 'মূল নম্বরসহ সর্বোচ্চ ৫টি মোবাইল নম্বর রাখা যাবে।' });
+    const normalizedExtras: string[] = [];
+    for (const raw of extraPhones) { const parsed = normalizeBdPhone(String(raw || '')); if (!parsed.valid || !parsed.normalized) return res.status(400).json({ error: parsed.error || 'বিকল্প মোবাইল নম্বর সঠিক নয়।' }); if (parsed.normalized === phoneRes.normalized || normalizedExtras.includes(parsed.normalized)) return res.status(409).json({ error: 'একই মোবাইল নম্বর একাধিকবার দেওয়া যাবে না।' }); normalizedExtras.push(parsed.normalized); }
     let user = db.users.find((u) => u.phoneNormalized === phoneRes.normalized);
     let deduplicated = false;
     const now = new Date().toISOString();
@@ -2077,6 +2087,7 @@ export function createApp() {
         phoneVerificationStatus: 'admin_verified',
         accountStatus: 'active',
         locationId: locationId || null,
+        mobileNumbers: normalizedExtras,
         mustChangePassword: true,
         createdAt: now,
         updatedAt: now,
@@ -2091,10 +2102,11 @@ export function createApp() {
       displayName: String(displayName).trim(),
       shopName: entityKind === 'shop' ? String(displayName).trim() : undefined,
       phoneNormalized: phoneRes.normalized,
-      bioBn: 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল।',
+      profileImageUrl: typeof profileImageUrl === 'string' && profileImageUrl.startsWith('data:image/') ? profileImageUrl : undefined,
+      bioBn: String(bioBn || 'অ্যাডমিন দ্বারা নিবন্ধিত ও যাচাইকৃত প্রোফাইল.'),
       bioEn: 'Admin-created & verified local service profile.',
       categoryIds: Array.isArray(categoryIds) && categoryIds.length > 0 ? categoryIds : ['cat-other'],
-      skills: [],
+      skills: Array.isArray(skills) ? skills.filter((x: unknown) => typeof x === 'string').slice(0, 30) : [],
       experienceYears: 3,
       serviceMode: serviceMode === 'home' || serviceMode === 'shop' || serviceMode === 'both' ? serviceMode : 'both',
       divisionId: loc?.divisionId || '',
@@ -2104,12 +2116,9 @@ export function createApp() {
       unionOrAreaId: loc?.type === 'union' ? loc.id : null,
       addressBn: String(addressBn || loc.nameBn),
       addressEn: loc.nameEn,
-      lat: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
-      lng: Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
-      coordinateAccuracy:
-        Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0)
-          ? 'area'
-          : 'unknown',
+      lat: Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0) ? Number(lat) : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lat : Number.NaN,
+      lng: Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0) ? Number(lng) : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? loc.lng : Number.NaN,
+      coordinateAccuracy: Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0) ? 'gps' : Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && !(loc.lat === 0 && loc.lng === 0) ? 'area' : 'unknown',
       serviceAreaIds: [loc.id],
       maxTravelRadiusKm: serviceMode === 'shop' ? 0 : 12,
       travelFeeBase: serviceMode === 'shop' ? 0 : Number(travelFeeBase) || 100,

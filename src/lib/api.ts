@@ -481,6 +481,10 @@ export const api = {
     displayName: string;
     phone: string;
     initialPassword?: string;
+    additionalPhones?: string[];
+    profileImageUrl?: string;
+    skills?: string[];
+    bioBn?: string;
     categoryIds: string[];
     serviceMode: ServiceLocationType;
     locationId?: string;

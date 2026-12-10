@@ -1635,6 +1635,12 @@ export function AdminDashboard({
             setProfileToView((current) => current ? { ...current, user: updatedUser } : current);
             setNotice('ব্যবহারকারীর প্রোফাইল সফলভাবে আপডেট হয়েছে।');
           }}
+          onProviderUpdated={(updatedProvider) => {
+            setProfileToView((current) => current ? { ...current, provider: updatedProvider } : current);
+            onRefreshCatalog();
+            loadAdminData();
+            setNotice('প্রোফাইল সফলভাবে আপডেট হয়েছে।');
+          }}
         />
       )}
     </div>

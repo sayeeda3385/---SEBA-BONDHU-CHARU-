@@ -735,7 +735,7 @@ export function AdminDashboard({
               className={`${inputClass} font-mono-tabular`}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><p className="sm:col-span-2 text-xs font-semibold text-[#C7DFD4]">বিকল্প মোবাইল (মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>{wrkExtraPhones.map((v,i)=><input key={i} type="tel" value={v} onChange={e=>setWrkExtraPhones(old=>old.map((x,j)=>j===i?e.target.value:x))} placeholder={`বিকল্প নম্বর ${i+1}`} className={inputClass}/>)}</div>
-            <input type="password" required minLength={6} value={wrkPassword} onChange={e=>setWrkPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
+            <input type="password" minLength={6} value={wrkPassword} onChange={e=>setWrkPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
             <ProfileImagePicker value={wrkImage} onChange={setWrkImage} label="প্রতিষ্ঠান / কর্মীর ছবি" />
             <select
               value={wrkCatId}

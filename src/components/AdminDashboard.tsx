@@ -22,6 +22,8 @@ import { PhonebookContactButton } from './PhonebookContactButton';
 import { PrivateNotesWorkspace } from './PrivateNotesWorkspace';
 import { AdminProfileModal } from './AdminProfileModal';
 import { AddressHierarchySelect } from './AddressHierarchySelect';
+import { LocationSearchInput } from './LocationSearchInput';
+import { ProfileImagePicker } from './ProfileImagePicker';
 
 export type AdminSection =
   | 'overview'
@@ -138,6 +140,18 @@ export function AdminDashboard({
   const [wrkRate, setWrkRate] = useState('500');
   const [wrkTravel, setWrkTravel] = useState('100');
   const [wrkAddr, setWrkAddr] = useState('');
+  const [wrkPassword, setWrkPassword] = useState('');
+  const [wrkExtraPhones, setWrkExtraPhones] = useState<string[]>(['', '', '', '']);
+  const [wrkImage, setWrkImage] = useState('');
+  const [wrkPostOffice, setWrkPostOffice] = useState<LocationSearchResult | null>(null);
+  const [wrkVillage, setWrkVillage] = useState<LocationSearchResult | null>(null);
+  const [wrkVillageText, setWrkVillageText] = useState('');
+  const [wrkStation, setWrkStation] = useState('');
+  const [wrkGps, setWrkGps] = useState<{lat:number;lng:number} | null>(null);
+  const [wrkGpsStatus, setWrkGpsStatus] = useState('');
+  const [wrkHours, setWrkHours] = useState('সকাল ৯:০০ – রাত ৯:০০');
+  const [wrkSkills, setWrkSkills] = useState('');
+  const [wrkBio, setWrkBio] = useState('');
 
   // New Location Form
   const [locType, setLocType] = useState('police_station');
@@ -301,22 +315,33 @@ export function AdminDashboard({
       return;
     }
     try {
+      const addressBn = [wrkStation.trim() ? `স্টেশন: ${wrkStation.trim()}` : '', wrkPostOffice ? `পোস্ট অফিস: ${wrkPostOffice.location.nameBn}` : '', wrkVillage ? `গ্রাম: ${wrkVillage.location.nameBn}` : '', wrkVillageText.trim() ? `গ্রাম/মহল্লা: ${wrkVillageText.trim()}` : '', wrkAddr.trim()].filter(Boolean).join(', ');
       const res = await api.adminCreateWorkerOrShop({
         entityKind: wrkKind,
         displayName: wrkName,
         phone: wrkPhone,
+        initialPassword: wrkPassword,
+        additionalPhones: wrkExtraPhones.map((v) => v.trim()).filter(Boolean),
+        profileImageUrl: wrkImage || undefined,
         categoryIds: [wrkCatId],
         serviceMode: wrkMode,
         locationId: wrkLocation.location.id,
-        addressBn: wrkAddr || 'বাংলাদেশ',
+        addressBn: addressBn || wrkLocation.displayBn,
+        ...(wrkGps ? { lat: wrkGps.lat, lng: wrkGps.lng } : {}),
         baseRate: Number(wrkRate) || 400,
         travelFeeBase: wrkMode === 'shop' ? 0 : Number(wrkTravel) || 100,
-        openingHours: 'সকাল ৯:০০ – রাত ৯:০০',
+        openingHours: wrkHours,
+        skills: wrkSkills.split(',').map((v) => v.trim()).filter(Boolean),
+        bioBn: wrkBio,
       });
       setWrkName('');
       setWrkPhone('');
+      setWrkPassword('');
+      setWrkExtraPhones(['', '', '', '']);
+      setWrkImage('');
       setWrkAddr('');
       setWrkLocation(null);
+      setWrkPostOffice(null); setWrkVillage(null); setWrkVillageText(''); setWrkStation(''); setWrkGps(null); setWrkGpsStatus(''); setWrkHours('সকাল ৯:০০ – রাত ৯:০০'); setWrkSkills(''); setWrkBio('');
       setNotice(
         res.deduplicated
           ? 'বিদ্যমান মোবাইল নম্বরের সাথে নতুন প্রোফাইল যুক্ত (Deduplicate) হয়েছে!'
@@ -709,6 +734,9 @@ export function AdminDashboard({
               placeholder="মোবাইল 01XXXXXXXXX *"
               className={`${inputClass} font-mono-tabular`}
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><p className="sm:col-span-2 text-xs font-semibold text-[#C7DFD4]">বিকল্প মোবাইল (মূল নম্বরসহ সর্বোচ্চ ৫টি)</p>{wrkExtraPhones.map((v,i)=><input key={i} type="tel" value={v} onChange={e=>setWrkExtraPhones(old=>old.map((x,j)=>j===i?e.target.value:x))} placeholder={`বিকল্প নম্বর ${i+1}`} className={inputClass}/>)}</div>
+            <input type="password" required minLength={6} value={wrkPassword} onChange={e=>setWrkPassword(e.target.value)} placeholder="নতুন অ্যাকাউন্টের প্রাথমিক পাসওয়ার্ড (৬+ অক্ষর) *" className={inputClass}/>
+            <ProfileImagePicker value={wrkImage} onChange={setWrkImage} label="প্রতিষ্ঠান / কর্মীর ছবি" />
             <select
               value={wrkCatId}
               onChange={(e) => setWrkCatId(e.target.value)}
@@ -733,11 +761,16 @@ export function AdminDashboard({
               <div className="text-xs font-bold text-[#D6EAE1]">ঠিকানা নির্বাচন (প্রতিটি ধাপ আলাদা)</div>
               <AddressHierarchySelect selectedLocation={wrkLocation} onSelectLocation={setWrkLocation} />
             </div>
+            <LocationSearchInput selectedLocation={wrkPostOffice} onSelectLocation={setWrkPostOffice} locationType="post_office" parentLocation={wrkLocation} placeholder="পোস্ট অফিস খুঁজুন (ঐচ্ছিক)" />
+            <LocationSearchInput selectedLocation={wrkVillage} onSelectLocation={setWrkVillage} locationType="village" parentLocation={wrkLocation} placeholder="গ্রাম / মহল্লা নির্বাচন (ঐচ্ছিক)" />
+            <input type="text" value={wrkVillageText} onChange={e=>setWrkVillageText(e.target.value)} placeholder="তালিকায় না থাকলে গ্রাম / মহল্লা লিখুন" className={inputClass}/>
+            <input type="text" value={wrkStation} onChange={e=>setWrkStation(e.target.value)} placeholder="স্টেশন / বাজার / পরিচিত স্থান" className={inputClass}/>
+            <div className="rounded-xl border border-[#26785F] bg-[#081D16] p-3 space-y-2"><div className="text-xs font-semibold text-[#C7DFD4]">দোকান / কর্মস্থলের GPS অবস্থান</div><button type="button" onClick={()=>{if(!navigator.geolocation){setWrkGpsStatus('এই ব্রাউজারে GPS পাওয়া যাচ্ছে না।');return;}setWrkGpsStatus('GPS নেওয়া হচ্ছে…');navigator.geolocation.getCurrentPosition(pos=>{setWrkGps({lat:pos.coords.latitude,lng:pos.coords.longitude});setWrkGpsStatus('GPS পিন নেওয়া হয়েছে।');},()=>setWrkGpsStatus('GPS পাওয়া যায়নি; অনুমতি ও অবস্থান পরীক্ষা করুন।'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});}} className="w-full min-h-10 rounded-lg bg-[#14533D] border border-[#2B8A67] text-xs font-semibold text-white">বর্তমান জায়গার GPS পিন নিন</button>{wrkGpsStatus&&<p className="text-xs text-emerald-200">{wrkGpsStatus}</p>}{wrkGps&&<p className="text-xs text-[#BBD6CB]">Lat: {wrkGps.lat.toFixed(6)} · Lng: {wrkGps.lng.toFixed(6)}</p>}</div>
             <input
               type="text"
               value={wrkAddr}
               onChange={(e) => setWrkAddr(e.target.value)}
-              placeholder="বিস্তারিত ঠিকানা"
+              placeholder="বিস্তারিত ঠিকানা *"
               className={inputClass}
             />
             <div className="grid grid-cols-2 gap-2">
@@ -756,6 +789,9 @@ export function AdminDashboard({
                 className={`${inputClass} font-mono-tabular`}
               />
             </div>
+            <input type="text" value={wrkHours} onChange={e=>setWrkHours(e.target.value)} placeholder="কাজের সময়সূচি" className={inputClass}/>
+            <input type="text" value={wrkSkills} onChange={e=>setWrkSkills(e.target.value)} placeholder="দক্ষতা / সেবা (কমা দিয়ে লিখুন)" className={inputClass}/>
+            <textarea rows={2} value={wrkBio} onChange={e=>setWrkBio(e.target.value)} placeholder="সংক্ষিপ্ত পরিচিতি ও অভিজ্ঞতা" className={inputClass}/>
             <button
               type="submit"
               className="w-full py-2.5 text-xs font-semibold text-white bg-[#9A3D12] hover:bg-[#B44B18] rounded-xl"
